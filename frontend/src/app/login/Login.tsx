@@ -2,227 +2,355 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, LockKeyhole, Phone } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Phone } from "lucide-react";
+import { FormEvent, useState } from "react";
 
 export default function Login() {
   const [loginMethod, setLoginMethod] = useState<"mobile" | "email">("mobile");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isReadOnly, setIsReadOnly] = useState(true);
+  const [statusMessage, setStatusMessage] = useState<{
+    type: "error" | "info";
+    text: string;
+  } | null>(null);
+
+  const handleMethodSwitch = (method: "mobile" | "email") => {
+    setLoginMethod(method);
+    setIdentifier("");
+    setStatusMessage(null);
+  };
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setStatusMessage(null);
+
+    const trimmedIdentifier = identifier.trim();
+    if (!trimmedIdentifier) {
+      setStatusMessage({
+        type: "error",
+        text:
+          loginMethod === "mobile"
+            ? "Please enter your mobile number."
+            : "Please enter your email address.",
+      });
+      return;
+    }
+
+    if (
+      loginMethod === "email" &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedIdentifier)
+    ) {
+      setStatusMessage({
+        type: "error",
+        text: "Please enter a valid email address.",
+      });
+      return;
+    }
+
+    if (!password) {
+      setStatusMessage({
+        type: "error",
+        text: "Please enter your password.",
+      });
+      return;
+    }
+
+    setStatusMessage({
+      type: "info",
+      text: "Sign-in API endpoint is not yet connected on this prototype server.",
+    });
+  };
 
   return (
-    <main className="min-h-screen bg-[#F7FAF5] text-slate-900">
-      <div className="grid min-h-screen lg:grid-cols-2">
+    <main className="relative min-h-screen w-screen max-w-full overflow-x-hidden bg-[#12372A] text-slate-900">
+      {/* Full-Screen Wheat-Field Sunset Background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <div
+          className="kn-login-bg-zoom h-full w-full"
+          style={{
+            backgroundImage: 'url("/the%20wheat-field%20sunset%20image.jpg")',
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+          }}
+        />
 
-        {/* Left — Brand */}
-        <section className="relative hidden overflow-hidden bg-[#12372A] lg:flex">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(72,187,120,0.25),transparent_45%)]" />
+        {/* Subtle Moving Sunlight Radial Layer */}
+        <div
+          className="kn-login-sunlight absolute -inset-10"
+          style={{
+            background:
+              "radial-gradient(ellipse at 52% 34%, rgba(251, 191, 86, 0.24) 0%, rgba(16, 185, 129, 0.09) 42%, transparent 72%)",
+          }}
+        />
 
-          <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
+        {/* Subtle Dark Emerald Overlay with Gentle Atmospheric Movement */}
+        <div
+          className="kn-login-overlay-glow absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(12, 46, 32, 0.30) 0%, rgba(16, 56, 39, 0.22) 48%, rgba(9, 34, 24, 0.44) 100%)",
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(circle at center, rgba(10, 38, 26, 0.10) 0%, rgba(8, 30, 21, 0.44) 100%)",
+          }}
+        />
+      </div>
 
-            <Link href="/" className="group flex items-center gap-3 transition-opacity hover:opacity-95">
+      {/* Centered Floating Glassmorphic Login Card */}
+      <div className="relative z-10 flex min-h-screen w-full items-center justify-center px-4 py-8 sm:px-6">
+        <section
+          aria-label="Login"
+          className="kn-login-card-in w-full max-w-[456px] rounded-[28px] border border-white/65 bg-white/62 p-6 shadow-[0_30px_80px_-16px_rgba(6,28,18,0.48)] ring-1 ring-[#123D2B]/10 backdrop-blur-md sm:p-8"
+        >
+          {/* Kisan Nexus Brand Lockup */}
+          <div
+            className="kn-login-stagger mb-6 border-b border-[#123D2B]/12 pb-5"
+            style={{ "--login-delay": "90ms" } as React.CSSProperties}
+          >
+            <Link
+              href="/"
+              className="group inline-flex items-center gap-3 transition-opacity hover:opacity-95"
+            >
               <Image
                 src="/kisan_nexus_logo_white_bg.png"
                 alt="Kisan Nexus Logo"
-                width={48}
-                height={48}
+                width={44}
+                height={44}
                 priority
-                className="h-12 w-12 rounded-xl object-contain shadow-xs transition-transform group-hover:scale-105"
+                className="h-11 w-11 rounded-xl border border-[#123D2B]/10 object-contain shadow-xs transition-transform duration-300 group-hover:scale-105"
               />
-
               <div>
-                <div className="text-xl font-bold text-white">
+                <div className="text-lg font-bold leading-tight tracking-tight text-[#123D2B]">
                   Kisan Nexus
                 </div>
-                <div className="text-xs text-emerald-200">
+                <div className="text-xs font-medium text-[#40594B]">
                   Demand-Driven Agri Commerce
                 </div>
               </div>
             </Link>
-
-            <div className="max-w-xl">
-              <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-emerald-300">
-                Welcome back
-              </p>
-
-              <h1 className="text-4xl font-bold leading-tight text-white xl:text-5xl">
-                Connect better.
-                <br />
-                Trade smarter.
-              </h1>
-
-              <p className="mt-6 max-w-lg text-lg leading-8 text-slate-300">
-                Access your Kisan Nexus marketplace, supply,
-                orders, matching and logistics tools from one place.
-              </p>
-            </div>
-
-            <div className="text-sm text-slate-400">
-              © {new Date().getFullYear()} Kisan Nexus
-            </div>
           </div>
-        </section>
 
-        {/* Right — Login */}
-        <section className="flex items-center justify-center px-6 py-12 sm:px-10">
-          <div className="w-full max-w-md">
+          {/* Heading & Description */}
+          <div
+            className="kn-login-stagger mb-6"
+            style={{ "--login-delay": "150ms" } as React.CSSProperties}
+          >
+            <h1 className="text-[1.7rem] font-bold tracking-tight text-[#123D2B] sm:text-3xl">
+              Welcome back
+            </h1>
+            <p className="mt-1.5 text-sm text-[#40594B]">
+              Login to continue to your Kisan Nexus account.
+            </p>
+          </div>
 
-            <div className="mb-8 lg:hidden">
-              <Link href="/" className="group flex items-center gap-3 transition-opacity hover:opacity-95">
-                <Image
-                  src="/kisan_nexus_web_logo.png"
-                  alt="Kisan Nexus Logo"
-                  width={40}
-                  height={40}
-                  priority
-                  className="h-10 w-10 rounded-xl object-contain shadow-xs"
+          {/* Login Method Selector with Smooth Sliding Active Pill */}
+          <div
+            className="kn-login-stagger relative mb-5 grid grid-cols-2 rounded-xl border border-[#123D2B]/12 bg-white/45 p-1"
+            style={{ "--login-delay": "200ms" } as React.CSSProperties}
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-white/95 shadow-xs ring-1 ring-[#123D2B]/10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                transform:
+                  loginMethod === "email" ? "translateX(100%)" : "translateX(0%)",
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => handleMethodSwitch("mobile")}
+              className={`relative z-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
+                loginMethod === "mobile"
+                  ? "text-[#123D2B]"
+                  : "text-[#40594B] hover:text-[#123D2B]"
+              }`}
+            >
+              Mobile
+            </button>
+            <button
+              type="button"
+              onClick={() => handleMethodSwitch("email")}
+              className={`relative z-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
+                loginMethod === "email"
+                  ? "text-[#123D2B]"
+                  : "text-[#40594B] hover:text-[#123D2B]"
+              }`}
+            >
+              Email
+            </button>
+          </div>
+
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-4"
+            autoComplete="on"
+            noValidate
+          >
+            {/* Mobile / Email Input */}
+            <div
+              className="kn-login-stagger"
+              style={{ "--login-delay": "240ms" } as React.CSSProperties}
+            >
+              <label
+                htmlFor={loginMethod === "mobile" ? "login-mobile" : "login-email"}
+                className="mb-1.5 block text-sm font-medium text-[#243D31]"
+              >
+                {loginMethod === "mobile" ? "Mobile number" : "Email address"}
+              </label>
+
+              <div className="relative">
+                {loginMethod === "mobile" ? (
+                  <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4.5 w-4.5 -translate-y-1/2 text-[#89948C]" />
+                ) : (
+                  <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-medium text-[#89948C]">
+                    @
+                  </span>
+                )}
+
+                <input
+                  id={loginMethod === "mobile" ? "login-mobile" : "login-email"}
+                  name={loginMethod === "mobile" ? "tel" : "email"}
+                  type={loginMethod === "mobile" ? "tel" : "email"}
+                  autoComplete={loginMethod === "mobile" ? "tel" : "email"}
+                  readOnly={isReadOnly}
+                  onFocus={() => setIsReadOnly(false)}
+                  value={identifier}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    if (statusMessage) setStatusMessage(null);
+                  }}
+                  placeholder={
+                    loginMethod === "mobile"
+                      ? "Enter mobile number"
+                      : "Enter email address"
+                  }
+                  className="h-11.5 w-full rounded-xl border border-[#123D2B]/15 bg-white/95 pr-4 pl-10.5 text-sm text-[#24332C] shadow-xs transition-all duration-200 placeholder:text-[#89948C] focus:border-[#087A50] focus:bg-white focus:ring-4 focus:ring-[#087A50]/15 focus:outline-none"
                 />
-
-                <span className="text-xl font-bold text-slate-900">
-                  Kisan <span className="text-[#176b3a]">Nexus</span>
-                </span>
-              </Link>
+              </div>
             </div>
 
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold tracking-tight">
-                Welcome back
-              </h2>
-
-              <p className="mt-2 text-sm text-slate-500">
-                Login to continue to your Kisan Nexus account.
-              </p>
-            </div>
-
-            {/* Login method */}
-            <div className="mb-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginMethod("mobile");
-                  setIdentifier("");
-                }}
-                className={`rounded-lg px-4 py-2.5 text-sm font-medium transition ${
-                  loginMethod === "mobile"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-500"
-                }`}
-              >
-                Mobile
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginMethod("email");
-                  setIdentifier("");
-                }}
-                className={`rounded-lg px-4 py-2.5 text-sm font-medium transition ${
-                  loginMethod === "email"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-500"
-                }`}
-              >
-                Email
-              </button>
-            </div>
-
-            <form className="space-y-5" autoComplete="on">
-
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  {loginMethod === "mobile"
-                    ? "Mobile number"
-                    : "Email address"}
+            {/* Password Input */}
+            <div
+              className="kn-login-stagger"
+              style={{ "--login-delay": "280ms" } as React.CSSProperties}
+            >
+              <div className="mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="login-password"
+                  className="text-sm font-medium text-[#243D31]"
+                >
+                  Password
                 </label>
 
-                <div className="relative">
-                  {loginMethod === "mobile" ? (
-                    <Phone className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusMessage({
+                      type: "info",
+                      text: "Password recovery flow will be enabled once authentication reset endpoints are active.",
+                    })
+                  }
+                  className="text-xs font-semibold text-[#087A50] transition-colors duration-200 hover:text-[#123D2B] hover:underline sm:text-sm"
+                >
+                  Forgot password?
+                </button>
+              </div>
+
+              <div className="relative">
+                <LockKeyhole className="pointer-events-none absolute top-1/2 left-3.5 h-4.5 w-4.5 -translate-y-1/2 text-[#89948C]" />
+
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  readOnly={isReadOnly}
+                  onFocus={() => setIsReadOnly(false)}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (statusMessage) setStatusMessage(null);
+                  }}
+                  placeholder="Enter your password"
+                  className="h-11.5 w-full rounded-xl border border-[#123D2B]/15 bg-white/95 pr-11 pl-10.5 text-sm text-[#24332C] shadow-xs transition-all duration-200 placeholder:text-[#89948C] focus:border-[#087A50] focus:bg-white focus:ring-4 focus:ring-[#087A50]/15 focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-[#40594B] transition-colors duration-200 hover:text-[#123D2B]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
                   ) : (
-                    <span className="absolute left-3 top-3.5 text-sm text-slate-400">
-                      @
-                    </span>
+                    <Eye className="h-4 w-4" />
                   )}
-
-                  <input
-                    id={loginMethod === "mobile" ? "login-mobile" : "login-email"}
-                    name={loginMethod === "mobile" ? "tel" : "email"}
-                    type={loginMethod === "mobile" ? "tel" : "email"}
-                    autoComplete={loginMethod === "mobile" ? "tel" : "email"}
-                    readOnly={isReadOnly}
-                    onFocus={() => setIsReadOnly(false)}
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder={
-                      loginMethod === "mobile"
-                        ? "Enter mobile number"
-                        : "Enter email address"
-                    }
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                  />
-                </div>
+                </button>
               </div>
+            </div>
 
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <label className="text-sm font-medium text-slate-700">
-                    Password
-                  </label>
-
-                  <button
-                    type="button"
-                    className="text-sm font-medium text-emerald-700 hover:text-emerald-800"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <LockKeyhole className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
-
-                  <input
-                    id="login-password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    readOnly={isReadOnly}
-                    onFocus={() => setIsReadOnly(false)}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                  />
-                </div>
+            {statusMessage && (
+              <div
+                role={statusMessage.type === "error" ? "alert" : "status"}
+                className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                  statusMessage.type === "error"
+                    ? "border-red-300 bg-red-50/95 text-red-700"
+                    : "border-[#087A50]/25 bg-emerald-50/95 text-[#123D2B]"
+                }`}
+              >
+                {statusMessage.text}
               </div>
+            )}
 
+            {/* Primary Login Button */}
+            <div
+              className="kn-login-stagger pt-1"
+              style={{ "--login-delay": "320ms" } as React.CSSProperties}
+            >
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#12372A] text-sm font-semibold text-white transition hover:bg-[#0d2b20]"
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#12372A] text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(18,55,42,0.5)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#176b3a] hover:shadow-[0_14px_28px_-8px_rgba(23,107,58,0.48)] focus:ring-4 focus:ring-[#087A50]/25 focus:outline-none"
               >
                 Login
                 <ArrowRight className="h-4 w-4" />
               </button>
-            </form>
-
-            <div className="my-8 flex items-center gap-4">
-              <div className="h-px flex-1 bg-slate-200" />
-              <span className="text-xs text-slate-400">OR</span>
-              <div className="h-px flex-1 bg-slate-200" />
             </div>
+          </form>
 
-            <p className="text-center text-sm text-slate-500">
-              Don&apos;t have a Kisan Nexus account?{" "}
-              <Link
-                href="/register"
-                className="font-semibold text-emerald-700 hover:text-emerald-800"
-              >
-                Create account
-              </Link>
-            </p>
-
+          {/* Divider */}
+          <div
+            className="kn-login-stagger my-6 flex items-center gap-4"
+            style={{ "--login-delay": "360ms" } as React.CSSProperties}
+          >
+            <div className="h-px flex-1 bg-[#123D2B]/15" />
+            <span className="text-xs font-medium text-[#40594B]">OR</span>
+            <div className="h-px flex-1 bg-[#123D2B]/15" />
           </div>
+
+          {/* Create Account Footer Link */}
+          <p
+            className="kn-login-stagger text-center text-sm text-[#40594B]"
+            style={{ "--login-delay": "400ms" } as React.CSSProperties}
+          >
+            Don&apos;t have a Kisan Nexus account?{" "}
+            <Link
+              href="/register"
+              className="font-semibold text-[#087A50] underline-offset-2 transition-colors duration-200 hover:text-[#123D2B] hover:underline"
+            >
+              Create account
+            </Link>
+          </p>
         </section>
       </div>
     </main>

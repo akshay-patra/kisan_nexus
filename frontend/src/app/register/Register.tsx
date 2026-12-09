@@ -2,442 +2,1149 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, LockKeyhole, Mail, MapPin, Phone, User } from "lucide-react";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  Boxes,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  ShoppingBag,
+  Sprout,
+  User,
+} from "lucide-react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 type Role = "FARMER" | "FPO" | "BUYER";
 
-export default function Register() {
-  const [role, setRole] = useState<Role>("FARMER");
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(false);
+interface RoleOption {
+  value: Role;
+  label: string;
+  subtitle: string;
+  icon: typeof Sprout;
+}
 
-  const [formData, setFormData] = useState({
-    fullName: "",
-    mobile: "",
-    otp: "",
-    email: "",
-    location: "",
-    password: "",
-    confirmPassword: "",
-  });
+const ROLE_OPTIONS: RoleOption[] = [
+  {
+    value: "FARMER",
+    label: "Farmer",
+    subtitle: "Sell produce",
+    icon: Sprout,
+  },
+  {
+    value: "FPO",
+    label: "FPO",
+    subtitle: "Aggregate supply",
+    icon: Boxes,
+  },
+  {
+    value: "BUYER",
+    label: "Buyer",
+    subtitle: "Buy produce",
+    icon: ShoppingBag,
+  },
+];
+
+const BENEFITS = [
+  "Better supply discovery",
+  "Smart buyer matching",
+  "FPO aggregation",
+  "Optimized logistics",
+];
+
+const BANNER_URL = "/Farmer%E2%80%99s%20Market%20Handshake%20Banner.png";
+
+type FieldKey =
+  | "fullName"
+  | "mobile"
+  | "email"
+  | "location"
+  | "password"
+  | "confirmPassword";
+
+function getPasswordStrength(value: string): {
+  score: 0 | 1 | 2 | 3 | 4;
+  label: string;
+  barClass: string;
+  textClass: string;
+} {
+  if (!value) {
+    return { score: 0, label: "", barClass: "bg-white/25", textClass: "text-[#C7DCCF]" };
+  }
+
+  let points = 0;
+  if (value.length >= 8) points += 1;
+  if (/[a-z]/.test(value) && /[A-Z]/.test(value)) points += 1;
+  if (/\d/.test(value)) points += 1;
+  if (/[^A-Za-z0-9]/.test(value) || value.length >= 12) points += 1;
+
+  if (points <= 1) {
+    return {
+      score: 1,
+      label: "Weak",
+      barClass: "bg-rose-400",
+      textClass: "text-rose-200",
+    };
+  }
+  if (points === 2) {
+    return {
+      score: 2,
+      label: "Fair",
+      barClass: "bg-amber-300",
+      textClass: "text-amber-200",
+    };
+  }
+  if (points === 3) {
+    return {
+      score: 3,
+      label: "Good",
+      barClass: "bg-[#20B875]",
+      textClass: "text-[#C7F4D8]",
+    };
+  }
+  return {
+    score: 4,
+    label: "Strong",
+    barClass: "bg-[#20B875]",
+    textClass: "text-[#A8F5C7]",
+  };
+}
+
+function extractApiMessage(payload: unknown, fallback: string): string {
+  if (!payload || typeof payload !== "object") {
+    return fallback;
+  }
+
+  const record = payload as Record<string, unknown>;
+  if (
+    typeof record.message === "string" &&
+    record.message.trim() &&
+    record.message !== "No message available"
+  ) {
+    return record.message;
+  }
+
+  if (Array.isArray(record.errors) && record.errors.length > 0) {
+    const first = record.errors[0] as Record<string, unknown> | undefined;
+    if (first && typeof first.defaultMessage === "string" && first.defaultMessage.trim()) {
+      return first.defaultMessage;
+    }
+  }
+
+  if (
+    typeof record.error === "string" &&
+    record.error.trim() &&
+    record.error !== "Internal Server Error"
+  ) {
+    return record.error;
+  }
+
+  return fallback;
+}
+
+export default function Register() {
+  const router = useRouter();
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [role, setRole] = useState<Role>("FARMER");
+  const [fullName, setFullName] = useState("");
+  const [mobileNumber, setMobileNumber] = useState("");
+  const [email, setEmail] = useState("");
+  const [location, setLocation] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isReadOnly, setIsReadOnly] = useState(true);
 
-  const handleInputChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpCountdown, setOtpCountdown] = useState(0);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpFeedback, setOtpFeedback] = useState<{
+    type: "info" | "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
+
+  const [submitting, setSubmitting] = useState(false);
+  const [formFeedback, setFormFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (otpCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCountdown]);
+
+  const markTouched = (field: FieldKey) => {
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  };
+
+  const normalizedMobile = mobileNumber.replace(/\s+/g, "").trim();
+  const trimmedName = fullName.trim();
+  const trimmedEmail = email.trim();
+  const trimmedLocation = location.trim();
+
+  const isNameValid = trimmedName.length >= 2;
+  const isMobileValid = /^\+?\d{10,15}$/.test(normalizedMobile);
+  const isEmailValid =
+    trimmedEmail.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+  const isLocationValid = trimmedLocation.length >= 2;
+  const isPasswordValid = password.length >= 8;
+  const isConfirmValid =
+    confirmPassword.length >= 8 && confirmPassword === password;
+  const passwordStrength = getPasswordStrength(password);
+
+  const handleMobileChange = (value: string) => {
+    setMobileNumber(value);
+    if (otpSent || otpVerified || otpCode || otpFeedback || otpCountdown > 0) {
+      setOtpSent(false);
+      setOtpVerified(false);
+      setOtpCode("");
+      setOtpCountdown(0);
+      setOtpFeedback(null);
+    }
+    if (formFeedback?.type === "error") {
+      setFormFeedback(null);
+    }
+  };
+
+  const handleSendOtp = async (isResend = false) => {
+    if (sendingOtp || verifyingOtp || submitting || (isResend && otpCountdown > 0)) return;
+
+    if (!/^\+?\d{10,15}$/.test(normalizedMobile)) {
+      setOtpFeedback({
+        type: "error",
+        text: "Enter a valid 10-digit mobile number before requesting OTP.",
+      });
+      return;
+    }
+
+    setSendingOtp(true);
+    setOtpFeedback(null);
+    setFormFeedback(null);
+
+    try {
+      const endpoint = isResend ? "/api/auth/otp/resend" : "/api/auth/otp/send";
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          destination: normalizedMobile,
+          purpose: "MOBILE_REGISTRATION",
+        }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || (payload && payload.success === false)) {
+        setOtpFeedback({
+          type: "error",
+          text: extractApiMessage(payload, "Failed to send OTP. Please try again."),
+        });
+        return;
+      }
+
+      setOtpSent(true);
+      setOtpVerified(false);
+      setOtpCountdown(30);
+      setOtpFeedback({
+        type: "info",
+        text: extractApiMessage(
+          payload,
+          isResend
+            ? "A new 6-digit verification code has been sent."
+            : "6-digit verification code sent to your mobile."
+        ),
+      });
+    } catch {
+      setOtpFeedback({
+        type: "error",
+        text: "Unable to reach the verification service. Please try again.",
+      });
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (verifyingOtp || sendingOtp || submitting) return;
+
+    const cleanOtp = otpCode.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setOtpFeedback({
+        type: "error",
+        text: "Enter the 6-digit numeric OTP to verify your mobile number.",
+      });
+      return;
+    }
+
+    setVerifyingOtp(true);
+    setOtpFeedback(null);
+    setFormFeedback(null);
+
+    try {
+      const response = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          destination: normalizedMobile,
+          otp: cleanOtp,
+          purpose: "MOBILE_REGISTRATION",
+        }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success) {
+        setOtpVerified(false);
+        setOtpFeedback({
+          type: "error",
+          text: extractApiMessage(payload, "Invalid or expired OTP. Please check and try again."),
+        });
+        return;
+      }
+
+      setOtpVerified(true);
+      setOtpCountdown(0);
+      setOtpFeedback({
+        type: "success",
+        text: extractApiMessage(payload, "Mobile number verified successfully."),
+      });
+    } catch {
+      setOtpFeedback({
+        type: "error",
+        text: "Unable to verify OTP right now. Please try again.",
+      });
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    setFormFeedback(null);
+
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedLocation = location.trim();
+
+    if (trimmedName.length < 2) {
+      setFormFeedback({
+        type: "error",
+        text: "Please enter your full name (at least 2 characters).",
+      });
+      return;
+    }
+
+    if (!/^\+?\d{10,15}$/.test(normalizedMobile)) {
+      setFormFeedback({
+        type: "error",
+        text: "Please enter a valid mobile number.",
+      });
+      return;
+    }
+
+    if (!otpVerified) {
+      setFormFeedback({
+        type: "error",
+        text: "Please send and verify your mobile OTP before creating an account.",
+      });
+      return;
+    }
+
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setFormFeedback({
+        type: "error",
+        text: "Please enter a valid email address or leave it blank.",
+      });
+      return;
+    }
+
+    if (password.length < 8) {
+      setFormFeedback({
+        type: "error",
+        text: "Password must be at least 8 characters long.",
+      });
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setFormFeedback({
+        type: "error",
+        text: "Passwords do not match.",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: trimmedName,
+          mobileNumber: normalizedMobile,
+          ...(trimmedEmail ? { email: trimmedEmail } : {}),
+          ...(trimmedLocation ? { location: trimmedLocation } : {}),
+          password,
+          role,
+        }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        setFormFeedback({
+          type: "error",
+          text: extractApiMessage(
+            payload,
+            "Registration could not be completed. Confirm your mobile/email is not already registered and OTP is verified."
+          ),
+        });
+        return;
+      }
+
+      setFormFeedback({
+        type: "success",
+        text: `${extractApiMessage(payload, "Registration successful.")} Redirecting to login...`,
+      });
+
+      redirectTimerRef.current = setTimeout(() => {
+        router.push("/login");
+      }, 900);
+    } catch {
+      setFormFeedback({
+        type: "error",
+        text: "Network error while creating your account. Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <main className="min-h-screen bg-[#F7FAF5] text-slate-900">
-      <div className="grid min-h-screen lg:grid-cols-2">
+    <main className="relative min-h-screen w-screen max-w-full overflow-x-hidden bg-[#0E3524] text-slate-900">
+      {/* Full-Screen Agricultural Marketplace Background Layer */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <div
+          className="kn-reg-bg-zoom h-full w-full"
+          style={{
+            backgroundImage: `url("${BANNER_URL}")`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+          }}
+        />
+        {/* Subtle top/bottom emerald scrim preserving the farmer & buyer handshake center-left */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(6, 28, 19, 0.44) 0%, rgba(6, 28, 19, 0.04) 24%, rgba(6, 28, 19, 0.06) 54%, rgba(5, 25, 17, 0.72) 78%, rgba(4, 20, 14, 0.90) 100%)",
+          }}
+        />
+        <div
+          className="hidden lg:block absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(circle at 16% 88%, rgba(4, 21, 14, 0.62) 0%, rgba(4, 21, 14, 0) 54%)",
+          }}
+        />
+      </div>
 
-        {/* LEFT PANEL */}
-        <section className="relative hidden overflow-hidden bg-[#12372A] lg:flex">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(72,187,120,0.25),transparent_45%)]" />
-
-          <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
-
-            <Link href="/" className="group flex items-center gap-3 transition-opacity hover:opacity-95">
+      {/* Main Viewport Content Over Full-Screen Background */}
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1440px] flex-col justify-between gap-6 px-4 py-5 sm:px-6 sm:py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10 lg:py-3.5 xl:px-12">
+        {/* Left Side — Floating Branding & Copy directly over Background Image */}
+        <section className="flex flex-col justify-between text-white lg:min-h-[calc(100vh-2.25rem)] lg:max-h-[780px] lg:flex-1 lg:py-1">
+          {/* Top-Left Brand Identity */}
+          <div className="kn-reg-fade-up" style={{ "--reg-delay": "0ms" } as React.CSSProperties}>
+            <Link
+              href="/"
+              className="group inline-flex items-center gap-3 transition-opacity hover:opacity-95"
+            >
               <Image
                 src="/kisan_nexus_logo_white_bg.png"
                 alt="Kisan Nexus Logo"
-                width={48}
-                height={48}
+                width={44}
+                height={44}
                 priority
-                className="h-12 w-12 rounded-xl object-contain shadow-xs transition-transform group-hover:scale-105"
+                className="h-10 w-10 rounded-xl object-contain shadow-md ring-1 ring-white/25 transition-transform duration-300 group-hover:scale-105 sm:h-11 sm:w-11"
               />
-
-              <div>
-                <div className="text-xl font-bold text-white">
+              <div className="[text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
+                <div className="text-lg font-bold leading-tight tracking-tight text-white sm:text-xl">
                   Kisan Nexus
                 </div>
-
-                <div className="text-xs text-emerald-200">
-                  Demand-Driven Agri Commerce
+                <div className="text-[11px] font-medium tracking-wide text-emerald-200 sm:text-xs">
+                  Demand Driven Agri Commerce
                 </div>
               </div>
             </Link>
+          </div>
 
-            <div className="max-w-xl">
+          {/* Lower-Left Marketplace Messaging (keeps farmer & buyer clearly visible above) */}
+          <div className="mt-28 sm:mt-36 lg:mt-auto lg:max-w-[500px] xl:max-w-[540px]">
+            <p
+              className="kn-reg-fade-up mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)] sm:text-xs"
+              style={{ "--reg-delay": "90ms" } as React.CSSProperties}
+            >
+              JOIN KISAN NEXUS
+            </p>
 
-              <p className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-emerald-300">
-                Join Kisan Nexus
-              </p>
+            <h1
+              className="kn-reg-fade-up text-2xl font-bold leading-[1.15] tracking-tight text-white [text-shadow:0_2px_18px_rgba(0,0,0,0.55)] sm:text-3xl lg:text-[2.25rem] xl:text-[2.5rem]"
+              style={{ "--reg-delay": "160ms" } as React.CSSProperties}
+            >
+              Bring your produce
+              <br />
+              closer to the market.
+            </h1>
 
-              <h1 className="text-4xl font-bold leading-tight text-white xl:text-5xl">
-                Bring your produce
-                <br />
-                closer to the market.
-              </h1>
+            <p
+              className="kn-reg-fade-up mt-2.5 max-w-md text-sm leading-relaxed text-white/95 [text-shadow:0_1px_12px_rgba(0,0,0,0.55)] sm:text-[15px]"
+              style={{ "--reg-delay": "230ms" } as React.CSSProperties}
+            >
+              Connect with farmers, FPOs and buyers through one digital marketplace built
+              around smarter supply and demand.
+            </p>
 
-              <p className="mt-6 max-w-lg text-lg leading-8 text-slate-300">
-                Connect with farmers, FPOs and buyers through
-                one digital marketplace built around smarter
-                supply and demand.
-              </p>
-
-              <div className="mt-10 space-y-4">
-
-                {[
-                  "Better supply discovery",
-                  "Smart buyer matching",
-                  "FPO aggregation",
-                  "Optimized logistics",
-                ].map((item) => (
-                  <div
-                    key={item}
-                    className="flex items-center gap-3 text-sm text-slate-200"
+            {/* Four Benefits with Subtle Green Check Icons */}
+            <ul className="mt-4 grid grid-cols-1 gap-x-5 gap-y-2 sm:grid-cols-2 lg:mt-5">
+              {BENEFITS.map((benefit, idx) => (
+                <li
+                  key={benefit}
+                  className="kn-reg-benefit flex items-center gap-2.5 text-xs font-medium text-white/95 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)] sm:text-[13.5px]"
+                  style={{ "--reg-delay": `${290 + idx * 70}ms` } as React.CSSProperties}
+                >
+                  <span
+                    className="kn-reg-icon-pop flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300 ring-1 ring-emerald-300/40"
+                    style={{ "--reg-delay": `${320 + idx * 70}ms` } as React.CSSProperties}
                   >
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-400/15">
-                      <Check className="h-4 w-4 text-emerald-300" />
-                    </div>
+                    <Check className="h-3 w-3 stroke-[2.75]" />
+                  </span>
+                  <span>{benefit}</span>
+                </li>
+              ))}
+            </ul>
 
-                    {item}
-                  </div>
-                ))}
-
-              </div>
-            </div>
-
-            <div className="text-sm text-slate-400">
-              © {new Date().getFullYear()} Kisan Nexus
-            </div>
-
+            <p
+              className="kn-reg-fade-up mt-4 text-xs font-medium text-emerald-100/80 [text-shadow:0_1px_8px_rgba(0,0,0,0.45)] lg:mt-5"
+              style={{ "--reg-delay": "580ms" } as React.CSSProperties}
+            >
+              © 2026 Kisan Nexus
+            </p>
           </div>
         </section>
 
-        {/* RIGHT PANEL */}
-        <section className="flex items-center justify-center px-6 py-10 sm:px-10">
-          <div className="w-full max-w-xl">
+        {/* Right Side — Refined Emerald Glassmorphic Registration Card */}
+        <section
+          aria-label="Registration form"
+          className="kn-reg-card-in w-full max-w-[560px] self-center rounded-[28px] border border-[#A8F5C7]/30 bg-[#0B3B25]/48 p-5 shadow-[0_28px_80px_-14px_rgba(4,24,16,0.62)] ring-1 ring-white/15 backdrop-blur-lg sm:rounded-[32px] sm:p-6 lg:w-[44%] lg:max-w-[620px] lg:shrink-0 lg:px-7 lg:py-4.5 xl:px-8 xl:py-5"
+        >
+          <div
+            className="kn-reg-field-in mb-2.5"
+            style={{ "--reg-delay": "140ms" } as React.CSSProperties}
+          >
+            <h2 className="text-[1.4rem] font-bold tracking-tight text-white [text-shadow:0_2px_10px_rgba(4,24,16,0.38)] sm:text-[1.5rem]">
+              Create your account
+            </h2>
+            <p className="mt-0.5 text-[13px] font-medium text-[#E1F2E7]">
+              Join the Kisan Nexus marketplace.
+            </p>
+          </div>
 
-            {/* Mobile logo */}
-            <div className="mb-8 lg:hidden">
-              <Link href="/" className="group flex items-center gap-3 transition-opacity hover:opacity-95">
-                <Image
-                  src="/kisan_nexus_web_logo.png"
-                  alt="Kisan Nexus Logo"
-                  width={40}
-                  height={40}
-                  priority
-                  className="h-10 w-10 rounded-xl object-contain shadow-xs"
-                />
-
-                <span className="text-xl font-bold text-slate-900">
-                  Kisan <span className="text-[#176b3a]">Nexus</span>
-                </span>
-              </Link>
-            </div>
-
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold tracking-tight">
-                Create your account
-              </h2>
-
-              <p className="mt-2 text-sm text-slate-500">
-                Join the Kisan Nexus marketplace.
-              </p>
-            </div>
-
-            {/* ROLE SELECTION */}
-            <div className="mb-7">
-              <label className="mb-3 block text-sm font-medium text-slate-700">
-                I am registering as
-              </label>
-
-              <div className="grid grid-cols-3 gap-3">
-
-                {[
-                  {
-                    value: "FARMER" as Role,
-                    title: "Farmer",
-                    description: "Sell produce",
-                  },
-                  {
-                    value: "FPO" as Role,
-                    title: "FPO",
-                    description: "Aggregate supply",
-                  },
-                  {
-                    value: "BUYER" as Role,
-                    title: "Buyer",
-                    description: "Buy produce",
-                  },
-                ].map((item) => (
-
+          {/* Interactive Role Selection Cards */}
+          <div
+            className="kn-reg-field-in mb-2.5"
+            style={{ "--reg-delay": "200ms" } as React.CSSProperties}
+          >
+            <span className="mb-1.5 block text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#C7F4D8]">
+              Select your role
+            </span>
+            <div
+              className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-3 sm:gap-2.5"
+              role="radiogroup"
+              aria-label="Account role"
+            >
+              {ROLE_OPTIONS.map((option) => {
+                const active = role === option.value;
+                const Icon = option.icon;
+                return (
                   <button
-                    key={item.value}
+                    key={option.value}
                     type="button"
-                    onClick={() => setRole(item.value)}
-                    className={`rounded-xl border p-4 text-left transition ${
-                      role === item.value
-                        ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/10"
-                        : "border-slate-200 bg-white hover:border-slate-300"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => {
+                      setRole(option.value);
+                      if (formFeedback?.type === "error") setFormFeedback(null);
+                    }}
+                    className={`group relative flex flex-col items-start rounded-2xl border p-2 text-left transition-all duration-200 focus:ring-2 focus:ring-[#A8F5C7]/60 focus:outline-none sm:p-2.5 ${
+                      active
+                        ? "scale-[1.02] border-[#20B875] bg-[#DDF8E9] text-[#145B37] shadow-[0_8px_20px_-8px_rgba(32,184,117,0.45)] ring-1 ring-[#20B875]/35"
+                        : "border-[#E1E8E2] bg-[#F3F6F3] text-[#263A30] hover:-translate-y-0.5 hover:border-[#20B875]/65 hover:bg-[#DDF8E9]/60"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-
+                    <div className="flex w-full items-center justify-between gap-1">
                       <span
-                        className={`text-sm font-semibold ${
-                          role === item.value
-                            ? "text-emerald-800"
-                            : "text-slate-800"
+                        className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition-colors duration-200 ${
+                          active
+                            ? "bg-[#16804A] text-white"
+                            : "bg-white text-[#718278] group-hover:bg-[#DDF8E9] group-hover:text-[#145B37]"
                         }`}
                       >
-                        {item.title}
+                        <Icon className="h-3.5 w-3.5" />
                       </span>
-
-                      {role === item.value && (
-                        <Check className="h-4 w-4 text-emerald-600" />
+                      {active && (
+                        <span className="kn-reg-check-pop flex h-4 w-4 items-center justify-center rounded-full bg-[#16804A] text-white">
+                          <Check className="h-2.5 w-2.5 stroke-[2.75]" />
+                        </span>
                       )}
-
                     </div>
-
-                    <p className="mt-1 text-xs text-slate-500">
-                      {item.description}
-                    </p>
+                    <div
+                      className={`mt-1.5 text-xs font-semibold ${
+                        active ? "text-[#145B37]" : "text-[#263A30]"
+                      }`}
+                    >
+                      {option.label}
+                    </div>
+                    <div
+                      className={`text-[10.5px] leading-tight ${
+                        active ? "text-[#145B37]/85" : "text-[#263A30]/75"
+                      }`}
+                    >
+                      {option.subtitle}
+                    </div>
                   </button>
+                );
+              })}
+            </div>
+          </div>
 
-                ))}
-
+          <form
+            onSubmit={handleSubmit}
+            autoComplete="off"
+            className="space-y-1.5"
+            noValidate
+          >
+            {/* 1. Full name */}
+            <div
+              className="kn-reg-field-in"
+              style={{ "--reg-delay": "250ms" } as React.CSSProperties}
+            >
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="reg-full-name"
+                  className="block text-[11.5px] font-medium text-[#F4FFF7]"
+                >
+                  Full name
+                </label>
+                {touched.fullName && !isNameValid && (
+                  <span className="text-[11px] font-medium text-rose-200">
+                    Enter at least 2 characters
+                  </span>
+                )}
+              </div>
+              <div className="group relative">
+                <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
+                <input
+                  id="reg-full-name"
+                  type="text"
+                  name="kn_full_name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  onBlur={() => markTouched("fullName")}
+                  placeholder="Enter your full name"
+                  autoComplete="off"
+                  readOnly={isReadOnly}
+                  onFocus={() => setIsReadOnly(false)}
+                  required
+                  className={`h-9.5 w-full rounded-xl border bg-white pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
+                    isNameValid
+                      ? "border-[#20B875]/75 pr-9 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                      : touched.fullName
+                      ? "border-rose-300 pr-3.5 focus:border-rose-400 focus:ring-rose-300/20"
+                      : "border-[#E1E8E2] pr-3.5 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                  }`}
+                />
+                {isNameValid && (
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="kn-reg-check-pop pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#20B875]"
+                  />
+                )}
               </div>
             </div>
 
-            {/* FORM */}
-            <form className="space-y-5" autoComplete="on">
-
-              {/* NAME */}
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Full name
-                </label>
-
-                <div className="relative">
-                  <User className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
-
-                  <input
-                    id="register-fullname"
-                    name="name"
-                    type="text"
-                    autoComplete="name"
-                    readOnly={isReadOnly}
-                    onFocus={() => setIsReadOnly(false)}
-                    value={formData.fullName}
-                    onChange={(e) => handleInputChange("fullName", e.target.value)}
-                    placeholder="Enter your full name"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                  />
-                </div>
-              </div>
-
-              {/* MOBILE */}
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">
+            {/* 2. Mobile number + Send OTP + Inline OTP verification */}
+            <div
+              className="kn-reg-field-in"
+              style={{ "--reg-delay": "290ms" } as React.CSSProperties}
+            >
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="reg-mobile"
+                  className="block text-[11.5px] font-medium text-[#F4FFF7]"
+                >
                   Mobile number
                 </label>
-
-                <div className="flex gap-2">
-
-                  <div className="relative flex-1">
-                    <Phone className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
-
-                    <input
-                      id="register-mobile"
-                      name="tel"
-                      type="tel"
-                      autoComplete="tel"
-                      readOnly={isReadOnly}
-                      onFocus={() => setIsReadOnly(false)}
-                      value={formData.mobile}
-                      onChange={(e) => handleInputChange("mobile", e.target.value)}
-                      placeholder="Enter mobile number"
-                      className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setOtpSent(true)}
-                    className="h-12 rounded-xl border border-emerald-600 px-4 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
-                  >
-                    {otpSent ? "Resend OTP" : "Send OTP"}
-                  </button>
-
-                </div>
+                {otpVerified ? (
+                  <span className="kn-reg-check-pop inline-flex items-center gap-1 rounded-full bg-[#DDF8E9] px-2 py-0.5 text-[10.5px] font-semibold text-[#145B37]">
+                    <CheckCircle2 className="h-3 w-3 text-[#16804A]" />
+                    Verified
+                  </span>
+                ) : touched.mobile && !isMobileValid ? (
+                  <span className="text-[11px] font-medium text-rose-200">
+                    Enter a valid 10-digit number
+                  </span>
+                ) : null}
               </div>
 
-              {/* OTP */}
-              {otpSent && (
-                <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
-
-                  <div className="mb-3 flex items-center justify-between">
-
-                    <div>
-                      <p className="text-sm font-semibold text-emerald-900">
-                        Verify mobile number
-                      </p>
-
-                      <p className="mt-1 text-xs text-emerald-700">
-                        Enter the 6-digit OTP sent to your mobile.
-                      </p>
-                    </div>
-
-                    {otpVerified && (
-                      <div className="flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                        <Check className="h-4 w-4" />
-                        Verified
-                      </div>
-                    )}
-
-                  </div>
-
-                  <div className="flex gap-2">
-
-                    <input
-                      id="register-otp"
-                      name="one-time-code"
-                      type="text"
-                      maxLength={6}
-                      autoComplete="one-time-code"
-                      value={formData.otp}
-                      onChange={(e) => handleInputChange("otp", e.target.value)}
-                      placeholder="123456"
-                      className="h-11 flex-1 rounded-lg border border-emerald-200 bg-white px-4 text-sm tracking-[0.3em] outline-none focus:border-emerald-500"
+              <div className="flex gap-2">
+                <div className="group relative flex-1">
+                  <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
+                  <input
+                    id="reg-mobile"
+                    type="tel"
+                    inputMode="tel"
+                    name="kn_mobile"
+                    value={mobileNumber}
+                    onChange={(e) => handleMobileChange(e.target.value)}
+                    onBlur={() => markTouched("mobile")}
+                    placeholder="Enter mobile number"
+                    autoComplete="off"
+                    readOnly={isReadOnly}
+                    onFocus={() => setIsReadOnly(false)}
+                    required
+                    className={`h-9.5 w-full rounded-xl border bg-white pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
+                      otpVerified || isMobileValid
+                        ? "border-[#20B875] pr-9 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                        : touched.mobile
+                        ? "border-rose-300 pr-3.5 focus:border-rose-400 focus:ring-rose-300/20"
+                        : "border-[#E1E8E2] pr-3.5 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                    }`}
+                  />
+                  {isMobileValid && (
+                    <CheckCircle2
+                      aria-hidden="true"
+                      className="kn-reg-check-pop pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#20B875]"
                     />
+                  )}
+                </div>
 
+                <button
+                  type="button"
+                  disabled={
+                    sendingOtp ||
+                    verifyingOtp ||
+                    submitting ||
+                    otpVerified ||
+                    (otpSent && otpCountdown > 0)
+                  }
+                  onClick={() => handleSendOtp(otpSent)}
+                  className={`inline-flex h-9.5 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-all duration-200 focus:ring-2 focus:ring-[#A8F5C7]/60 focus:outline-none sm:h-10 sm:px-4 ${
+                    otpVerified
+                      ? "cursor-default border-[#20B875] bg-[#DDF8E9] text-[#145B37]"
+                      : "border-[#20B875]/45 bg-[#DDF8E9] text-[#145B37] hover:-translate-y-0.5 hover:border-[#11683B] hover:bg-[#11683B] hover:text-white active:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:bg-[#DDF8E9] disabled:hover:text-[#145B37]"
+                  }`}
+                >
+                  {sendingOtp ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Sending
+                    </>
+                  ) : otpVerified ? (
+                    "OTP Verified"
+                  ) : otpSent ? (
+                    otpCountdown > 0 ? (
+                      `Resend (${otpCountdown}s)`
+                    ) : (
+                      "Resend OTP"
+                    )
+                  ) : (
+                    "Send OTP"
+                  )}
+                </button>
+              </div>
+
+              {otpSent && !otpVerified && (
+                <div className="kn-reg-otp-reveal mt-1.5 rounded-xl border border-[#20B875]/40 bg-white/95 p-2.5 shadow-sm">
+                  <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-medium text-[#145B37]">
+                    <span className="inline-flex items-center gap-1">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#16804A]" />
+                      Enter 6-digit OTP
+                    </span>
                     <button
                       type="button"
-                      onClick={() => setOtpVerified(true)}
-                      className="h-11 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
+                      disabled={sendingOtp || verifyingOtp || otpCountdown > 0}
+                      onClick={() => handleSendOtp(true)}
+                      className="font-semibold text-[#16804A] underline underline-offset-2 transition-colors hover:text-[#11683B] disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
                     >
-                      Verify
+                      {otpCountdown > 0 ? `Resend in ${otpCountdown}s` : "Resend"}
                     </button>
-
                   </div>
-
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) =>
+                        setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                      placeholder="6-digit OTP (demo: 123456)"
+                      aria-label="6-digit verification code"
+                      className="h-9 flex-1 rounded-lg border border-[#E1E8E2] bg-white px-3 text-sm tracking-widest text-[#263A30] transition-colors placeholder:tracking-normal placeholder:text-[#89958D] focus:border-[#20B875] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={verifyingOtp || sendingOtp || otpCode.length !== 6}
+                      onClick={handleVerifyOtp}
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#16804A] px-3.5 text-xs font-semibold text-white transition hover:bg-[#11683B] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {verifyingOtp ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Checking
+                        </>
+                      ) : (
+                        "Verify OTP"
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
 
-              {/* EMAIL */}
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Email address
-                  <span className="ml-1 text-xs font-normal text-slate-400">
-                    (optional)
+              {otpFeedback && (
+                <p
+                  role={otpFeedback.type === "error" ? "alert" : "status"}
+                  className={`mt-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-opacity duration-200 ${
+                    otpFeedback.type === "error"
+                      ? "bg-rose-950/75 text-rose-200"
+                      : otpFeedback.type === "success"
+                      ? "bg-[#DDF8E9]/90 text-[#145B37]"
+                      : "bg-[#082E1C]/65 text-[#C7F4D8]"
+                  }`}
+                >
+                  {otpFeedback.text}
+                </p>
+              )}
+            </div>
+
+            {/* 3. Email address (optional) */}
+            <div
+              className="kn-reg-field-in"
+              style={{ "--reg-delay": "330ms" } as React.CSSProperties}
+            >
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="reg-email"
+                  className="block text-[11.5px] font-medium text-[#F4FFF7]"
+                >
+                  Email address{" "}
+                  <span className="font-normal text-[#C7DCCF]">(optional)</span>
+                </label>
+                {touched.email && trimmedEmail.length > 0 && !isEmailValid && (
+                  <span className="text-[11px] font-medium text-rose-200">
+                    Enter a valid email
                   </span>
-                </label>
-
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
-
-                  <input
-                    id="register-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    readOnly={isReadOnly}
-                    onFocus={() => setIsReadOnly(false)}
-                    value={formData.email}
-                    onChange={(e) => handleInputChange("email", e.target.value)}
-                    placeholder="you@example.com"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                  />
-                </div>
+                )}
               </div>
-
-              {/* LOCATION */}
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Location
-                </label>
-
-                <div className="relative">
-                  <MapPin className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
-
-                  <input
-                    id="register-location"
-                    name="address-level2"
-                    type="text"
-                    autoComplete="address-level2"
-                    readOnly={isReadOnly}
-                    onFocus={() => setIsReadOnly(false)}
-                    value={formData.location}
-                    onChange={(e) => handleInputChange("location", e.target.value)}
-                    placeholder="City / District / State"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+              <div className="group relative">
+                <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
+                <input
+                  id="reg-email"
+                  type="email"
+                  name="kn_email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onBlur={() => markTouched("email")}
+                  placeholder="you@example.com"
+                  autoComplete="off"
+                  readOnly={isReadOnly}
+                  onFocus={() => setIsReadOnly(false)}
+                  className={`h-9.5 w-full rounded-xl border bg-white pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
+                    isEmailValid
+                      ? "border-[#20B875]/75 pr-9 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                      : touched.email && trimmedEmail.length > 0
+                      ? "border-rose-300 pr-3.5 focus:border-rose-400 focus:ring-rose-300/20"
+                      : "border-[#E1E8E2] pr-3.5 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                  }`}
+                />
+                {isEmailValid && (
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="kn-reg-check-pop pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#20B875]"
                   />
-                </div>
+                )}
               </div>
+            </div>
 
-              {/* PASSWORD */}
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">
+            {/* 4. Location */}
+            <div
+              className="kn-reg-field-in"
+              style={{ "--reg-delay": "370ms" } as React.CSSProperties}
+            >
+              <label
+                htmlFor="reg-location"
+                className="mb-0.5 block text-[11.5px] font-medium text-[#F4FFF7]"
+              >
+                Location
+              </label>
+              <div className="group relative">
+                <MapPin className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
+                <input
+                  id="reg-location"
+                  type="text"
+                  name="kn_location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  onBlur={() => markTouched("location")}
+                  placeholder="City / District / State"
+                  autoComplete="off"
+                  readOnly={isReadOnly}
+                  onFocus={() => setIsReadOnly(false)}
+                  className={`h-9.5 w-full rounded-xl border bg-white pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
+                    isLocationValid
+                      ? "border-[#20B875]/75 pr-9 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                      : "border-[#E1E8E2] pr-3.5 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                  }`}
+                />
+                {isLocationValid && (
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="kn-reg-check-pop pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#20B875]"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* 5. Password + Strength Indicator */}
+            <div
+              className="kn-reg-field-in"
+              style={{ "--reg-delay": "410ms" } as React.CSSProperties}
+            >
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="reg-password"
+                  className="block text-[11.5px] font-medium text-[#F4FFF7]"
+                >
                   Password
                 </label>
-
-                <div className="relative">
-                  <LockKeyhole className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
-
-                  <input
-                    id="register-password"
-                    name="new-password"
-                    type="password"
-                    autoComplete="new-password"
-                    readOnly={isReadOnly}
-                    onFocus={() => setIsReadOnly(false)}
-                    value={formData.password}
-                    onChange={(e) => handleInputChange("password", e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                  />
-                </div>
+                {password.length > 0 ? (
+                  <span className={`text-[11px] font-semibold ${passwordStrength.textClass}`}>
+                    {passwordStrength.label}
+                    {!isPasswordValid ? " (min 8 chars)" : ""}
+                  </span>
+                ) : touched.password ? (
+                  <span className="text-[11px] font-medium text-rose-200">
+                    Minimum 8 characters required
+                  </span>
+                ) : null}
               </div>
 
-              {/* PASSWORD CONFIRMATION */}
-              <div>
-                <label className="mb-2 block text-sm font-medium text-slate-700">
+              <div className="group relative">
+                <LockKeyhole className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
+                <input
+                  id="reg-password"
+                  type={showPassword ? "text" : "password"}
+                  name="kn_password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onBlur={() => markTouched("password")}
+                  placeholder="Minimum 8 characters"
+                  autoComplete="new-password"
+                  readOnly={isReadOnly}
+                  onFocus={() => setIsReadOnly(false)}
+                  required
+                  className={`h-9.5 w-full rounded-xl border bg-white pr-10 pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
+                    isPasswordValid
+                      ? "border-[#20B875]/75 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                      : touched.password
+                      ? "border-rose-300 focus:border-rose-400 focus:ring-rose-300/20"
+                      : "border-[#E1E8E2] focus:border-[#20B875] focus:ring-[#20B875]/20"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-[#718278] transition-all duration-150 hover:scale-110 hover:text-[#145B37] focus:outline-none"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+
+              {password.length > 0 && (
+                <div
+                  aria-label={`Password strength: ${passwordStrength.label}`}
+                  className="mt-1 grid grid-cols-4 gap-1"
+                >
+                  {[1, 2, 3, 4].map((step) => (
+                    <span
+                      key={step}
+                      className={`h-1 rounded-full transition-colors duration-200 ${
+                        passwordStrength.score >= step
+                          ? passwordStrength.barClass
+                          : "bg-white/20"
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 6. Confirm password + Matching Feedback */}
+            <div
+              className="kn-reg-field-in"
+              style={{ "--reg-delay": "450ms" } as React.CSSProperties}
+            >
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="reg-confirm-password"
+                  className="block text-[11.5px] font-medium text-[#F4FFF7]"
+                >
                   Confirm password
                 </label>
-
-                <div className="relative">
-                  <LockKeyhole className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
-
-                  <input
-                    id="register-confirm-password"
-                    name="confirm-password"
-                    type="password"
-                    autoComplete="new-password"
-                    readOnly={isReadOnly}
-                    onFocus={() => setIsReadOnly(false)}
-                    value={formData.confirmPassword}
-                    onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
-                    placeholder="Re-enter your password"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                  />
-                </div>
+                {confirmPassword.length > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                      isConfirmValid ? "text-[#A8F5C7]" : "text-rose-200"
+                    }`}
+                  >
+                    {isConfirmValid ? (
+                      <>
+                        <CheckCircle2 className="h-3 w-3" />
+                        Passwords match
+                      </>
+                    ) : (
+                      "Passwords do not match"
+                    )}
+                  </span>
+                )}
               </div>
 
-              {/* SUBMIT */}
+              <div className="group relative">
+                <LockKeyhole className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
+                <input
+                  id="reg-confirm-password"
+                  type={showConfirmPassword ? "text" : "password"}
+                  name="kn_confirm_password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onBlur={() => markTouched("confirmPassword")}
+                  placeholder="Re-enter your password"
+                  autoComplete="new-password"
+                  readOnly={isReadOnly}
+                  onFocus={() => setIsReadOnly(false)}
+                  required
+                  className={`h-9.5 w-full rounded-xl border bg-white pr-10 pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
+                    isConfirmValid
+                      ? "border-[#20B875]/75 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                      : confirmPassword.length > 0 || touched.confirmPassword
+                      ? "border-rose-300 focus:border-rose-400 focus:ring-rose-300/20"
+                      : "border-[#E1E8E2] focus:border-[#20B875] focus:ring-[#20B875]/20"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  aria-label={
+                    showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+                  }
+                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-[#718278] transition-all duration-150 hover:scale-110 hover:text-[#145B37] focus:outline-none"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Overall Form Feedback */}
+            {formFeedback && (
+              <div
+                role={formFeedback.type === "error" ? "alert" : "status"}
+                className={`rounded-xl border px-3.5 py-2 text-xs font-medium ${
+                  formFeedback.type === "error"
+                    ? "border-rose-300/70 bg-rose-950/75 text-rose-100"
+                    : "border-[#20B875]/60 bg-[#DDF8E9]/95 text-[#145B37]"
+                }`}
+              >
+                {formFeedback.text}
+              </div>
+            )}
+
+            {/* Primary Action */}
+            <div
+              className="kn-reg-field-in pt-1"
+              style={{ "--reg-delay": "490ms" } as React.CSSProperties}
+            >
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#12372A] text-sm font-semibold text-white transition hover:bg-[#0d2b20]"
+                disabled={submitting}
+                className="group flex h-10.5 w-full items-center justify-center gap-2 rounded-xl bg-[#16804A] px-5 text-sm font-semibold text-white shadow-[0_10px_24px_-6px_rgba(4,24,16,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#11683B] hover:shadow-[0_14px_28px_-6px_rgba(4,24,16,0.65)] active:translate-y-0 active:scale-[0.99] focus:ring-3 focus:ring-[#A8F5C7]/45 focus:outline-none disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-65 sm:h-11"
               >
-                Create account
-                <ArrowRight className="h-4 w-4" />
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Creating account...
+                  </>
+                ) : (
+                  <>
+                    Create account
+                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  </>
+                )}
               </button>
+            </div>
+          </form>
 
-            </form>
-
-            <p className="mt-8 text-center text-sm text-slate-500">
-              Already have an account?{" "}
-              <Link
-                href="/login"
-                className="font-semibold text-emerald-700 hover:text-emerald-800"
-              >
-                Login
-              </Link>
-            </p>
-
-          </div>
+          <p
+            className="kn-reg-field-in mt-2.5 text-center text-[13px] font-medium text-[#E1F2E7]"
+            style={{ "--reg-delay": "530ms" } as React.CSSProperties}
+          >
+            Already have an account?{" "}
+            <Link
+              href="/login"
+              className="font-semibold text-[#A8F5C7] underline-offset-2 transition-colors duration-200 hover:text-white hover:underline"
+            >
+              Login
+            </Link>
+          </p>
         </section>
       </div>
     </main>

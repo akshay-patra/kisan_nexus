@@ -601,7 +601,20 @@ a {
   .kn-dash-point,
   .kn-dash-active-ring,
   .kn-dash-comp-line,
-  .kn-dash-match-ring {
+  .kn-dash-match-ring,
+  .kn-reg-bg-zoom,
+  .kn-reg-fade-up,
+  .kn-reg-benefit,
+  .kn-reg-icon-pop,
+  .kn-reg-card-in,
+  .kn-reg-field-in,
+  .kn-reg-otp-reveal,
+  .kn-reg-check-pop,
+  .kn-login-bg-zoom,
+  .kn-login-sunlight,
+  .kn-login-overlay-glow,
+  .kn-login-card-in,
+  .kn-login-stagger {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
@@ -789,6 +802,7 @@ a {
   animation: kn-cf-rim-shift 8s ease infinite;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
   pointer-events: none;
   opacity: 0.45;
@@ -984,6 +998,7 @@ a {
   animation: kn-dash-rim-flow 10s ease infinite;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
   pointer-events: none;
 }
@@ -1048,4 +1063,176 @@ a {
   .kn-dash-ambient {
     opacity: 0.45;
   }
+}
+
+/* ─── FULL-SCREEN REGISTRATION PAGE ANIMATIONS ─── */
+@keyframes kn-reg-bg-zoom {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.055);
+  }
+}
+
+@keyframes kn-reg-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kn-reg-icon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes kn-reg-card-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kn-reg-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes kn-reg-field-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kn-reg-bg-zoom {
+  animation: kn-reg-bg-zoom 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kn-reg-fade-up {
+  opacity: 0;
+  animation: kn-reg-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reg-delay, 0ms) forwards;
+}
+
+.kn-reg-benefit {
+  opacity: 0;
+  animation: kn-reg-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--reg-delay, 260ms) forwards;
+}
+
+.kn-reg-icon-pop {
+  opacity: 0;
+  animation: kn-reg-icon-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--reg-delay, 280ms) forwards;
+}
+
+.kn-reg-card-in {
+  opacity: 0;
+  animation: kn-reg-card-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+}
+
+.kn-reg-field-in {
+  opacity: 0;
+  animation: kn-reg-field-in 0.48s cubic-bezier(0.22, 1, 0.36, 1) var(--reg-delay, 160ms) forwards;
+}
+
+.kn-reg-otp-reveal {
+  animation: kn-reg-field-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kn-reg-check-pop {
+  animation: kn-reg-check-pop 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ─── FULL-SCREEN LOGIN PAGE ANIMATIONS ─── */
+@keyframes kn-login-bg-zoom {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes kn-login-sunlight-drift {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  50% {
+    opacity: 0.78;
+    transform: translate3d(5%, 3%, 0) scale(1.06);
+  }
+}
+
+@keyframes kn-login-overlay-glow {
+  0%,
+  100% {
+    opacity: 0.76;
+  }
+  50% {
+    opacity: 0.94;
+  }
+}
+
+@keyframes kn-login-card-in {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kn-login-bg-zoom {
+  animation: kn-login-bg-zoom 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kn-login-sunlight {
+  animation: kn-login-sunlight-drift 22s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.kn-login-overlay-glow {
+  animation: kn-login-overlay-glow 12s ease-in-out infinite;
+}
+
+.kn-login-card-in {
+  opacity: 0;
+  animation: kn-login-card-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) 60ms forwards;
+}
+
+.kn-login-stagger {
+  opacity: 0;
+  animation: kn-login-card-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--login-delay, 140ms) forwards;
 }
