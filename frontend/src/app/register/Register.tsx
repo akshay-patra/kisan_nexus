@@ -21,42 +21,45 @@ import {
   User,
 } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { readBrowserLocaleCookie } from "@/i18n/config";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 type Role = "FARMER" | "FPO" | "BUYER";
 
 interface RoleOption {
   value: Role;
-  label: string;
-  subtitle: string;
+  labelKey: string;
+  subtitleKey: string;
   icon: typeof Sprout;
 }
 
 const ROLE_OPTIONS: RoleOption[] = [
   {
     value: "FARMER",
-    label: "Farmer",
-    subtitle: "Sell produce",
+    labelKey: "roles.farmerLabel",
+    subtitleKey: "roles.farmerSubtitle",
     icon: Sprout,
   },
   {
     value: "FPO",
-    label: "FPO",
-    subtitle: "Aggregate supply",
+    labelKey: "roles.fpoLabel",
+    subtitleKey: "roles.fpoSubtitle",
     icon: Boxes,
   },
   {
     value: "BUYER",
-    label: "Buyer",
-    subtitle: "Buy produce",
+    labelKey: "roles.buyerLabel",
+    subtitleKey: "roles.buyerSubtitle",
     icon: ShoppingBag,
   },
 ];
 
-const BENEFITS = [
-  "Better supply discovery",
-  "Smart buyer matching",
-  "FPO aggregation",
-  "Optimized logistics",
+const BENEFIT_KEYS = [
+  "benefits.supplyDiscovery",
+  "benefits.buyerMatching",
+  "benefits.fpoAggregation",
+  "benefits.optimizedLogistics",
 ];
 
 const BANNER_URL = "/Farmer%E2%80%99s%20Market%20Handshake%20Banner.png";
@@ -69,14 +72,25 @@ type FieldKey =
   | "password"
   | "confirmPassword";
 
+interface FeedbackState {
+  type: "info" | "success" | "error";
+  key: string;
+  rawMessage?: string;
+}
+
 function getPasswordStrength(value: string): {
   score: 0 | 1 | 2 | 3 | 4;
-  label: string;
+  labelKey: string;
   barClass: string;
   textClass: string;
 } {
   if (!value) {
-    return { score: 0, label: "", barClass: "bg-white/25", textClass: "text-[#C7DCCF]" };
+    return {
+      score: 0,
+      labelKey: "",
+      barClass: "bg-white/25",
+      textClass: "text-[#C7DCCF]",
+    };
   }
 
   let points = 0;
@@ -88,7 +102,7 @@ function getPasswordStrength(value: string): {
   if (points <= 1) {
     return {
       score: 1,
-      label: "Weak",
+      labelKey: "strength.weak",
       barClass: "bg-rose-400",
       textClass: "text-rose-200",
     };
@@ -96,7 +110,7 @@ function getPasswordStrength(value: string): {
   if (points === 2) {
     return {
       score: 2,
-      label: "Fair",
+      labelKey: "strength.fair",
       barClass: "bg-amber-300",
       textClass: "text-amber-200",
     };
@@ -104,22 +118,22 @@ function getPasswordStrength(value: string): {
   if (points === 3) {
     return {
       score: 3,
-      label: "Good",
+      labelKey: "strength.good",
       barClass: "bg-[#20B875]",
       textClass: "text-[#C7F4D8]",
     };
   }
   return {
     score: 4,
-    label: "Strong",
+    labelKey: "strength.strong",
     barClass: "bg-[#20B875]",
     textClass: "text-[#A8F5C7]",
   };
 }
 
-function extractApiMessage(payload: unknown, fallback: string): string {
+function extractRawApiMessage(payload: unknown): string {
   if (!payload || typeof payload !== "object") {
-    return fallback;
+    return "";
   }
 
   const record = payload as Record<string, unknown>;
@@ -133,7 +147,11 @@ function extractApiMessage(payload: unknown, fallback: string): string {
 
   if (Array.isArray(record.errors) && record.errors.length > 0) {
     const first = record.errors[0] as Record<string, unknown> | undefined;
-    if (first && typeof first.defaultMessage === "string" && first.defaultMessage.trim()) {
+    if (
+      first &&
+      typeof first.defaultMessage === "string" &&
+      first.defaultMessage.trim()
+    ) {
       return first.defaultMessage;
     }
   }
@@ -146,12 +164,15 @@ function extractApiMessage(payload: unknown, fallback: string): string {
     return record.error;
   }
 
-  return fallback;
+  return "";
 }
 
 export default function Register() {
   const router = useRouter();
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { translateApiMessage } = useI18n();
+  const t = useTranslations("auth.register");
+  const tCommon = useTranslations("common");
 
   const [role, setRole] = useState<Role>("FARMER");
   const [fullName, setFullName] = useState("");
@@ -171,18 +192,12 @@ export default function Register() {
   const [otpCountdown, setOtpCountdown] = useState(0);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
-  const [otpFeedback, setOtpFeedback] = useState<{
-    type: "info" | "success" | "error";
-    text: string;
-  } | null>(null);
+  const [otpFeedback, setOtpFeedback] = useState<FeedbackState | null>(null);
 
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
 
   const [submitting, setSubmitting] = useState(false);
-  const [formFeedback, setFormFeedback] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [formFeedback, setFormFeedback] = useState<FeedbackState | null>(null);
 
   useEffect(() => {
     return () => {
@@ -219,6 +234,22 @@ export default function Register() {
     confirmPassword.length >= 8 && confirmPassword === password;
   const passwordStrength = getPasswordStrength(password);
 
+  const renderFeedback = (state: FeedbackState) => {
+    if (state.key === "feedback.registerSuccessRedirect") {
+      const msgText = state.rawMessage
+        ? translateApiMessage(
+            state.rawMessage,
+            "auth.register.feedback.registerSuccessFallback"
+          )
+        : t("feedback.registerSuccessFallback");
+      return t("feedback.registerSuccessRedirect", { message: msgText });
+    }
+    if (state.rawMessage) {
+      return translateApiMessage(state.rawMessage, `auth.register.${state.key}`);
+    }
+    return t(state.key);
+  };
+
   const handleMobileChange = (value: string) => {
     setMobileNumber(value);
     if (otpSent || otpVerified || otpCode || otpFeedback || otpCountdown > 0) {
@@ -234,12 +265,18 @@ export default function Register() {
   };
 
   const handleSendOtp = async (isResend = false) => {
-    if (sendingOtp || verifyingOtp || submitting || (isResend && otpCountdown > 0)) return;
+    if (
+      sendingOtp ||
+      verifyingOtp ||
+      submitting ||
+      (isResend && otpCountdown > 0)
+    )
+      return;
 
     if (!/^\+?\d{10,15}$/.test(normalizedMobile)) {
       setOtpFeedback({
         type: "error",
-        text: "Enter a valid 10-digit mobile number before requesting OTP.",
+        key: "validation.mobileRequiredForOtp",
       });
       return;
     }
@@ -260,10 +297,12 @@ export default function Register() {
       });
 
       const payload = await response.json().catch(() => null);
+      const rawMessage = extractRawApiMessage(payload);
       if (!response.ok || (payload && payload.success === false)) {
         setOtpFeedback({
           type: "error",
-          text: extractApiMessage(payload, "Failed to send OTP. Please try again."),
+          key: "feedback.otpSendFailed",
+          rawMessage: rawMessage || undefined,
         });
         return;
       }
@@ -273,17 +312,15 @@ export default function Register() {
       setOtpCountdown(30);
       setOtpFeedback({
         type: "info",
-        text: extractApiMessage(
-          payload,
-          isResend
-            ? "A new 6-digit verification code has been sent."
-            : "6-digit verification code sent to your mobile."
-        ),
+        key: isResend
+          ? "feedback.otpResentDefault"
+          : "feedback.otpSentDefault",
+        rawMessage: rawMessage || undefined,
       });
     } catch {
       setOtpFeedback({
         type: "error",
-        text: "Unable to reach the verification service. Please try again.",
+        key: "feedback.otpServiceUnreachable",
       });
     } finally {
       setSendingOtp(false);
@@ -297,7 +334,7 @@ export default function Register() {
     if (!/^\d{6}$/.test(cleanOtp)) {
       setOtpFeedback({
         type: "error",
-        text: "Enter the 6-digit numeric OTP to verify your mobile number.",
+        key: "validation.otpMustBe6Digits",
       });
       return;
     }
@@ -318,11 +355,13 @@ export default function Register() {
       });
 
       const payload = await response.json().catch(() => null);
+      const rawMessage = extractRawApiMessage(payload);
       if (!response.ok || !payload?.success) {
         setOtpVerified(false);
         setOtpFeedback({
           type: "error",
-          text: extractApiMessage(payload, "Invalid or expired OTP. Please check and try again."),
+          key: "feedback.otpVerifyFailed",
+          rawMessage: rawMessage || undefined,
         });
         return;
       }
@@ -331,12 +370,13 @@ export default function Register() {
       setOtpCountdown(0);
       setOtpFeedback({
         type: "success",
-        text: extractApiMessage(payload, "Mobile number verified successfully."),
+        key: "feedback.otpVerifiedDefault",
+        rawMessage: rawMessage || undefined,
       });
     } catch {
       setOtpFeedback({
         type: "error",
-        text: "Unable to verify OTP right now. Please try again.",
+        key: "feedback.otpVerifyUnreachable",
       });
     } finally {
       setVerifyingOtp(false);
@@ -349,14 +389,10 @@ export default function Register() {
 
     setFormFeedback(null);
 
-    const trimmedName = fullName.trim();
-    const trimmedEmail = email.trim();
-    const trimmedLocation = location.trim();
-
     if (trimmedName.length < 2) {
       setFormFeedback({
         type: "error",
-        text: "Please enter your full name (at least 2 characters).",
+        key: "validation.nameRequiredSubmit",
       });
       return;
     }
@@ -364,7 +400,7 @@ export default function Register() {
     if (!/^\+?\d{10,15}$/.test(normalizedMobile)) {
       setFormFeedback({
         type: "error",
-        text: "Please enter a valid mobile number.",
+        key: "validation.mobileInvalidSubmit",
       });
       return;
     }
@@ -372,7 +408,7 @@ export default function Register() {
     if (!otpVerified) {
       setFormFeedback({
         type: "error",
-        text: "Please send and verify your mobile OTP before creating an account.",
+        key: "validation.otpRequiredSubmit",
       });
       return;
     }
@@ -380,7 +416,7 @@ export default function Register() {
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setFormFeedback({
         type: "error",
-        text: "Please enter a valid email address or leave it blank.",
+        key: "validation.emailInvalidSubmit",
       });
       return;
     }
@@ -388,7 +424,7 @@ export default function Register() {
     if (password.length < 8) {
       setFormFeedback({
         type: "error",
-        text: "Password must be at least 8 characters long.",
+        key: "validation.passwordMinSubmit",
       });
       return;
     }
@@ -396,7 +432,7 @@ export default function Register() {
     if (password !== confirmPassword) {
       setFormFeedback({
         type: "error",
-        text: "Passwords do not match.",
+        key: "validation.passwordsMismatchSubmit",
       });
       return;
     }
@@ -404,6 +440,7 @@ export default function Register() {
     setSubmitting(true);
 
     try {
+      const browserLocale = readBrowserLocaleCookie();
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -412,26 +449,27 @@ export default function Register() {
           mobileNumber: normalizedMobile,
           ...(trimmedEmail ? { email: trimmedEmail } : {}),
           ...(trimmedLocation ? { location: trimmedLocation } : {}),
+          ...(browserLocale ? { preferredLanguage: browserLocale } : {}),
           password,
           role,
         }),
       });
 
       const payload = await response.json().catch(() => null);
+      const rawMessage = extractRawApiMessage(payload);
       if (!response.ok) {
         setFormFeedback({
           type: "error",
-          text: extractApiMessage(
-            payload,
-            "Registration could not be completed. Confirm your mobile/email is not already registered and OTP is verified."
-          ),
+          key: "feedback.registerFailed",
+          rawMessage: rawMessage || undefined,
         });
         return;
       }
 
       setFormFeedback({
         type: "success",
-        text: `${extractApiMessage(payload, "Registration successful.")} Redirecting to login...`,
+        key: "feedback.registerSuccessRedirect",
+        rawMessage: rawMessage || undefined,
       });
 
       redirectTimerRef.current = setTimeout(() => {
@@ -440,7 +478,7 @@ export default function Register() {
     } catch {
       setFormFeedback({
         type: "error",
-        text: "Network error while creating your account. Please try again.",
+        key: "feedback.networkError",
       });
     } finally {
       setSubmitting(false);
@@ -448,11 +486,21 @@ export default function Register() {
   };
 
   return (
-    <main className="relative min-h-screen w-screen max-w-full overflow-x-hidden bg-[#0E3524] text-slate-900">
-      {/* Full-Screen Agricultural Marketplace Background Layer */}
+    <main className="relative min-h-screen w-full overflow-x-hidden bg-[#0E3524] text-slate-900">
+      {/* Mobile / Tablet Ambient Emerald Backdrop (avoids portrait background distortion) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        className="pointer-events-none fixed inset-0 z-0 lg:hidden"
+        style={{
+          background:
+            "radial-gradient(circle at 22% 18%, rgba(23, 107, 58, 0.42) 0%, rgba(14, 53, 36, 0.96) 58%, rgba(7, 31, 20, 1) 100%)",
+        }}
+      />
+
+      {/* Desktop Full-Screen Agricultural Marketplace Background Layer (preserved verbatim on lg+) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden lg:block"
       >
         <div
           className="kn-reg-bg-zoom h-full w-full"
@@ -472,7 +520,7 @@ export default function Register() {
           }}
         />
         <div
-          className="hidden lg:block absolute inset-0"
+          className="absolute inset-0"
           style={{
             background:
               "radial-gradient(circle at 16% 88%, rgba(4, 21, 14, 0.62) 0%, rgba(4, 21, 14, 0) 54%)",
@@ -480,66 +528,127 @@ export default function Register() {
         />
       </div>
 
-      {/* Main Viewport Content Over Full-Screen Background */}
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1440px] flex-col justify-between gap-6 px-4 py-5 sm:px-6 sm:py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10 lg:py-3.5 xl:px-12">
-        {/* Left Side — Floating Branding & Copy directly over Background Image */}
+      {/* Main Viewport Content */}
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1440px] flex-col justify-between gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10 lg:py-3.5 xl:px-12">
+        {/* Left Side — Header + Mobile Hero Card (< lg) / Desktop Floating Copy (lg+) */}
         <section className="flex flex-col justify-between text-white lg:min-h-[calc(100vh-2.25rem)] lg:max-h-[780px] lg:flex-1 lg:py-1">
-          {/* Top-Left Brand Identity */}
-          <div className="kn-reg-fade-up" style={{ "--reg-delay": "0ms" } as React.CSSProperties}>
+          {/* Section A: Top Brand Identity + Language Switcher */}
+          <div
+            className="kn-reg-fade-up flex items-center justify-between gap-2 sm:gap-3"
+            style={{ "--reg-delay": "0ms" } as React.CSSProperties}
+          >
             <Link
               href="/"
-              className="group inline-flex items-center gap-3 transition-opacity hover:opacity-95"
+              className="group flex min-w-0 items-center gap-2.5 transition-opacity hover:opacity-95 sm:gap-3"
             >
               <Image
                 src="/kisan_nexus_logo_white_bg.png"
-                alt="Kisan Nexus Logo"
+                alt={tCommon("logoAlt")}
                 width={44}
                 height={44}
                 priority
-                className="h-10 w-10 rounded-xl object-contain shadow-md ring-1 ring-white/25 transition-transform duration-300 group-hover:scale-105 sm:h-11 sm:w-11"
+                className="h-9 w-9 shrink-0 rounded-xl object-contain shadow-md ring-1 ring-white/25 transition-transform duration-300 group-hover:scale-105 sm:h-11 sm:w-11"
               />
-              <div className="[text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
-                <div className="text-lg font-bold leading-tight tracking-tight text-white sm:text-xl">
-                  Kisan Nexus
+              <div className="min-w-0 [text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
+                <div className="truncate text-base font-bold leading-tight tracking-tight text-white sm:text-xl">
+                  {tCommon("brandName")}
                 </div>
-                <div className="text-[11px] font-medium tracking-wide text-emerald-200 sm:text-xs">
-                  Demand Driven Agri Commerce
+                <div className="truncate text-[10px] font-medium tracking-wide text-emerald-200 sm:text-xs">
+                  {tCommon("taglineSpace")}
                 </div>
               </div>
             </Link>
+
+            <LanguageSwitcher variant="glass" className="shrink-0" />
           </div>
 
-          {/* Lower-Left Marketplace Messaging (keeps farmer & buyer clearly visible above) */}
-          <div className="mt-28 sm:mt-36 lg:mt-auto lg:max-w-[500px] xl:max-w-[540px]">
+          {/* Section B (Mobile & Tablet < 1024px): Dedicated Framed Hero Banner focusing on Farmer & Buyer Handshake */}
+          <div
+            className="kn-reg-fade-up mt-3 overflow-hidden rounded-2xl border border-emerald-400/25 bg-[#0A2F1F] shadow-[0_18px_42px_-12px_rgba(3,18,12,0.75)] sm:mt-4 sm:rounded-3xl lg:hidden"
+            style={{ "--reg-delay": "70ms" } as React.CSSProperties}
+          >
+            <div className="relative aspect-[16/10] w-full overflow-hidden sm:aspect-[16/9]">
+              <Image
+                src="/Farmer’s Market Handshake Banner.png"
+                alt="Farmer and buyer shaking hands at Kisan Nexus agricultural marketplace"
+                fill
+                loading="eager"
+                sizes="(max-width: 1023px) 100vw, 1px"
+                className="object-cover object-[18%_35%] sm:object-[20%_38%]"
+              />
+              {/* Soft edge scrim blending into emerald storytelling block below without covering faces or handshake */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    "linear-gradient(180deg, rgba(6, 28, 19, 0.16) 0%, rgba(6, 28, 19, 0.0) 32%, rgba(6, 28, 19, 0.08) 68%, rgba(10, 47, 31, 0.94) 99%)",
+                }}
+              />
+            </div>
+
+            <div className="relative -mt-1.5 bg-linear-to-b from-[#0A2F1F] to-[#0C3523] px-4 pt-1.5 pb-4 sm:px-6 sm:pt-2 sm:pb-5">
+              <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-emerald-300 sm:text-xs">
+                {t("eyebrow")}
+              </p>
+
+              <h1 className="text-[1.4rem] font-bold leading-[1.15] tracking-tight text-white sm:text-3xl">
+                {t("heroLine1")}
+                <br />
+                {t("heroLine2")}
+              </h1>
+
+              <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-emerald-50/95 sm:text-[14.5px]">
+                {t("heroDescription")}
+              </p>
+
+              <ul className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1.5 min-[400px]:grid-cols-2 sm:mt-3.5 sm:gap-y-2">
+                {BENEFIT_KEYS.map((benefitKey, idx) => (
+                  <li
+                    key={`mobile-${benefitKey}`}
+                    className="kn-reg-benefit flex items-center gap-2 text-xs font-medium text-white/95 sm:text-[13.5px]"
+                    style={{ "--reg-delay": `${210 + idx * 55}ms` } as React.CSSProperties}
+                  >
+                    <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300 ring-1 ring-emerald-300/40 sm:h-5 sm:w-5">
+                      <Check className="h-2.5 w-2.5 stroke-[2.75] sm:h-3 sm:w-3" />
+                    </span>
+                    <span className="min-w-0 leading-snug">{t(benefitKey)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Desktop Lower-Left Marketplace Messaging (preserved verbatim on lg+) */}
+          <div className="hidden lg:mt-auto lg:block lg:max-w-[500px] xl:max-w-[540px]">
             <p
               className="kn-reg-fade-up mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)] sm:text-xs"
               style={{ "--reg-delay": "90ms" } as React.CSSProperties}
             >
-              JOIN KISAN NEXUS
+              {t("eyebrow")}
             </p>
 
             <h1
               className="kn-reg-fade-up text-2xl font-bold leading-[1.15] tracking-tight text-white [text-shadow:0_2px_18px_rgba(0,0,0,0.55)] sm:text-3xl lg:text-[2.25rem] xl:text-[2.5rem]"
               style={{ "--reg-delay": "160ms" } as React.CSSProperties}
             >
-              Bring your produce
+              {t("heroLine1")}
               <br />
-              closer to the market.
+              {t("heroLine2")}
             </h1>
 
             <p
               className="kn-reg-fade-up mt-2.5 max-w-md text-sm leading-relaxed text-white/95 [text-shadow:0_1px_12px_rgba(0,0,0,0.55)] sm:text-[15px]"
               style={{ "--reg-delay": "230ms" } as React.CSSProperties}
             >
-              Connect with farmers, FPOs and buyers through one digital marketplace built
-              around smarter supply and demand.
+              {t("heroDescription")}
             </p>
 
             {/* Four Benefits with Subtle Green Check Icons */}
             <ul className="mt-4 grid grid-cols-1 gap-x-5 gap-y-2 sm:grid-cols-2 lg:mt-5">
-              {BENEFITS.map((benefit, idx) => (
+              {BENEFIT_KEYS.map((benefitKey, idx) => (
                 <li
-                  key={benefit}
+                  key={benefitKey}
                   className="kn-reg-benefit flex items-center gap-2.5 text-xs font-medium text-white/95 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)] sm:text-[13.5px]"
                   style={{ "--reg-delay": `${290 + idx * 70}ms` } as React.CSSProperties}
                 >
@@ -549,7 +658,7 @@ export default function Register() {
                   >
                     <Check className="h-3 w-3 stroke-[2.75]" />
                   </span>
-                  <span>{benefit}</span>
+                  <span>{t(benefitKey)}</span>
                 </li>
               ))}
             </ul>
@@ -558,25 +667,25 @@ export default function Register() {
               className="kn-reg-fade-up mt-4 text-xs font-medium text-emerald-100/80 [text-shadow:0_1px_8px_rgba(0,0,0,0.45)] lg:mt-5"
               style={{ "--reg-delay": "580ms" } as React.CSSProperties}
             >
-              © 2026 Kisan Nexus
+              {t("copyright")}
             </p>
           </div>
         </section>
 
-        {/* Right Side — Refined Emerald Glassmorphic Registration Card */}
+        {/* Section C / Desktop Right Side — Refined Emerald Glassmorphic Registration Card */}
         <section
-          aria-label="Registration form"
-          className="kn-reg-card-in w-full max-w-[560px] self-center rounded-[28px] border border-[#A8F5C7]/30 bg-[#0B3B25]/48 p-5 shadow-[0_28px_80px_-14px_rgba(4,24,16,0.62)] ring-1 ring-white/15 backdrop-blur-lg sm:rounded-[32px] sm:p-6 lg:w-[44%] lg:max-w-[620px] lg:shrink-0 lg:px-7 lg:py-4.5 xl:px-8 xl:py-5"
+          aria-label={t("formAriaLabel")}
+          className="kn-reg-card-in w-full max-w-[560px] self-center rounded-[24px] border border-[#A8F5C7]/30 bg-[#0B3B25]/58 p-4 shadow-[0_28px_80px_-14px_rgba(4,24,16,0.62)] ring-1 ring-white/15 backdrop-blur-lg sm:rounded-[32px] sm:p-6 lg:w-[44%] lg:max-w-[620px] lg:shrink-0 lg:bg-[#0B3B25]/48 lg:px-7 lg:py-4.5 xl:px-8 xl:py-5"
         >
           <div
             className="kn-reg-field-in mb-2.5"
             style={{ "--reg-delay": "140ms" } as React.CSSProperties}
           >
             <h2 className="text-[1.4rem] font-bold tracking-tight text-white [text-shadow:0_2px_10px_rgba(4,24,16,0.38)] sm:text-[1.5rem]">
-              Create your account
+              {t("heading")}
             </h2>
             <p className="mt-0.5 text-[13px] font-medium text-[#E1F2E7]">
-              Join the Kisan Nexus marketplace.
+              {t("subtitle")}
             </p>
           </div>
 
@@ -586,12 +695,12 @@ export default function Register() {
             style={{ "--reg-delay": "200ms" } as React.CSSProperties}
           >
             <span className="mb-1.5 block text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#C7F4D8]">
-              Select your role
+              {t("selectRoleHeading")}
             </span>
             <div
-              className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-3 sm:gap-2.5"
+              className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3 sm:gap-2.5"
               role="radiogroup"
-              aria-label="Account role"
+              aria-label={t("roleGroupAriaLabel")}
             >
               {ROLE_OPTIONS.map((option) => {
                 const active = role === option.value;
@@ -606,15 +715,15 @@ export default function Register() {
                       setRole(option.value);
                       if (formFeedback?.type === "error") setFormFeedback(null);
                     }}
-                    className={`group relative flex flex-col items-start rounded-2xl border p-2 text-left transition-all duration-200 focus:ring-2 focus:ring-[#A8F5C7]/60 focus:outline-none sm:p-2.5 ${
+                    className={`group relative flex flex-row items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-all duration-200 focus:ring-2 focus:ring-[#A8F5C7]/60 focus:outline-none min-[400px]:flex-col min-[400px]:items-start min-[400px]:justify-start min-[400px]:gap-0 min-[400px]:p-2 sm:p-2.5 ${
                       active
-                        ? "scale-[1.02] border-[#20B875] bg-[#DDF8E9] text-[#145B37] shadow-[0_8px_20px_-8px_rgba(32,184,117,0.45)] ring-1 ring-[#20B875]/35"
+                        ? "border-[#20B875] bg-[#DDF8E9] text-[#145B37] shadow-[0_8px_20px_-8px_rgba(32,184,117,0.45)] ring-1 ring-[#20B875]/35 min-[400px]:scale-[1.02]"
                         : "border-[#E1E8E2] bg-[#F3F6F3] text-[#263A30] hover:-translate-y-0.5 hover:border-[#20B875]/65 hover:bg-[#DDF8E9]/60"
                     }`}
                   >
-                    <div className="flex w-full items-center justify-between gap-1">
+                    <div className="flex items-center gap-2.5 min-[400px]:w-full min-[400px]:justify-between min-[400px]:gap-1">
                       <span
-                        className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition-colors duration-200 ${
+                        className={`flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-lg transition-colors duration-200 ${
                           active
                             ? "bg-[#16804A] text-white"
                             : "bg-white text-[#718278] group-hover:bg-[#DDF8E9] group-hover:text-[#145B37]"
@@ -622,25 +731,46 @@ export default function Register() {
                       >
                         <Icon className="h-3.5 w-3.5" />
                       </span>
+                      <div className="min-[400px]:hidden">
+                        <div
+                          className={`text-xs font-semibold ${
+                            active ? "text-[#145B37]" : "text-[#263A30]"
+                          }`}
+                        >
+                          {t(option.labelKey)}
+                        </div>
+                        <div
+                          className={`text-[10.5px] leading-tight ${
+                            active ? "text-[#145B37]/85" : "text-[#263A30]/75"
+                          }`}
+                        >
+                          {t(option.subtitleKey)}
+                        </div>
+                      </div>
                       {active && (
-                        <span className="kn-reg-check-pop flex h-4 w-4 items-center justify-center rounded-full bg-[#16804A] text-white">
+                        <span className="kn-reg-check-pop hidden h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#16804A] text-white min-[400px]:flex">
                           <Check className="h-2.5 w-2.5 stroke-[2.75]" />
                         </span>
                       )}
                     </div>
+                    {active && (
+                      <span className="kn-reg-check-pop flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#16804A] text-white min-[400px]:hidden">
+                        <Check className="h-2.5 w-2.5 stroke-[2.75]" />
+                      </span>
+                    )}
                     <div
-                      className={`mt-1.5 text-xs font-semibold ${
+                      className={`mt-1.5 hidden text-xs font-semibold min-[400px]:block ${
                         active ? "text-[#145B37]" : "text-[#263A30]"
                       }`}
                     >
-                      {option.label}
+                      {t(option.labelKey)}
                     </div>
                     <div
-                      className={`text-[10.5px] leading-tight ${
+                      className={`hidden text-[10.5px] leading-tight min-[400px]:block ${
                         active ? "text-[#145B37]/85" : "text-[#263A30]/75"
                       }`}
                     >
-                      {option.subtitle}
+                      {t(option.subtitleKey)}
                     </div>
                   </button>
                 );
@@ -664,11 +794,11 @@ export default function Register() {
                   htmlFor="reg-full-name"
                   className="block text-[11.5px] font-medium text-[#F4FFF7]"
                 >
-                  Full name
+                  {t("fields.fullNameLabel")}
                 </label>
                 {touched.fullName && !isNameValid && (
                   <span className="text-[11px] font-medium text-rose-200">
-                    Enter at least 2 characters
+                    {t("validation.nameMinLength")}
                   </span>
                 )}
               </div>
@@ -681,7 +811,7 @@ export default function Register() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   onBlur={() => markTouched("fullName")}
-                  placeholder="Enter your full name"
+                  placeholder={t("fields.fullNamePlaceholder")}
                   autoComplete="off"
                   readOnly={isReadOnly}
                   onFocus={() => setIsReadOnly(false)}
@@ -713,22 +843,22 @@ export default function Register() {
                   htmlFor="reg-mobile"
                   className="block text-[11.5px] font-medium text-[#F4FFF7]"
                 >
-                  Mobile number
+                  {t("fields.mobileLabel")}
                 </label>
                 {otpVerified ? (
                   <span className="kn-reg-check-pop inline-flex items-center gap-1 rounded-full bg-[#DDF8E9] px-2 py-0.5 text-[10.5px] font-semibold text-[#145B37]">
                     <CheckCircle2 className="h-3 w-3 text-[#16804A]" />
-                    Verified
+                    {t("otp.verifiedBadge")}
                   </span>
                 ) : touched.mobile && !isMobileValid ? (
                   <span className="text-[11px] font-medium text-rose-200">
-                    Enter a valid 10-digit number
+                    {t("validation.mobileInvalidInline")}
                   </span>
                 ) : null}
               </div>
 
-              <div className="flex gap-2">
-                <div className="group relative flex-1">
+              <div className="flex gap-1.5 sm:gap-2">
+                <div className="group relative min-w-0 flex-1">
                   <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
                   <input
                     id="reg-mobile"
@@ -738,7 +868,7 @@ export default function Register() {
                     value={mobileNumber}
                     onChange={(e) => handleMobileChange(e.target.value)}
                     onBlur={() => markTouched("mobile")}
-                    placeholder="Enter mobile number"
+                    placeholder={t("fields.mobilePlaceholder")}
                     autoComplete="off"
                     readOnly={isReadOnly}
                     onFocus={() => setIsReadOnly(false)}
@@ -769,7 +899,7 @@ export default function Register() {
                     (otpSent && otpCountdown > 0)
                   }
                   onClick={() => handleSendOtp(otpSent)}
-                  className={`inline-flex h-9.5 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-all duration-200 focus:ring-2 focus:ring-[#A8F5C7]/60 focus:outline-none sm:h-10 sm:px-4 ${
+                  className={`inline-flex h-9.5 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold transition-all duration-200 focus:ring-2 focus:ring-[#A8F5C7]/60 focus:outline-none sm:h-10 sm:px-4 ${
                     otpVerified
                       ? "cursor-default border-[#20B875] bg-[#DDF8E9] text-[#145B37]"
                       : "border-[#20B875]/45 bg-[#DDF8E9] text-[#145B37] hover:-translate-y-0.5 hover:border-[#11683B] hover:bg-[#11683B] hover:text-white active:translate-y-0 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:bg-[#DDF8E9] disabled:hover:text-[#145B37]"
@@ -778,18 +908,18 @@ export default function Register() {
                   {sendingOtp ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Sending
+                      {t("otp.sending")}
                     </>
                   ) : otpVerified ? (
-                    "OTP Verified"
+                    t("otp.otpVerifiedBtn")
                   ) : otpSent ? (
                     otpCountdown > 0 ? (
-                      `Resend (${otpCountdown}s)`
+                      t("otp.resendCountdown", { seconds: otpCountdown })
                     ) : (
-                      "Resend OTP"
+                      t("otp.resendOtp")
                     )
                   ) : (
-                    "Send OTP"
+                    t("otp.sendOtp")
                   )}
                 </button>
               </div>
@@ -799,7 +929,7 @@ export default function Register() {
                   <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-medium text-[#145B37]">
                     <span className="inline-flex items-center gap-1">
                       <ShieldCheck className="h-3.5 w-3.5 text-[#16804A]" />
-                      Enter 6-digit OTP
+                      {t("otp.enterPrompt")}
                     </span>
                     <button
                       type="button"
@@ -807,7 +937,9 @@ export default function Register() {
                       onClick={() => handleSendOtp(true)}
                       className="font-semibold text-[#16804A] underline underline-offset-2 transition-colors hover:text-[#11683B] disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
                     >
-                      {otpCountdown > 0 ? `Resend in ${otpCountdown}s` : "Resend"}
+                      {otpCountdown > 0
+                        ? t("otp.resendLinkCountdown", { seconds: otpCountdown })
+                        : t("otp.resendLink")}
                     </button>
                   </div>
                   <div className="flex gap-2">
@@ -819,8 +951,8 @@ export default function Register() {
                       onChange={(e) =>
                         setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
                       }
-                      placeholder="6-digit OTP (demo: 123456)"
-                      aria-label="6-digit verification code"
+                      placeholder={t("otp.inputPlaceholder")}
+                      aria-label={t("otp.inputAriaLabel")}
                       className="h-9 flex-1 rounded-lg border border-[#E1E8E2] bg-white px-3 text-sm tracking-widest text-[#263A30] transition-colors placeholder:tracking-normal placeholder:text-[#89958D] focus:border-[#20B875] focus:outline-none"
                     />
                     <button
@@ -832,10 +964,10 @@ export default function Register() {
                       {verifyingOtp ? (
                         <>
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Checking
+                          {t("otp.checking")}
                         </>
                       ) : (
-                        "Verify OTP"
+                        t("otp.verifyOtp")
                       )}
                     </button>
                   </div>
@@ -853,7 +985,7 @@ export default function Register() {
                       : "bg-[#082E1C]/65 text-[#C7F4D8]"
                   }`}
                 >
-                  {otpFeedback.text}
+                  {renderFeedback(otpFeedback)}
                 </p>
               )}
             </div>
@@ -868,12 +1000,14 @@ export default function Register() {
                   htmlFor="reg-email"
                   className="block text-[11.5px] font-medium text-[#F4FFF7]"
                 >
-                  Email address{" "}
-                  <span className="font-normal text-[#C7DCCF]">(optional)</span>
+                  {t("fields.emailLabel")}{" "}
+                  <span className="font-normal text-[#C7DCCF]">
+                    {t("fields.emailOptional")}
+                  </span>
                 </label>
                 {touched.email && trimmedEmail.length > 0 && !isEmailValid && (
                   <span className="text-[11px] font-medium text-rose-200">
-                    Enter a valid email
+                    {t("validation.emailInvalidInline")}
                   </span>
                 )}
               </div>
@@ -886,7 +1020,7 @@ export default function Register() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   onBlur={() => markTouched("email")}
-                  placeholder="you@example.com"
+                  placeholder={t("fields.emailPlaceholder")}
                   autoComplete="off"
                   readOnly={isReadOnly}
                   onFocus={() => setIsReadOnly(false)}
@@ -916,7 +1050,7 @@ export default function Register() {
                 htmlFor="reg-location"
                 className="mb-0.5 block text-[11.5px] font-medium text-[#F4FFF7]"
               >
-                Location
+                {t("fields.locationLabel")}
               </label>
               <div className="group relative">
                 <MapPin className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
@@ -927,7 +1061,7 @@ export default function Register() {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   onBlur={() => markTouched("location")}
-                  placeholder="City / District / State"
+                  placeholder={t("fields.locationPlaceholder")}
                   autoComplete="off"
                   readOnly={isReadOnly}
                   onFocus={() => setIsReadOnly(false)}
@@ -956,16 +1090,18 @@ export default function Register() {
                   htmlFor="reg-password"
                   className="block text-[11.5px] font-medium text-[#F4FFF7]"
                 >
-                  Password
+                  {t("fields.passwordLabel")}
                 </label>
                 {password.length > 0 ? (
-                  <span className={`text-[11px] font-semibold ${passwordStrength.textClass}`}>
-                    {passwordStrength.label}
-                    {!isPasswordValid ? " (min 8 chars)" : ""}
+                  <span
+                    className={`text-[11px] font-semibold ${passwordStrength.textClass}`}
+                  >
+                    {t(passwordStrength.labelKey)}
+                    {!isPasswordValid ? ` ${t("strength.minCharsSuffix")}` : ""}
                   </span>
                 ) : touched.password ? (
                   <span className="text-[11px] font-medium text-rose-200">
-                    Minimum 8 characters required
+                    {t("validation.passwordMinInline")}
                   </span>
                 ) : null}
               </div>
@@ -979,7 +1115,7 @@ export default function Register() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   onBlur={() => markTouched("password")}
-                  placeholder="Minimum 8 characters"
+                  placeholder={t("fields.passwordPlaceholder")}
                   autoComplete="new-password"
                   readOnly={isReadOnly}
                   onFocus={() => setIsReadOnly(false)}
@@ -995,7 +1131,11 @@ export default function Register() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword
+                      ? t("fields.hidePassword")
+                      : t("fields.showPassword")
+                  }
                   className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-[#718278] transition-all duration-150 hover:scale-110 hover:text-[#145B37] focus:outline-none"
                 >
                   {showPassword ? (
@@ -1008,7 +1148,9 @@ export default function Register() {
 
               {password.length > 0 && (
                 <div
-                  aria-label={`Password strength: ${passwordStrength.label}`}
+                  aria-label={t("strength.ariaLabel", {
+                    label: t(passwordStrength.labelKey),
+                  })}
                   className="mt-1 grid grid-cols-4 gap-1"
                 >
                   {[1, 2, 3, 4].map((step) => (
@@ -1035,7 +1177,7 @@ export default function Register() {
                   htmlFor="reg-confirm-password"
                   className="block text-[11.5px] font-medium text-[#F4FFF7]"
                 >
-                  Confirm password
+                  {t("fields.confirmPasswordLabel")}
                 </label>
                 {confirmPassword.length > 0 && (
                   <span
@@ -1046,10 +1188,10 @@ export default function Register() {
                     {isConfirmValid ? (
                       <>
                         <CheckCircle2 className="h-3 w-3" />
-                        Passwords match
+                        {t("validation.passwordsMatch")}
                       </>
                     ) : (
-                      "Passwords do not match"
+                      t("validation.passwordsMismatch")
                     )}
                   </span>
                 )}
@@ -1064,7 +1206,7 @@ export default function Register() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   onBlur={() => markTouched("confirmPassword")}
-                  placeholder="Re-enter your password"
+                  placeholder={t("fields.confirmPasswordPlaceholder")}
                   autoComplete="new-password"
                   readOnly={isReadOnly}
                   onFocus={() => setIsReadOnly(false)}
@@ -1081,7 +1223,9 @@ export default function Register() {
                   type="button"
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
                   aria-label={
-                    showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+                    showConfirmPassword
+                      ? t("fields.hideConfirmPassword")
+                      : t("fields.showConfirmPassword")
                   }
                   className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-[#718278] transition-all duration-150 hover:scale-110 hover:text-[#145B37] focus:outline-none"
                 >
@@ -1104,7 +1248,7 @@ export default function Register() {
                     : "border-[#20B875]/60 bg-[#DDF8E9]/95 text-[#145B37]"
                 }`}
               >
-                {formFeedback.text}
+                {renderFeedback(formFeedback)}
               </div>
             )}
 
@@ -1121,11 +1265,11 @@ export default function Register() {
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Creating account...
+                    {t("submit.creatingAccount")}
                   </>
                 ) : (
                   <>
-                    Create account
+                    {t("submit.createAccount")}
                     <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </>
                 )}
@@ -1137,15 +1281,20 @@ export default function Register() {
             className="kn-reg-field-in mt-2.5 text-center text-[13px] font-medium text-[#E1F2E7]"
             style={{ "--reg-delay": "530ms" } as React.CSSProperties}
           >
-            Already have an account?{" "}
+            {t("footer.alreadyHaveAccount")}{" "}
             <Link
               href="/login"
               className="font-semibold text-[#A8F5C7] underline-offset-2 transition-colors duration-200 hover:text-white hover:underline"
             >
-              Login
+              {t("footer.login")}
             </Link>
           </p>
         </section>
+
+        {/* Mobile / Tablet Footer Copyright (< lg) */}
+        <p className="pb-2 text-center text-xs font-medium text-emerald-100/75 lg:hidden">
+          {t("copyright")}
+        </p>
       </div>
     </main>
   );

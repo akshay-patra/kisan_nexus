@@ -1,0 +1,993 @@
+{
+  "metadata": {
+    "title": "किसान नेक्सस",
+    "description": "किसान नेक्सस मागणी अंदाज, सामूहिक एकत्रीकरण, स्मार्ट जुळवणी आणि उत्तम वाहतुकीद्वारे विखुरलेला शेतमाल थेट बाजारपेठेतील खऱ्या मागणीशी जोडते.",
+    "category": "मागणी-आधारित शेतकरी ते खरेदीदार व्यापार"
+  },
+  "common": {
+    "brandName": "किसान नेक्सस",
+    "brandFirst": "किसान",
+    "brandSecond": "नेक्सस",
+    "logoAlt": "किसान नेक्सस लोगो",
+    "taglineHyphen": "मागणी-आधारित कृषी व्यापार",
+    "taglineSpace": "मागणी आधारित कृषी व्यापार",
+    "taglineSentence": "मागणी आधारित शेतकरी ते खरेदीदार व्यापार",
+    "or": "किंवा",
+    "copyright": "© {year} किसान नेक्सस",
+    "copyrightRights": "© {year} किसान नेक्सस . सर्व हक्क राखीव.",
+    "navigation": {
+      "menu": "मेनू",
+      "close": "बंद करा",
+      "expandNav": "नेव्हिगेशन उघडा",
+      "collapseNav": "नेव्हिगेशन बंद करा",
+      "openNavMenu": "नेव्हिगेशन मेनू उघडा",
+      "closeSidebarPanel": "साइडबार पॅनेल बंद करा",
+      "closeSidebarTitle": "साइडबार बंद करा",
+      "notifications": "सूचना",
+      "workspace": "कार्यक्षेत्र",
+      "support": "मदत",
+      "home": "किसान नेक्सस मुख्यपृष्ठ",
+      "settings": "सेटिंग्ज",
+      "logout": "बाहेर पडा"
+    },
+    "actions": {
+      "login": "लॉगिन",
+      "getStarted": "सुरू करा",
+      "cancel": "रद्द करा",
+      "saveChanges": "बदल जतन करा",
+      "saveChangesTitle": "बदल जतन करा",
+      "changesSaved": "बदल जतन झाले",
+      "view": "पहा",
+      "viewAll": "सर्व पहा",
+      "viewAllArrow": "सर्व पहा →",
+      "viewDetails": "तपशील पहा",
+      "details": "तपशील",
+      "saveDraft": "मसुदा जतन करा"
+    },
+    "roles": {
+      "farmer": "शेतकरी",
+      "farmers": "शेतकरी",
+      "fpo": "FPO",
+      "fpos": "FPOs",
+      "buyer": "खरेदीदार",
+      "buyers": "खरेदीदार",
+      "admin": "अॅडमिन"
+    },
+    "produce": {
+      "tomato": "टोमॅटो",
+      "tomatoes": "टोमॅटो",
+      "freshTomatoes": "ताजे टोमॅटो",
+      "onion": "कांदा",
+      "onions": "कांदे",
+      "potato": "बटाटा",
+      "potatoes": "बटाटे",
+      "greenChilli": "हिरवी मिरची",
+      "wheat": "गहू",
+      "rice": "तांदूळ",
+      "cauliflower": "फ्लॉवर",
+      "other": "इतर"
+    },
+    "categories": {
+      "all": "सर्व",
+      "vegetables": "भाजीपाला",
+      "grains": "धान्य",
+      "fruits": "फळे",
+      "multiple": "विविध प्रकार"
+    },
+    "quality": {
+      "premium": "प्रीमियम",
+      "gradeA": "ग्रेड A",
+      "gradeB": "ग्रेड B",
+      "gradeC": "ग्रेड C"
+    },
+    "units": {
+      "kg": "किलो",
+      "tonnes": "टन",
+      "tonnesShort": "टन",
+      "lakh": " लाख",
+      "perKg": "/किलो",
+      "perKgSpaced": "/ किलो",
+      "outOfFive": "{rating}/5"
+    },
+    "language": {
+      "label": "भाषा",
+      "selectAriaLabel": "भाषा निवडा",
+      "syncError": "ब्राउझरमध्ये जतन केले; खात्याशी सिंक होऊ शकले नाही.",
+      "en": "English",
+      "hi": "हिन्दी",
+      "mr": "मराठी"
+    },
+    "statuses": {
+      "active": "सक्रिय",
+      "fulfilled": "पूर्ण झाले",
+      "matched": "जुळवणी झाली",
+      "available": "उपलब्ध",
+      "pending": "प्रलंबित",
+      "confirmed": "निश्चित",
+      "delivered": "पोहोचवले",
+      "inTransit": "वाटेवर",
+      "planned": "नियोजित",
+      "ready": "तयार",
+      "partial": "अंशतः",
+      "published": "प्रकाशित",
+      "draft": "मसुदा",
+      "verified": "पडताळणी पूर्ण",
+      "orderPending": "प्रलंबित",
+      "orderConfirmed": "निश्चित",
+      "orderAggregating": "एकत्रीकरण सुरू",
+      "orderDispatched": "रवाना झाले",
+      "orderDelivered": "पोहोचवले",
+      "readyForMatch": "जुळवणीसाठी तयार"
+    },
+    "days": {
+      "today": "आज",
+      "tomorrow": "उद्या",
+      "day3": "दिवस 3",
+      "day4": "दिवस 4",
+      "day5": "दिवस 5",
+      "day6": "दिवस 6",
+      "day7": "दिवस 7",
+      "d1": "दिवस 1",
+      "d2": "दिवस 2",
+      "d3": "दिवस 3",
+      "d4": "दिवस 4",
+      "d5": "दिवस 5",
+      "d6": "दिवस 6",
+      "d7": "दिवस 7"
+    },
+    "fields": {
+      "quantity": "प्रमाण",
+      "quality": "दर्जा",
+      "price": "दर",
+      "location": "ठिकाण",
+      "amount": "रक्कम",
+      "status": "स्थिती",
+      "delivery": "वितरण",
+      "buyer": "खरेदीदार",
+      "supplier": "पुरवठादार",
+      "product": "शेतमाल / उत्पादन"
+    }
+  },
+  "home": {
+    "nav": {
+      "howItWorks": "हे कसे चालते",
+      "technology": "तंत्रज्ञान",
+      "impact": "प्रभाव",
+      "forEveryone": "सर्वांसाठी"
+    },
+    "hero": {
+      "badge": "स्मार्ट कृषी पुरवठा साखळी",
+      "titleLine1Word1": "शेतातील",
+      "titleLine1Word2": "पुरवठ्यापासून",
+      "titleLine1Word3": "थेट",
+      "titleLine2Word1": "खऱ्या",
+      "titleLine2Word2": "बाजार",
+      "titleLine2Word3": "मागणीपर्यंत.",
+      "description": "किसान नेक्सस मागणी अंदाज, स्मार्ट जुळवणी, एकत्रीकरण आणि नियोजित वाहतुकीद्वारे विखुरलेल्या शेतमाल पुरवठ्याला थेट खरेदीदारांशी जोडते.",
+      "primaryCta": "सुरू करा",
+      "secondaryCta": "हे कसे चालते ते पहा",
+      "trustFarmerFirst": "शेतकरी-प्रथम",
+      "trustDataDriven": "डेटा-आधारित",
+      "trustLogisticsAware": "वाहतूक-सक्षम"
+    },
+    "heroCard": {
+      "liveHeader": "थेट बाजार • आज",
+      "title": "टोमॅटो • महाराष्ट्र",
+      "subtitle": "स्थानिक शेतातून थेट हॉटेल्स, रेस्टॉरंट्स आणि व्यापाऱ्यांपर्यंत",
+      "bestMatchBadge": "94% सर्वोत्तम जुळवणी",
+      "step1Tag": "टप्पा 1",
+      "step1Label": "शेतकरी (शेतातील पीक)",
+      "step1Value": "500 किलो",
+      "step1Subtext": "ताजा माल तयार",
+      "step1Detail": "सोलापूर",
+      "flow1": "एकत्रित संकलन केले",
+      "step2Tag": "टप्पा 2",
+      "step2Label": "संकलन केंद्र (FPO)",
+      "step2Value": "1,000 किलो",
+      "step2Subtext": "3 स्थानिक शेतांचा एकत्रित माल",
+      "step2Detail": "दर्जा तपासला",
+      "flow2": "घाऊक खरेदीदाराशी जुळवणी",
+      "step3Tag": "टप्पा 3",
+      "step3Label": "हॉटेल्स, रेस्टॉरंट्स आणि व्यापारी",
+      "step3Value": "1,000 किलो",
+      "step3Subtext": "घाऊक ऑर्डर निश्चित",
+      "step3Detail": "पुणे",
+      "marketDemandTitle": "बाजार मागणी",
+      "marketDemandBadge": "वाढती",
+      "marketDemandValue": "+18%",
+      "marketDemandSubtext": "पुढील 7 दिवसांत अधिक खरेदीदार",
+      "directPickupTitle": "थेट पिकअप",
+      "directPickupBadge": "वेळेवर",
+      "directPickupRoute": "सोलापूर → पुणे",
+      "directPickupSubtext": "सर्वोत्तम मार्ग • अनावश्यक थांबे नाहीत",
+      "footerFairPrice": "शेतकऱ्यांना योग्य दर",
+      "footerDirect": "थेट हॉटेल्स व व्यापाऱ्यांपर्यंत",
+      "floatingTop": "पुढील 7 दिवस • +18% मागणी",
+      "floatingBottom": "थेट पिकअप तयार"
+    },
+    "howItWorks": {
+      "eyebrow": "हे कसे चालते",
+      "title": "अंदाजापासून वितरणापर्यंत एक जोडलेला प्रवास.",
+      "description": "कृषी पुरवठा साखळीतील वेगवेगळे भाग किसान नेक्सस एकाच व्यवस्थेत एकत्र आणते.",
+      "carouselAriaLabel": "कार्यपद्धती वैशिष्ट्य कॅरोसेल",
+      "steps": {
+        "predictTitle": "अंदाज",
+        "predictDescription": "मागील आणि नमुना बाजार माहितीच्या आधारे नजीकच्या काळातील मागणीचा अंदाज घ्या.",
+        "aggregateTitle": "एकत्रीकरण",
+        "aggregateDescription": "मोठ्या मागण्या पूर्ण करण्यासाठी FPOs मार्फत विखुरलेला शेतमाल एकत्र आणा.",
+        "matchTitle": "जुळवणी",
+        "matchDescription": "दर, अंतर, प्रमाण, दर्जा आणि वितरणानुसार स्पष्ट व योग्य जुळवणी शोधा.",
+        "optimizeTitle": "नियोजन",
+        "optimizeDescription": "माल उचलण्याचा क्रम ठरवा आणि अनावश्यक वाहतूक फेऱ्या कमी करा."
+      }
+    },
+    "technology": {
+      "eyebrow": "स्मार्ट निर्णयांसाठी निर्मित",
+      "title": "विखुरलेल्या पुरवठ्याचे समन्वित जाळ्यात रूपांतर करा.",
+      "description": "पुरवठा, मागणी, एकत्रीकरण आणि वाहतूक वेगवेगळे मानण्याऐवजी किसान नेक्सस हे सर्व एकाच प्रणालीत जोडते.",
+      "features": {
+        "forecastingTitle": "मागणी अंदाज",
+        "forecastingDescription": "सोपा आणि स्पष्ट 7-दिवसांचा अंदाज मागणी येण्यापूर्वी नियोजन करण्यास मदत करतो.",
+        "matchingTitle": "स्पष्ट जुळवणी",
+        "matchingDescription": "प्रत्येक जुळवणी का निवडली गेली याचे कारण स्पष्ट दिसते, कोणताही निर्णय लपवला जात नाही.",
+        "routingTitle": "मार्ग नियोजन",
+        "routingDescription": "अंतर, वेळ आणि वाहनाची क्षमता लक्षात घेऊन पिकअप मार्ग ठरवले जातात."
+      },
+      "dashboard": {
+        "eyebrow": "मागणी अंदाज",
+        "title": "टोमॅटो · पुढील 7 दिवस",
+        "prototypeBadge": "प्रोटोटाइप अंदाज",
+        "mainChartAriaLabel": "टोमॅटोच्या 7-दिवसांच्या मागणीचा रेषा आणि बार तक्ता",
+        "activeTooltip": "{day} · {val} किलो",
+        "farmerSupply": "शेतकरी पुरवठा",
+        "buyerDemand": "खरेदीदार मागणी",
+        "alignedPrefix": "संतुलित · {days}",
+        "matchingCurve": "जुळणारा कल",
+        "comparisonChartAriaLabel": "शेतकरी पुरवठा विरुद्ध खरेदीदार मागणी तुलना तक्ता",
+        "expectedDemand": "अपेक्षित मागणी",
+        "expectedDemandValue": "{kg} किलो",
+        "trend": "कल"
+      }
+    },
+    "impact": {
+      "eyebrow": "बदल अनुभवा",
+      "titleLine1": "उत्तम समन्वय.",
+      "titleLine2": "मोजता येणारा प्रभाव.",
+      "description": "एकत्रित केलेल्या मालापासून ते जुळलेल्या ऑर्डर्स आणि अंदाजित वाहतूक बचतीपर्यंत किसान नेक्सस प्रत्यक्ष परिणाम दाखवते.",
+      "cards": {
+        "farmersValue": "500+",
+        "farmersLabel": "जोडलेले शेतकरी",
+        "aggregatedValue": "10K+",
+        "aggregatedLabel": "किलो शेतमाल एकत्रित",
+        "savingsValue": "24%",
+        "savingsLabel": "अंदाजित वाहतूक बचत"
+      }
+    },
+    "rolesSection": {
+      "eyebrow": "एक मंच, विविध गरजा",
+      "title": "बाजारपेठेत अन्न पोहोचवणाऱ्या प्रत्येकासाठी घडवलेले.",
+      "farmersTitle": "शेतकरी",
+      "farmersDescription": "उपलब्ध शेतमाल नोंदवा, मागणीचा कल समजून घ्या आणि योग्य खरेदीदारांच्या संधी शोधा.",
+      "fposTitle": "FPOs",
+      "fposDescription": "विखुरलेला माल एकत्र करा, दर्जा राखा आणि मोठ्या खरेदीदारांच्या मागण्या पूर्ण करा.",
+      "buyersTitle": "खरेदीदार",
+      "buyersDescription": "तुमच्या गरजा नोंदवा आणि व्यावहारिक निकषांवर आधारित एकत्रित पुरवठा मिळवा."
+    },
+    "cta": {
+      "eyebrow": "किसान नेक्सस",
+      "title": "शेतापासून बाजारपेठेपर्यंत अधिक जोडलेला मार्ग घडवा.",
+      "description": "मागणीचा अंदाज घ्या. पुरवठा एकत्र करा. स्मार्ट जुळवणी करा. वितरण सुगम करा."
+    },
+    "footer": {
+      "description": "शेतकरी, FPOs आणि घाऊक खरेदीदारांना थेट जोडणे — पारदर्शक दर, प्रमाणित दर्जा आणि जलद, विश्वासार्ह व्यवहाराची खात्री.",
+      "networkStatus": "थेट अखिल भारतीय व्यापार जाळे • सत्यापित शेतमाल जुळवणी",
+      "platformHeading": "प्लॅटफॉर्म",
+      "platformHowItWorks": "हे कसे चालते",
+      "platformAiTech": "AI जुळवणी व तंत्रज्ञान",
+      "platformImpact": "प्रभाव आकडेवारी",
+      "platformRoles": "प्रमुख घटक",
+      "hubsHeading": "सहभागी केंद्रे",
+      "hubsFarmers": "शेतकरी पोर्टल",
+      "hubsFpo": "FPO एकत्रीकरण केंद्र",
+      "hubsBuyers": "घाऊक व मोठे खरेदीदार",
+      "hubsSignIn": "पोर्टलमध्ये लॉगिन करा",
+      "trustHeading": "विश्वास आणि सुरक्षा",
+      "trustSafePayment": "100% सुरक्षित पेमेंट हमी",
+      "trustGrading": "प्रमाणित प्रतवारी",
+      "trustFairPrice": "योग्य दर निर्देशांक",
+      "trustVerifiedPartner": "प्रमाणित भागीदार व्हा",
+      "privacyPolicy": "गोपनीयता धोरण",
+      "termsOfService": "सेवेच्या अटी"
+    }
+  },
+  "auth": {
+    "login": {
+      "sectionAriaLabel": "लॉगिन",
+      "heading": "पुन्हा स्वागत आहे",
+      "description": "तुमच्या किसान नेक्सस खात्यात पुढे जाण्यासाठी लॉगिन करा.",
+      "methodMobile": "मोबाइल",
+      "methodEmail": "ईमेल",
+      "mobileLabel": "मोबाइल नंबर",
+      "mobilePlaceholder": "मोबाइल नंबर टाका",
+      "emailLabel": "ईमेल पत्ता",
+      "emailPlaceholder": "ईमेल पत्ता टाका",
+      "passwordLabel": "पासवर्ड",
+      "passwordPlaceholder": "तुमचा पासवर्ड टाका",
+      "forgotPassword": "पासवर्ड विसरलात?",
+      "showPassword": "पासवर्ड दाखवा",
+      "hidePassword": "पासवर्ड लपवा",
+      "submit": "लॉगिन",
+      "submitting": "लॉगिन होत आहे...",
+      "noAccountPrefix": "किसान नेक्सस खाते नाही का?",
+      "createAccount": "नवीन खाते तयार करा",
+      "validation": {
+        "mobileRequired": "कृपया तुमचा मोबाइल नंबर टाका.",
+        "emailRequired": "कृपया तुमचा ईमेल पत्ता टाका.",
+        "emailInvalid": "कृपया वैध ईमेल पत्ता टाका.",
+        "passwordRequired": "कृपया तुमचा पासवर्ड टाका.",
+        "invalidCredentials": "चुकीचा मोबाइल नंबर, ईमेल किंवा पासवर्ड.",
+        "accountInactive": "हे खाते सध्या निष्क्रिय आहे."
+      },
+      "notices": {
+        "forgotPasswordInfo": "पासवर्ड रीसेट सेवा सुरू झाल्यावर पासवर्ड पुनर्प्राप्ती उपलब्ध होईल.",
+        "apiNotConnected": "या प्रोटोटाइप सर्व्हरवर लॉगिन API अद्याप जोडलेले नाही."
+      }
+    },
+    "register": {
+      "eyebrow": "किसान नेक्ससमध्ये सामील व्हा",
+      "heroLine1": "तुमचा शेतमाल",
+      "heroLine2": "बाजारपेठेच्या जवळ आणा.",
+      "heroDescription": "उत्तम पुरवठा आणि मागणीसाठी तयार केलेल्या एका डिजिटल बाजारपेठेतून शेतकरी, FPOs आणि खरेदीदारांशी जोडून घ्या.",
+      "benefits": {
+        "supplyDiscovery": "शेतमालाची सोपी शोधमोहीम",
+        "buyerMatching": "स्मार्ट खरेदीदार जुळवणी",
+        "fpoAggregation": "FPO एकत्रीकरण",
+        "optimizedLogistics": "नियोजित वाहतूक व्यवस्था"
+      },
+      "copyright": "© 2026 किसान नेक्सस",
+      "formAriaLabel": "नोंदणी फॉर्म",
+      "heading": "तुमचे खाते तयार करा",
+      "subtitle": "किसान नेक्सस बाजारपेठेत सहभागी व्हा.",
+      "selectRoleHeading": "तुमची भूमिका निवडा",
+      "roleGroupAriaLabel": "खाते भूमिका",
+      "roles": {
+        "farmerLabel": "शेतकरी",
+        "farmerSubtitle": "शेतमाल विका",
+        "fpoLabel": "FPO",
+        "fpoSubtitle": "पुरवठा एकत्र करा",
+        "buyerLabel": "खरेदीदार",
+        "buyerSubtitle": "शेतमाल खरेदी करा"
+      },
+      "fields": {
+        "fullNameLabel": "पूर्ण नाव",
+        "fullNamePlaceholder": "तुमचे पूर्ण नाव टाका",
+        "mobileLabel": "मोबाइल नंबर",
+        "mobilePlaceholder": "मोबाइल नंबर टाका",
+        "emailLabel": "ईमेल पत्ता",
+        "emailOptional": "(ऐच्छिक)",
+        "emailPlaceholder": "you@example.com",
+        "locationLabel": "ठिकाण",
+        "locationPlaceholder": "शहर / जिल्हा / राज्य",
+        "passwordLabel": "पासवर्ड",
+        "passwordPlaceholder": "किमान 8 अक्षरे",
+        "confirmPasswordLabel": "पासवर्डची खात्री करा",
+        "confirmPasswordPlaceholder": "पासवर्ड पुन्हा टाका",
+        "showPassword": "पासवर्ड दाखवा",
+        "hidePassword": "पासवर्ड लपवा",
+        "showConfirmPassword": "खात्री पासवर्ड दाखवा",
+        "hideConfirmPassword": "खात्री पासवर्ड लपवा"
+      },
+      "otp": {
+        "verifiedBadge": "पडताळणी पूर्ण",
+        "sendOtp": "OTP पाठवा",
+        "sending": "पाठवत आहे",
+        "otpVerifiedBtn": "OTP पडताळला",
+        "resendOtp": "OTP पुन्हा पाठवा",
+        "resendCountdown": "पुन्हा पाठवा ({seconds}s)",
+        "enterPrompt": "6-अंकी OTP टाका",
+        "resendLink": "पुन्हा पाठवा",
+        "resendLinkCountdown": "{seconds}s मध्ये पुन्हा पाठवा",
+        "inputPlaceholder": "6-अंकी OTP (डेमो: 123456)",
+        "inputAriaLabel": "6-अंकी पडताळणी कोड",
+        "verifyOtp": "OTP तपासा",
+        "checking": "तपासत आहे"
+      },
+      "strength": {
+        "ariaLabel": "पासवर्डची ताकद: {label}",
+        "weak": "कमकुवत",
+        "fair": "मध्यम",
+        "good": "चांगला",
+        "strong": "मजबूत",
+        "minCharsSuffix": "(किमान 8 अक्षरे)"
+      },
+      "submit": {
+        "createAccount": "खाते तयार करा",
+        "creatingAccount": "खाते तयार होत आहे..."
+      },
+      "footer": {
+        "alreadyHaveAccount": "आधीपासून खाते आहे का?",
+        "login": "लॉगिन"
+      },
+      "validation": {
+        "nameMinLength": "किमान 2 अक्षरे टाका",
+        "nameRequiredSubmit": "कृपया तुमचे पूर्ण नाव टाका (किमान 2 अक्षरे).",
+        "mobileInvalidInline": "योग्य 10-अंकी नंबर टाका",
+        "mobileInvalidSubmit": "कृपया वैध मोबाइल नंबर टाका.",
+        "mobileRequiredForOtp": "OTP मागवण्यापूर्वी वैध 10-अंकी मोबाइल नंबर टाका.",
+        "otpMustBe6Digits": "तुमचा मोबाइल नंबर तपासण्यासाठी 6-अंकी OTP टाका.",
+        "otpRequiredSubmit": "खाते तयार करण्यापूर्वी कृपया मोबाइल OTP पाठवून तपासा.",
+        "emailInvalidInline": "वैध ईमेल टाका",
+        "emailInvalidSubmit": "कृपया वैध ईमेल पत्ता टाका किंवा रिकामा सोडा.",
+        "passwordMinInline": "किमान 8 अक्षरे आवश्यक आहेत",
+        "passwordMinSubmit": "पासवर्ड किमान 8 अक्षरांचा असावा.",
+        "passwordsMatch": "पासवर्ड जुळतात",
+        "passwordsMismatch": "पासवर्ड जुळत नाहीत",
+        "passwordsMismatchSubmit": "पासवर्ड जुळत नाहीत."
+      },
+      "feedback": {
+        "otpSentDefault": "तुमच्या मोबाइलवर 6-अंकी पडताळणी कोड पाठवला आहे.",
+        "otpResentDefault": "नवीन 6-अंकी पडताळणी कोड पाठवला आहे.",
+        "otpSendFailed": "OTP पाठवता आला नाही. कृपया पुन्हा प्रयत्न करा.",
+        "otpServiceUnreachable": "पडताळणी सेवेशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.",
+        "otpVerifiedDefault": "मोबाइल नंबर यशस्वीरित्या पडताळला गेला.",
+        "otpVerifyFailed": "चुकीचा किंवा मुदत संपलेला OTP. कृपया तपासून पुन्हा प्रयत्न करा.",
+        "otpVerifyUnreachable": "आता OTP तपासता आला नाही. कृपया पुन्हा प्रयत्न करा.",
+        "registerFailed": "नोंदणी पूर्ण होऊ शकली नाही. तुमचा मोबाइल/ईमेल आधीच नोंदलेला नाही आणि OTP पडताळलेला आहे याची खात्री करा.",
+        "registerSuccessRedirect": "{message} लॉगिन पृष्ठावर नेत आहे...",
+        "registerSuccessFallback": "नोंदणी यशस्वी झाली.",
+        "networkError": "खाते तयार करताना नेटवर्क त्रुटी आली. कृपया पुन्हा प्रयत्न करा."
+      },
+      "apiMessages": {
+        "otpSent": "OTP यशस्वीरित्या पाठवला गेला",
+        "otpResent": "OTP पुन्हा पाठवला गेला",
+        "otpVerified": "OTP यशस्वीरित्या पडताळला गेला",
+        "otpInvalid": "चुकीचा किंवा मुदत संपलेला OTP",
+        "registrationSuccess": "नोंदणी यशस्वी झाली",
+        "mobileAlreadyRegistered": "हा मोबाइल नंबर आधीच नोंदलेला आहे",
+        "emailAlreadyRegistered": "हा ईमेल आधीच नोंदलेला आहे",
+        "otpNotVerified": "नोंदणीपूर्वी मोबाइल OTP पडताळणे आवश्यक आहे"
+      }
+    }
+  },
+  "farmer": {
+    "layout": {
+      "dashboardTitle": "शेतकरी डॅशबोर्ड",
+      "nav": {
+        "overview": "सारांश",
+        "mySupply": "माझा पुरवठा",
+        "addSupply": "पुरवठा जोडा",
+        "matches": "जुळवणी",
+        "orders": "ऑर्डर्स",
+        "profile": "प्रोफाइल"
+      }
+    },
+    "dashboard": {
+      "greeting": "सुप्रभात, {name} 👋",
+      "subtitle": "आज तुमच्या शेतमालाच्या पुरवठ्याची स्थिती येथे पहा.",
+      "addSupply": "पुरवठा जोडा",
+      "stats": {
+        "activeSupply": "सक्रिय पुरवठा",
+        "activeSupplyChange": "+18%",
+        "matchedOrders": "जुळलेल्या ऑर्डर्स",
+        "matchedOrdersChange": "या आठवड्यात +3",
+        "estimatedEarnings": "अंदाजित उत्पन्न",
+        "estimatedEarningsChange": "+12%",
+        "produceDelivered": "पोहोचवलेला माल",
+        "produceDeliveredChange": "हा महिना"
+      },
+      "currentSupplyTitle": "सध्याचा पुरवठा",
+      "currentSupplySubtitle": "तुम्ही अलीकडे नोंदवलेला शेतमाल",
+      "expectedPrice": "अपेक्षित दर",
+      "smartMatchTitle": "स्मार्ट जुळवणी",
+      "smartMatchSubtitle": "AI-आधारित संधी",
+      "smartMatchIntro": "यासाठी आम्हाला चांगला खरेदीदार मिळाला आहे",
+      "smartMatchHighlight": "500 किलो टोमॅटो",
+      "smartMatchReason": "दर, अंतर, प्रमाण, दर्जा आणि वितरणानुसार जुळवणी.",
+      "viewMatchDetails": "जुळवणी तपशील पहा",
+      "recentActivityTitle": "अलीकडील घडामोडी",
+      "activityMatchTitle": "टोमॅटो पुरवठ्याची खरेदीदाराशी जुळवणी झाली",
+      "activityMatchMeta": "2 तासांपूर्वी · 500 किलो · ₹24/किलो",
+      "activityForecastTitle": "मागणी अंदाज अद्ययावत झाला",
+      "activityForecastMeta": "काल · टोमॅटोची मागणी वाढण्याची शक्यता",
+      "prototypeDisclaimer": "येथे दाखवलेली आकडेवारी प्रोटोटाइप/डेमो अंदाज आहे आणि प्रत्यक्ष बाजार डेटा नाही."
+    },
+    "supply": {
+      "heading": "माझा पुरवठा",
+      "subtitle": "तुमचा उपलब्ध शेतमाल आणि नोंदणी व्यवस्थापित करा.",
+      "addSupply": "पुरवठा जोडा",
+      "searchPlaceholder": "तुमचा शेतमाल शोधा...",
+      "columns": {
+        "produce": "शेतमाल",
+        "quantity": "प्रमाण",
+        "quality": "दर्जा",
+        "price": "दर",
+        "available": "उपलब्ध तारीख",
+        "status": "स्थिती"
+      },
+      "supplyNumber": "पुरवठा #{number}",
+      "quantityInline": "प्रमाण · ",
+      "qualityInline": "दर्जा · "
+    },
+    "addSupply": {
+      "backToSupply": "माझ्या पुरवठ्याकडे परत जा",
+      "heading": "पुरवठा जोडा",
+      "subtitle": "तुमच्याकडे कोणता शेतमाल उपलब्ध आहे ते खरेदीदारांना सांगा.",
+      "produceLabel": "शेतमाल",
+      "producePlaceholder": "शेतमाल निवडा",
+      "quantityLabel": "प्रमाण",
+      "quantityPlaceholder": "उदा. 500",
+      "qualityLabel": "दर्जा प्रत",
+      "qualityPlaceholder": "प्रत निवडा",
+      "priceLabel": "अपेक्षित दर",
+      "pricePlaceholder": "उदा. 24",
+      "availableDateLabel": "उपलब्ध तारीख",
+      "pickupLocationLabel": "माल उचलण्याचे ठिकाण",
+      "pickupLocationPlaceholder": "गाव, तालुका, जिल्हा",
+      "usageTitle": "किसान नेक्सस याचा वापर कसा करेल",
+      "usageDescription": "दर, अंतर, प्रमाण, दर्जा आणि वितरण गरजांनुसार तुमच्या शेतमालाची खरेदीदारांच्या मागण्यांशी जुळवणी केली जाऊ शकते.",
+      "submit": "पुरवठा जोडा",
+      "successTitle": "पुरवठा यशस्वीरित्या जोडला गेला",
+      "successDescription": "तुमचा शेतमाल आता खरेदीदार आणि FPOs सह जुळवणीसाठी उपलब्ध आहे.",
+      "viewMySupply": "माझा पुरवठा पहा",
+      "viewMatches": "जुळवणी पहा"
+    },
+    "matches": {
+      "heading": "स्मार्ट जुळवणी",
+      "subtitle": "तुमच्या उपलब्ध पुरवठ्याशी जुळणाऱ्या खरेदीदार संधी.",
+      "howItWorksTitle": "स्मार्ट जुळवणी कशी चालते",
+      "howItWorksDescription": "योग्य खरेदीदार संधी शोधण्यासाठी किसान नेक्सस दर, अंतर, प्रमाण, दर्जा आणि वितरण गरजा विचारात घेते.",
+      "weights": {
+        "price": "दर",
+        "distance": "अंतर",
+        "quantity": "प्रमाण",
+        "quality": "दर्जा",
+        "delivery": "वितरण"
+      },
+      "matchScore": "जुळवणी गुण",
+      "buyerOffer": "खरेदीदाराची ऑफर",
+      "sampleBuyers": {
+        "bulk": "घाऊक खरेदीदार",
+        "retail": "किरकोळ खरेदीदार",
+        "wholesale": "होलसेल खरेदीदार"
+      },
+      "sampleReasons": {
+        "priceQuantity": "दर आणि प्रमाणाची उत्कृष्ट जुळवणी",
+        "closePickup": "अगदी जवळचे पिकअप ठिकाण",
+        "qualityDelivery": "चांगला दर्जा आणि वितरणाची सोय"
+      },
+      "prototypeDisclaimer": "दाखवलेले जुळवणी गुण प्रोटोटाइप/डेमो अंदाज आहेत."
+    },
+    "orders": {
+      "heading": "ऑर्डर्स",
+      "subtitle": "निश्चितीपासून वितरणापर्यंत तुमच्या जुळलेल्या मालाच्या ऑर्डर्स ट्रॅक करा.",
+      "viewOrderDetails": "ऑर्डर तपशील पहा"
+    },
+    "profile": {
+      "heading": "प्रोफाइल",
+      "subtitle": "तुमच्या शेतकरी खात्याची माहिती व्यवस्थापित करा.",
+      "mobileVerified": "मोबाइल पडताळलेला",
+      "fullNameLabel": "पूर्ण नाव",
+      "mobileLabel": "मोबाइल नंबर",
+      "emailLabel": "ईमेल",
+      "locationLabel": "ठिकाण",
+      "accountInfoHeading": "खाते माहिती",
+      "accountTypeLabel": "खाते प्रकार",
+      "mobileStatusLabel": "मोबाइल स्थिती",
+      "memberSinceLabel": "सदस्यत्व दिनांक",
+      "memberSinceDate": "सप्टेंबर 2026"
+    }
+  },
+  "buyer": {
+    "layout": {
+      "dashboardTitle": "खरेदीदार डॅशबोर्ड",
+      "nav": {
+        "dashboard": "डॅशबोर्ड",
+        "marketplace": "बाजारपेठ",
+        "myRequirements": "माझ्या मागण्या",
+        "orders": "ऑर्डर्स",
+        "profile": "प्रोफाइल",
+        "createRequirement": "मागणी नोंदवा"
+      }
+    },
+    "dashboard": {
+      "eyebrow": "खरेदीदार डॅशबोर्ड",
+      "greeting": "सुप्रभात, खरेदीदार 👋",
+      "subtitle": "खरेदी व्यवस्थापित करा, पुरवठादार शोधा आणि ऑर्डर्स ट्रॅक करा.",
+      "createRequirement": "मागणी नोंदवा",
+      "stats": {
+        "activeRequirements": "सक्रिय मागण्या",
+        "activeRequirementsDesc": "या आठवड्यात +2",
+        "smartMatches": "स्मार्ट जुळवणी",
+        "smartMatchesDesc": "सरासरी 94% जुळवणी",
+        "activeOrders": "सक्रिय ऑर्डर्स",
+        "activeOrdersDesc": "3 लवकरच येत आहेत",
+        "totalProcurement": "एकूण खरेदी",
+        "totalProcurementDesc": "या महिन्यात +18%"
+      },
+      "smartMatchesTitle": "स्मार्ट जुळवणी",
+      "smartMatchesSubtitle": "तुमच्या खरेदी गरजांशी जुळणारा AI-क्रमवारीत शेतमाल.",
+      "viewMarketplace": "बाजारपेठ पहा →",
+      "matchScore": "जुळवणी गुण",
+      "procurementCenterTitle": "खरेदी केंद्र",
+      "procurementCenterSubtitle": "तुमच्या मुख्य खरेदी सेवांपर्यंत झटपट पोहोचा.",
+      "actionCreateTitle": "मागणी नोंदवा",
+      "actionCreateDesc": "तुम्हाला काय हवे आहे ते शेतकऱ्यांना सांगा",
+      "actionBrowseTitle": "बाजारपेठ पहा",
+      "actionBrowseDesc": "उपलब्ध शेतमाल शोधा",
+      "actionTrackTitle": "ऑर्डर्स ट्रॅक करा",
+      "actionTrackDesc": "तुमच्या माल वितरणावर लक्ष ठेवा",
+      "recentOrdersTitle": "अलीकडील ऑर्डर्स",
+      "recentOrdersSubtitle": "तुमच्या ताज्या खरेदी व्यवहार.",
+      "columns": {
+        "order": "ऑर्डर",
+        "supplier": "पुरवठादार",
+        "quantity": "प्रमाण",
+        "amount": "रक्कम",
+        "status": "स्थिती",
+        "delivery": "वितरण"
+      },
+      "intelligenceEyebrow": "किसान नेक्सस इंटेलिजन्स",
+      "intelligenceTitle": "स्मार्ट एकत्रीकरणामुळे तुमच्या खरेदीत 12% पर्यंत बचत होऊ शकते.",
+      "intelligenceDescription": "किसान नेक्सस शेतकरी पुरवठा, खरेदीदार गरजा आणि वाहतूक माहिती एकत्र करून तुमची खरेदी अधिक कार्यक्षम बनवते.",
+      "startBuying": "खरेदी सुरू करा"
+    },
+    "marketplace": {
+      "eyebrow": "खरेदीदार बाजारपेठ",
+      "heading": "ताजा शेतमाल शोधा",
+      "subtitle": "तुमच्या खरेदी गरजांशी जुळणारे सत्यापित शेतकरी आणि FPOs शोधा.",
+      "createRequirement": "मागणी नोंदवा",
+      "searchPlaceholder": "शेतमाल, पुरवठादार किंवा ठिकाण शोधा...",
+      "sort": {
+        "bestMatch": "सर्वोत्तम जुळवणी",
+        "lowestPrice": "सर्वात कमी दर",
+        "highestQuantity": "सर्वाधिक प्रमाण"
+      },
+      "aiBannerTitle": "स्मार्ट जुळवणी सक्रिय आहे",
+      "aiBannerDescription": "दर, अंतर, प्रमाण, दर्जा आणि वितरण सुविधेनुसार परिणाम क्रमवारीत दाखवले आहेत.",
+      "resultsTitle": "उपलब्ध शेतमाल",
+      "listingsAvailable": "{count} नोंदी उपलब्ध",
+      "emptyTitle": "कोणताही शेतमाल आढळला नाही",
+      "emptySubtitle": "दुसरा शेतमाल, पुरवठादार किंवा प्रकार शोधून पहा.",
+      "cardMatch": "जुळवणी",
+      "cardAvailable": "उपलब्ध",
+      "cardQuality": "दर्जा",
+      "cardLocation": "ठिकाण",
+      "cardSupplierRating": "पुरवठादार मानांकन",
+      "cardPrice": "दर"
+    },
+    "requirements": {
+      "eyebrow": "खरेदी व्यवस्थापन",
+      "heading": "माझ्या मागण्या",
+      "subtitle": "तुमच्या सक्रिय आणि मागील खरेदी मागण्या व्यवस्थापित करा.",
+      "newRequirement": "नवीन मागणी",
+      "summaryTotal": "एकूण मागण्या",
+      "summaryActive": "सक्रिय",
+      "summaryMatched": "जुळवणी झाली",
+      "requirementNumber": "मागणी #{id}",
+      "viewMatches": "जुळवण्या पहा",
+      "requiredBy": "कधीपर्यंत हवा",
+      "matchesAvailable": "{count} स्मार्ट जुळवण्या उपलब्ध",
+      "exploreMatches": "जुळवण्या पहा"
+    },
+    "createRequirement": {
+      "backToDashboard": "डॅशबोर्डवर परत जा",
+      "eyebrow": "खरेदी व्यवस्थापन",
+      "heading": "खरेदीदार मागणी नोंदवा",
+      "subtitle": "तुम्हाला कोणता शेतमाल हवा आहे ते किसान नेक्ससला सांगा.",
+      "productSectionTitle": "शेतमाल तपशील",
+      "productSectionSubtitle": "तुम्हाला कोणता शेतमाल खरेदी करायचा आहे ते नमूद करा.",
+      "productLabel": "शेतमाल",
+      "productPlaceholder": "शेतमाल निवडा",
+      "requiredQualityLabel": "आवश्यक दर्जा",
+      "requiredQualityPlaceholder": "दर्जा निवडा",
+      "quantityRequiredLabel": "आवश्यक प्रमाण",
+      "targetPriceLabel": "अपेक्षित दर",
+      "deliverySectionTitle": "वितरण तपशील",
+      "deliverySectionSubtitle": "पुरवठादारांना माल कोठे आणि कधी हवा आहे ते सांगा.",
+      "deliveryLocationLabel": "वितरण ठिकाण",
+      "deliveryLocationPlaceholder": "पुणे, महाराष्ट्र",
+      "requiredByLabel": "आवश्यक तारीख",
+      "additionalTitle": "अतिरिक्त माहिती",
+      "additionalSubtitle": "पुरवठादारांना तुमची गरज स्पष्ट समजण्यासाठी अधिक तपशील जोडा.",
+      "additionalPlaceholder": "उदाहरण: टोमॅटो ताजे, स्वच्छ आणि किरकोळ विक्रीसाठी योग्य असावेत.",
+      "infoTitle": "सबमिट केल्यानंतर पुढे काय होते?",
+      "infoDescription": "तुमच्या स्मार्ट जुळवण्या तयार करण्यासाठी किसान नेक्सस दर, अंतर, प्रमाण, दर्जा आणि वितरण सोयीनुसार उपलब्ध शेतकरी व FPO पुरवठ्याची तुलना करेल.",
+      "submit": "मागणी नोंदवा",
+      "successTitle": "मागणी यशस्वीरित्या नोंदवली गेली",
+      "successDescription": "किसान नेक्सस आता तुमच्या खरेदी मागणीसाठी सर्वोत्तम शेतकरी आणि FPO जुळवण्या शोधत आहे.",
+      "smartMatchingTitle": "स्मार्ट जुळवणी सुरू झाली आहे",
+      "smartMatchingDescription": "तुमच्या मागणीला दर, अंतर, प्रमाण, दर्जा आणि वितरण सोयीनुसार क्रमवारी दिली जाईल.",
+      "viewRequirements": "मागण्या पहा",
+      "browseMarketplace": "बाजारपेठ पहा"
+    },
+    "orders": {
+      "eyebrow": "खरेदी व्यवस्थापन",
+      "heading": "माझ्या ऑर्डर्स",
+      "subtitle": "निश्चितीपासून वितरणापर्यंत तुमच्या खरेदी ऑर्डर्स ट्रॅक करा.",
+      "statsTotal": "एकूण ऑर्डर्स",
+      "statsInProgress": "प्रगतीपथावर",
+      "statsDelivered": "पोहोचवलेल्या",
+      "orderNumber": "ऑर्डर #{id}",
+      "orderProgress": "ऑर्डर प्रगती",
+      "progressComplete": "{percent}% पूर्ण",
+      "deliveredMessage": "ऑर्डर यशस्वीरित्या पोहोचवली गेली",
+      "expectedDelivery": "अपेक्षित वितरण: {date}",
+      "logisticsTracking": "किसान नेक्सस वाहतूक मागोवा"
+    },
+    "profile": {
+      "eyebrow": "खाते",
+      "heading": "खरेदीदार प्रोफाइल",
+      "subtitle": "तुमचा व्यवसाय आणि खरेदी प्राधान्ये व्यवस्थापित करा.",
+      "verifiedBadge": "पडताळलेला खरेदीदार",
+      "buyerRoleSubtitle": "किरकोळ व घाऊक खरेदी",
+      "buyerId": "खरेदीदार आयडी: {id}",
+      "businessInfoTitle": "व्यवसाय माहिती",
+      "businessInfoSubtitle": "तुमच्या खरेदी संस्थेबद्दलची प्राथमिक माहिती.",
+      "businessNameLabel": "व्यवसायाचे नाव",
+      "contactPersonLabel": "संपर्क व्यक्ती",
+      "mobileLabel": "मोबाइल नंबर",
+      "emailLabel": "ईमेल",
+      "locationSectionTitle": "खरेदी ठिकाण",
+      "locationSectionSubtitle": "अंतर आणि वाहतूक सोयीची गणना करण्यासाठी वापरले जाते.",
+      "primaryDeliveryLabel": "मुख्य वितरण ठिकाण",
+      "preferencesTitle": "खरेदी प्राधान्ये",
+      "preferencesSubtitle": "तुमच्या स्मार्ट जुळवण्या सुधारण्यास किसान नेक्ससला मदत करा.",
+      "preferredCropsLabel": "पसंतीची पिके",
+      "typicalOrderSizeLabel": "नेहमीचे ऑर्डर प्रमाण",
+      "orderSizeOptions": {
+        "below500": "500 किलोपेक्षा कमी",
+        "500to1000": "500 - 1000 किलो",
+        "1000to5000": "1000 - 5000 किलो",
+        "above5000": "5000+ किलो"
+      },
+      "preferredQualityLabel": "पसंतीचा दर्जा",
+      "preferredSupplierLabel": "पसंतीचा पुरवठादार",
+      "supplierOptions": {
+        "fpo": "FPO",
+        "individualFarmer": "वैयक्तिक शेतकरी",
+        "both": "दोन्ही"
+      }
+    }
+  },
+  "fpo": {
+    "layout": {
+      "dashboardTitle": "FPO डॅशबोर्ड",
+      "organizationLabel": "संस्था",
+      "nav": {
+        "dashboard": "डॅशबोर्ड",
+        "farmers": "शेतकरी",
+        "aggregation": "एकत्रीकरण",
+        "marketplace": "बाजारपेठ",
+        "forecasting": "मागणी अंदाज",
+        "logistics": "वाहतूक",
+        "orders": "ऑर्डर्स",
+        "profile": "प्रोफाइल",
+        "newAggregation": "नवीन एकत्रीकरण"
+      }
+    },
+    "dashboard": {
+      "eyebrow": "FPO डॅशबोर्ड",
+      "greeting": "सुप्रभात, {name} 👋",
+      "subtitle": "तुमचे शेतकरी सांभाळा, माल एकत्र करा आणि खरेदीदार मागणी पूर्ण करा.",
+      "newAggregation": "नवीन एकत्रीकरण",
+      "stats": {
+        "memberFarmers": "सभासद शेतकरी",
+        "memberFarmersDesc": "या महिन्यात +12",
+        "availableSupply": "उपलब्ध पुरवठा",
+        "availableSupplyDesc": "24 नोंदींमध्ये",
+        "activeOrders": "सक्रिय ऑर्डर्स",
+        "activeOrdersDesc": "₹6.8L ऑर्डर मूल्य",
+        "farmerEarnings": "शेतकरी उत्पन्न",
+        "farmerEarningsDesc": "या महिन्यात +16%"
+      },
+      "activeAggregationsTitle": "सक्रिय एकत्रीकरणे",
+      "activeAggregationsSubtitle": "खरेदीदार मागणी पूर्ण करण्यासाठी विखुरलेला शेतमाल एकत्र आणा.",
+      "farmersContributing": "{count} शेतकऱ्यांचा सहभाग",
+      "supplyInline": "पुरवठा:",
+      "demandInline": "मागणी:",
+      "matchLabel": "जुळवणी",
+      "manageAction": "व्यवस्थापन",
+      "intelligenceTitle": "FPO इंटेलिजेंस",
+      "intelligenceSubtitle": "एकत्रीकरण नियोजनासाठी AI सूचना.",
+      "insights": {
+        "tomatoRisingTitle": "टोमॅटोची मागणी वाढत आहे",
+        "tomatoRisingText": "पुढील 7 दिवसांत अपेक्षित खरेदीदार मागणी 18% वाढू शकते.",
+        "onionShortageTitle": "कांदा तुटवड्याची शक्यता",
+        "onionShortageText": "सध्याचा सभासद पुरवठा ज्ञात मागणीच्या 85% गरज पूर्ण करतो.",
+        "routeOppTitle": "वाहतूक संधी",
+        "routeOppText": "पुणे ऑर्डर्स एकत्र केल्यास वाहतूक खर्चात 11% बचत होऊ शकते."
+      },
+      "viewForecast": "अंदाज पहा",
+      "recentOrdersTitle": "अलीकडील खरेदीदार ऑर्डर्स",
+      "recentOrdersSubtitle": "FPO समन्वयाची आवश्यकता असलेल्या ऑर्डर्स.",
+      "columns": {
+        "order": "ऑर्डर",
+        "buyer": "खरेदीदार",
+        "product": "शेतमाल",
+        "quantity": "प्रमाण",
+        "value": "मूल्य",
+        "status": "स्थिती",
+        "delivery": "वितरण"
+      },
+      "ctaEyebrow": "किसान नेक्सस FPO जाळे",
+      "ctaTitle": "विखुरलेल्या शेतमालाचे विश्वासार्ह बाजार परिमाणात रूपांतर करा.",
+      "ctaDescription": "तुमच्या सभासद शेतकऱ्यांचा माल एकत्र करा, खरेदीदार मागणीशी जुळवा आणि एकाच प्लॅटफॉर्मवरून वितरण समन्वय साधा.",
+      "manageFarmers": "शेतकरी सांभाळा"
+    },
+    "farmers": {
+      "eyebrow": "FPO नेटवर्क",
+      "heading": "सभासद शेतकरी",
+      "subtitle": "तुमचे शेतकरी आणि त्यांचा उपलब्ध पुरवठा व्यवस्थापित करा.",
+      "addFarmer": "शेतकरी जोडा",
+      "totalFarmers": "एकूण शेतकरी",
+      "activeFarmers": "सक्रिय शेतकरी",
+      "availableSupply": "उपलब्ध पुरवठा",
+      "searchPlaceholder": "शेतकरी, गाव किंवा पीक शोधा...",
+      "memberNumber": "सभासद #{number}",
+      "currentSupply": "सध्याचा पुरवठा",
+      "emptyTitle": "कोणतेही शेतकरी सापडले नाहीत"
+    },
+    "aggregation": {
+      "eyebrow": "पुरवठा समन्वय",
+      "heading": "पुरवठा एकत्रीकरण",
+      "subtitle": "विखुरलेला शेतमाल खरेदीदारासाठी तयार मोठ्या गटात एकत्र करा.",
+      "cardTitle": "एकत्रीकरण #{id}",
+      "cardSubtitle": "{product} · खरेदीदार मागणी #{reqId}",
+      "farmerContributions": "शेतकरी योगदान",
+      "fromFarmers": "{count} शेतकऱ्यांकडून",
+      "buyerRequirement": "खरेदीदार मागणी",
+      "smartMatch": "स्मार्ट जुळवणी",
+      "completeQuantityMatch": "संपूर्ण प्रमाण जुळले",
+      "contributionsSubtitle": "या एकत्रीकरणासाठी निवडलेला पुरवठा.",
+      "addFarmer": "शेतकरी जोडा",
+      "columns": {
+        "farmer": "शेतकरी",
+        "location": "ठिकाण",
+        "quantity": "प्रमाण",
+        "quality": "दर्जा",
+        "price": "दर"
+      },
+      "flow": {
+        "farmersTitle": "{count} शेतकरी",
+        "farmersSubtitle": "विखुरलेला पुरवठा",
+        "aggregatedSubtitle": "एकत्रित पुरवठा",
+        "buyerReadyTitle": "खरेदीदारासाठी तयार",
+        "matchTitle": "{percent}% जुळवणी",
+        "matchSubtitle": "स्मार्ट जुळवणी"
+      },
+      "publish": "एकत्रित पुरवठा प्रकाशित करा"
+    },
+    "marketplace": {
+      "eyebrow": "FPO बाजारपेठ",
+      "heading": "एकत्रित पुरवठा",
+      "subtitle": "तुमच्या शेतकरी जाळ्यातून खरेदीदारासाठी तयार माल प्रकाशित करा.",
+      "newListing": "नवीन नोंदणी",
+      "searchPlaceholder": "एकत्रित पुरवठा शोधा...",
+      "interestedBuyers": "इच्छुक खरेदीदार",
+      "aiNote": "किसान नेक्सस ही नोंदणी जुळणाऱ्या मागण्या असलेल्या खरेदीदारांपर्यंत आपोआप पोहोचवू शकते.",
+      "manageListing": "नोंदणी सांभाळा"
+    },
+    "forecasting": {
+      "eyebrow": "AI इंटेलिजेंस",
+      "heading": "मागणी अंदाज",
+      "subtitle": "अपेक्षित खरेदीदार मागणीच्या आधारे एकत्रीकरणाचे नियोजन करा.",
+      "aiForecastLabel": "AI अंदाज",
+      "aiHeadline": "टोमॅटोची मागणी 48% वाढण्याची अपेक्षा",
+      "aiDescription": "अलीकडील खरेदीदार मागण्या आणि पूर्वीच्या मागणीच्या कलानुसार, प्रणाली पुढील 7 दिवसांत टोमॅटो एकत्रीकरण वाढवण्याची शिफारस करते.",
+      "recommendedAggregation": "शिफारस केलेले एकत्रीकरण",
+      "recommendedValue": "6.2 टन",
+      "chartTitle": "7-दिवसांची टोमॅटो मागणी",
+      "chartSubtitle": "किलोग्रॅममध्ये अंदाजित खरेदीदार मागणी.",
+      "recommendations": {
+        "increaseTitle": "टोमॅटो पुरवठा वाढवा",
+        "increaseDesc": "अतिरिक्त एकत्रीकरणाची शिफारस केली आहे.",
+        "secureTitle": "खरेदीदार मागणी निश्चित करा",
+        "secureDesc": "सक्रिय खरेदीदार मागण्या या पिकाशी जुळतात.",
+        "logisticsTitle": "वाहतूक नियोजन करा",
+        "logisticsValue": "3 मार्ग",
+        "logisticsDesc": "सुचवलेले मार्ग डिलिव्हरी एकत्र करू शकतात."
+      },
+      "whyTitle": "हा अंदाज का?",
+      "reasons": {
+        "buyerReqTitle": "खरेदीदार मागण्या",
+        "buyerReqText": "सध्याच्या खरेदीदार मागण्या टोमॅटोची अधिक गरज दर्शवतात.",
+        "historicalTitle": "मागील कल",
+        "historicalText": "अलीकडील मागणीत सातत्याने वाढ होत असल्याचे दिसते.",
+        "availableSupplyTitle": "उपलब्ध पुरवठा",
+        "availableSupplyText": "सध्याचा सभासद पुरवठा वाढत्या मागणीला अंशतः पूर्ण करू शकतो."
+      }
+    },
+    "logistics": {
+      "eyebrow": "पुरवठा साखळी",
+      "heading": "वाहतूक व लॉजिस्टिक्स",
+      "subtitle": "माल उचलणे, मार्ग आणि खरेदीदार वितरणाचे नियोजन करा.",
+      "activeRoutes": "सक्रिय मार्ग",
+      "produceInTransit": "वाटेवरील माल",
+      "onTimeDelivery": "वेळेवर वितरण",
+      "routeOptTitle": "मार्ग नियोजन",
+      "routeOptSubtitle": "सध्याच्या ऑर्डर्सवर आधारित एकत्रित मार्ग.",
+      "aiRecLabel": "AI शिफारस",
+      "aiRecText": "पुण्याकडे जाणाऱ्या 3 डिलिव्हरी एकत्र केल्यास अंदाजित वाहतूक खर्चात 11% बचत होऊ शकते.",
+      "applyRoute": "मार्ग लागू करा",
+      "vehicleLabel": "वाहन",
+      "driverLabel": "चालक",
+      "loadLabel": "वजन",
+      "stopsLabel": "थांबे",
+      "statusInTransitMsg": "वाहन सध्या वाटेवर आहे",
+      "statusDeliveredMsg": "वितरण यशस्वीरित्या पूर्ण झाले",
+      "statusPlannedMsg": "मार्ग नियोजित केला आहे"
+    },
+    "orders": {
+      "eyebrow": "FPO कामकाज",
+      "heading": "खरेदीदार ऑर्डर्स",
+      "subtitle": "खरेदीदार निश्चितीपासून अंतिम वितरणापर्यंत ऑर्डर्स सांभाळा.",
+      "totalOrders": "एकूण ऑर्डर्स",
+      "activeOrders": "सक्रिय ऑर्डर्स",
+      "deliveredOrders": "पोहोचवलेल्या",
+      "buyerPrefix": "खरेदीदार: {buyer}",
+      "orderValue": "ऑर्डर मूल्य",
+      "orderLifecycle": "ऑर्डर टप्पे",
+      "deliveredMsg": "ऑर्डर यशस्वीरित्या पोहोचवली गेली.",
+      "coordinationMsg": "पुढील टप्प्यासाठी FPO समन्वय आवश्यक आहे.",
+      "manageOrder": "ऑर्डर सांभाळा"
+    },
+    "profile": {
+      "eyebrow": "संस्था",
+      "heading": "FPO प्रोफाइल",
+      "subtitle": "तुमच्या संस्थेची माहिती आणि कामकाजाचा तपशील व्यवस्थापित करा.",
+      "verifiedBadge": "पडताळलेला FPO",
+      "orgType": "शेतकरी उत्पादक संस्था",
+      "fpoId": "FPO आयडी: {id}",
+      "orgInfoTitle": "संस्थेची माहिती",
+      "orgInfoSubtitle": "तुमच्या FPO बद्दलचा प्राथमिक तपशील.",
+      "fpoNameLabel": "FPO चे नाव",
+      "regNumberLabel": "नोंदणी क्रमांक",
+      "contactPersonLabel": "संपर्क व्यक्ती",
+      "mobileLabel": "मोबाइल नंबर",
+      "emailLabel": "ईमेल",
+      "memberFarmersLabel": "सभासद शेतकरी",
+      "operatingLocationTitle": "कामकाजाचे ठिकाण",
+      "operatingLocationSubtitle": "एकत्रीकरण आणि वाहतूक नियोजनासाठी वापरले जाणारे ठिकाण.",
+      "primaryLocationLabel": "मुख्य ठिकाण",
+      "specializationTitle": "प्रमुख पिके",
+      "specializationSubtitle": "तुमच्या शेतकरी जाळ्यामार्फत हाताळली जाणारी मुख्य पिके."
+    }
+  },
+  "admin": {
+    "layout": {
+      "portalTitle": "अॅडमिन पोर्टल",
+      "nav": {
+        "dashboard": "डॅशबोर्ड",
+        "users": "वापरकर्ते",
+        "listings": "नोंदणी यादी",
+        "orders": "ऑर्डर्स",
+        "impact": "प्रभाव",
+        "profile": "प्रोफाइल"
+      }
+    },
+    "dashboard": {
+      "heading": "अॅडमिन डॅशबोर्ड",
+      "subtitle": "प्रणाली सारांश."
+    },
+    "users": {
+      "heading": "वापरकर्ते",
+      "subtitle": "प्लॅटफॉर्म वापरकर्ते व्यवस्थापित करा."
+    },
+    "listings": {
+      "heading": "नोंदणी यादी",
+      "subtitle": "बाजारपेठेतील सर्व नोंदणींवर देखरेख ठेवा."
+    },
+    "orders": {
+      "heading": "ऑर्डर्स",
+      "subtitle": "सर्व प्लॅटफॉर्म ऑर्डर्सवर देखरेख ठेवा."
+    },
+    "impact": {
+      "heading": "प्रभाव आकडेवारी",
+      "subtitle": "प्लॅटफॉर्म प्रभाव आणि विश्लेषण पहा."
+    },
+    "profile": {
+      "heading": "प्रोफाइल",
+      "subtitle": "अॅडमिन सेटिंग्ज."
+    }
+  }
+}

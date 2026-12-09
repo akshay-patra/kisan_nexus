@@ -2,18 +2,35 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Phone } from "lucide-react";
 import { FormEvent, useState } from "react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { readBrowserLocaleCookie } from "@/i18n/config";
+import { AuthUser, useI18n, useTranslations } from "@/i18n/I18nProvider";
+
+const ROLE_DASHBOARD: Record<AuthUser["role"], string> = {
+  FARMER: "/farmer/dashboard",
+  FPO: "/fpo/dashboard",
+  BUYER: "/buyer/dashboard",
+  ADMIN: "/admin/dashboard",
+};
 
 export default function Login() {
+  const router = useRouter();
+  const { syncAfterLogin } = useI18n();
+  const t = useTranslations("auth.login");
+  const tCommon = useTranslations("common");
+
   const [loginMethod, setLoginMethod] = useState<"mobile" | "email">("mobile");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isReadOnly, setIsReadOnly] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "error" | "info";
-    text: string;
+    key: string;
   } | null>(null);
 
   const handleMethodSwitch = (method: "mobile" | "email") => {
@@ -22,18 +39,19 @@ export default function Login() {
     setStatusMessage(null);
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
     setStatusMessage(null);
 
     const trimmedIdentifier = identifier.trim();
     if (!trimmedIdentifier) {
       setStatusMessage({
         type: "error",
-        text:
+        key:
           loginMethod === "mobile"
-            ? "Please enter your mobile number."
-            : "Please enter your email address.",
+            ? "validation.mobileRequired"
+            : "validation.emailRequired",
       });
       return;
     }
@@ -44,7 +62,7 @@ export default function Login() {
     ) {
       setStatusMessage({
         type: "error",
-        text: "Please enter a valid email address.",
+        key: "validation.emailInvalid",
       });
       return;
     }
@@ -52,19 +70,75 @@ export default function Login() {
     if (!password) {
       setStatusMessage({
         type: "error",
-        text: "Please enter your password.",
+        key: "validation.passwordRequired",
       });
       return;
     }
 
-    setStatusMessage({
-      type: "info",
-      text: "Sign-in API endpoint is not yet connected on this prototype server.",
-    });
+    setSubmitting(true);
+    try {
+      const browserLocale = readBrowserLocaleCookie();
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          loginMethod,
+          identifier: trimmedIdentifier,
+          password,
+          ...(browserLocale ? { browserLanguage: browserLocale } : {}),
+        }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 400) {
+          const rawMsg =
+            payload && typeof payload.message === "string"
+              ? payload.message.toLowerCase()
+              : "";
+          setStatusMessage({
+            type: "error",
+            key: rawMsg.includes("inactive")
+              ? "validation.accountInactive"
+              : "validation.invalidCredentials",
+          });
+          return;
+        }
+        setStatusMessage({
+          type: "info",
+          key: "notices.apiNotConnected",
+        });
+        return;
+      }
+
+      if (payload && typeof payload.id === "number") {
+        const loggedInUser = payload as AuthUser;
+        syncAfterLogin(loggedInUser);
+        router.push(ROLE_DASHBOARD[loggedInUser.role] ?? "/");
+        return;
+      }
+
+      setStatusMessage({
+        type: "info",
+        key: "notices.apiNotConnected",
+      });
+    } catch {
+      setStatusMessage({
+        type: "info",
+        key: "notices.apiNotConnected",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <main className="relative min-h-screen w-screen max-w-full overflow-x-hidden bg-[#12372A] text-slate-900">
+      {/* Top-Right Language Selector */}
+      <div className="fixed top-4 right-4 z-30 sm:top-5 sm:right-6">
+        <LanguageSwitcher variant="glass" />
+      </div>
       {/* Full-Screen Wheat-Field Sunset Background */}
       <div
         aria-hidden="true"
@@ -109,7 +183,7 @@ export default function Login() {
       {/* Centered Floating Glassmorphic Login Card */}
       <div className="relative z-10 flex min-h-screen w-full items-center justify-center px-4 py-8 sm:px-6">
         <section
-          aria-label="Login"
+          aria-label={t("sectionAriaLabel")}
           className="kn-login-card-in w-full max-w-[456px] rounded-[28px] border border-white/65 bg-white/62 p-6 shadow-[0_30px_80px_-16px_rgba(6,28,18,0.48)] ring-1 ring-[#123D2B]/10 backdrop-blur-md sm:p-8"
         >
           {/* Kisan Nexus Brand Lockup */}
@@ -123,7 +197,7 @@ export default function Login() {
             >
               <Image
                 src="/kisan_nexus_logo_white_bg.png"
-                alt="Kisan Nexus Logo"
+                alt={tCommon("logoAlt")}
                 width={44}
                 height={44}
                 priority
@@ -131,10 +205,10 @@ export default function Login() {
               />
               <div>
                 <div className="text-lg font-bold leading-tight tracking-tight text-[#123D2B]">
-                  Kisan Nexus
+                  {tCommon("brandName")}
                 </div>
                 <div className="text-xs font-medium text-[#40594B]">
-                  Demand-Driven Agri Commerce
+                  {tCommon("taglineHyphen")}
                 </div>
               </div>
             </Link>
@@ -146,10 +220,10 @@ export default function Login() {
             style={{ "--login-delay": "150ms" } as React.CSSProperties}
           >
             <h1 className="text-[1.7rem] font-bold tracking-tight text-[#123D2B] sm:text-3xl">
-              Welcome back
+              {t("heading")}
             </h1>
             <p className="mt-1.5 text-sm text-[#40594B]">
-              Login to continue to your Kisan Nexus account.
+              {t("description")}
             </p>
           </div>
 
@@ -175,7 +249,7 @@ export default function Login() {
                   : "text-[#40594B] hover:text-[#123D2B]"
               }`}
             >
-              Mobile
+              {t("methodMobile")}
             </button>
             <button
               type="button"
@@ -186,7 +260,7 @@ export default function Login() {
                   : "text-[#40594B] hover:text-[#123D2B]"
               }`}
             >
-              Email
+              {t("methodEmail")}
             </button>
           </div>
 
@@ -205,7 +279,7 @@ export default function Login() {
                 htmlFor={loginMethod === "mobile" ? "login-mobile" : "login-email"}
                 className="mb-1.5 block text-sm font-medium text-[#243D31]"
               >
-                {loginMethod === "mobile" ? "Mobile number" : "Email address"}
+                {loginMethod === "mobile" ? t("mobileLabel") : t("emailLabel")}
               </label>
 
               <div className="relative">
@@ -231,8 +305,8 @@ export default function Login() {
                   }}
                   placeholder={
                     loginMethod === "mobile"
-                      ? "Enter mobile number"
-                      : "Enter email address"
+                      ? t("mobilePlaceholder")
+                      : t("emailPlaceholder")
                   }
                   className="h-11.5 w-full rounded-xl border border-[#123D2B]/15 bg-white/95 pr-4 pl-10.5 text-sm text-[#24332C] shadow-xs transition-all duration-200 placeholder:text-[#89948C] focus:border-[#087A50] focus:bg-white focus:ring-4 focus:ring-[#087A50]/15 focus:outline-none"
                 />
@@ -249,7 +323,7 @@ export default function Login() {
                   htmlFor="login-password"
                   className="text-sm font-medium text-[#243D31]"
                 >
-                  Password
+                  {t("passwordLabel")}
                 </label>
 
                 <button
@@ -257,12 +331,12 @@ export default function Login() {
                   onClick={() =>
                     setStatusMessage({
                       type: "info",
-                      text: "Password recovery flow will be enabled once authentication reset endpoints are active.",
+                      key: "notices.forgotPasswordInfo",
                     })
                   }
                   className="text-xs font-semibold text-[#087A50] transition-colors duration-200 hover:text-[#123D2B] hover:underline sm:text-sm"
                 >
-                  Forgot password?
+                  {t("forgotPassword")}
                 </button>
               </div>
 
@@ -281,14 +355,14 @@ export default function Login() {
                     setPassword(e.target.value);
                     if (statusMessage) setStatusMessage(null);
                   }}
-                  placeholder="Enter your password"
+                  placeholder={t("passwordPlaceholder")}
                   className="h-11.5 w-full rounded-xl border border-[#123D2B]/15 bg-white/95 pr-11 pl-10.5 text-sm text-[#24332C] shadow-xs transition-all duration-200 placeholder:text-[#89948C] focus:border-[#087A50] focus:bg-white focus:ring-4 focus:ring-[#087A50]/15 focus:outline-none"
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                   className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-[#40594B] transition-colors duration-200 hover:text-[#123D2B]"
                 >
                   {showPassword ? (
@@ -309,7 +383,7 @@ export default function Login() {
                     : "border-[#087A50]/25 bg-emerald-50/95 text-[#123D2B]"
                 }`}
               >
-                {statusMessage.text}
+                {t(statusMessage.key)}
               </div>
             )}
 
@@ -320,9 +394,10 @@ export default function Login() {
             >
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#12372A] text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(18,55,42,0.5)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#176b3a] hover:shadow-[0_14px_28px_-8px_rgba(23,107,58,0.48)] focus:ring-4 focus:ring-[#087A50]/25 focus:outline-none"
+                disabled={submitting}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#12372A] text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(18,55,42,0.5)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#176b3a] hover:shadow-[0_14px_28px_-8px_rgba(23,107,58,0.48)] focus:ring-4 focus:ring-[#087A50]/25 focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
               >
-                Login
+                {submitting ? t("submitting") : t("submit")}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
@@ -334,7 +409,7 @@ export default function Login() {
             style={{ "--login-delay": "360ms" } as React.CSSProperties}
           >
             <div className="h-px flex-1 bg-[#123D2B]/15" />
-            <span className="text-xs font-medium text-[#40594B]">OR</span>
+            <span className="text-xs font-medium text-[#40594B]">{tCommon("or")}</span>
             <div className="h-px flex-1 bg-[#123D2B]/15" />
           </div>
 
@@ -343,12 +418,12 @@ export default function Login() {
             className="kn-login-stagger text-center text-sm text-[#40594B]"
             style={{ "--login-delay": "400ms" } as React.CSSProperties}
           >
-            Don&apos;t have a Kisan Nexus account?{" "}
+            {t("noAccountPrefix")}{" "}
             <Link
               href="/register"
               className="font-semibold text-[#087A50] underline-offset-2 transition-colors duration-200 hover:text-[#123D2B] hover:underline"
             >
-              Create account
+              {t("createAccount")}
             </Link>
           </p>
         </section>

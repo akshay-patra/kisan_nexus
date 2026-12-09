@@ -18,18 +18,23 @@ import {
   Save,
   UserCircle,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 export default function FarmerProfile() {
+  const { translateStatus } = useI18n();
+  const t = useTranslations("farmer.profile");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="mx-auto max-w-4xl px-5 py-8 sm:px-8">
 
       <div>
         <h1 className="text-3xl font-bold tracking-tight">
-          Profile
+          {t("heading")}
         </h1>
 
         <p className="mt-2 text-sm text-slate-500">
-          Manage your farmer account information.
+          {t("subtitle")}
         </p>
       </div>
 
@@ -50,12 +55,12 @@ export default function FarmerProfile() {
               </h2>
 
               <p className="text-sm text-slate-500">
-                Farmer
+                {tCommon("roles.farmer")}
               </p>
 
               <div className="mt-2 flex items-center gap-1 text-xs font-medium text-emerald-700">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Mobile verified
+                {t("mobileVerified")}
               </div>
             </div>
 
@@ -70,7 +75,7 @@ export default function FarmerProfile() {
 
             <div>
               <label className="mb-2 block text-sm font-medium">
-                Full name
+                {t("fullNameLabel")}
               </label>
 
               <input
@@ -81,7 +86,7 @@ export default function FarmerProfile() {
 
             <div>
               <label className="mb-2 block text-sm font-medium">
-                Mobile number
+                {t("mobileLabel")}
               </label>
 
               <div className="relative">
@@ -97,7 +102,7 @@ export default function FarmerProfile() {
 
             <div>
               <label className="mb-2 block text-sm font-medium">
-                Email
+                {t("emailLabel")}
               </label>
 
               <div className="relative">
@@ -113,7 +118,7 @@ export default function FarmerProfile() {
 
             <div>
               <label className="mb-2 block text-sm font-medium">
-                Location
+                {t("locationLabel")}
               </label>
 
               <div className="relative">
@@ -131,7 +136,7 @@ export default function FarmerProfile() {
           <div className="mt-8 border-t border-slate-100 pt-6">
 
             <h3 className="font-semibold">
-              Account information
+              {t("accountInfoHeading")}
             </h3>
 
             <div className="mt-4 rounded-xl bg-slate-50 p-4">
@@ -139,28 +144,28 @@ export default function FarmerProfile() {
 
                 <div>
                   <p className="text-xs text-slate-400">
-                    Account type
+                    {t("accountTypeLabel")}
                   </p>
                   <p className="mt-1 text-sm font-semibold">
-                    Farmer
+                    {tCommon("roles.farmer")}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-slate-400">
-                    Mobile status
+                    {t("mobileStatusLabel")}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-emerald-700">
-                    Verified
+                    {translateStatus("Verified")}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-slate-400">
-                    Member since
+                    {t("memberSinceLabel")}
                   </p>
                   <p className="mt-1 text-sm font-semibold">
-                    September 2026
+                    {t("memberSinceDate")}
                   </p>
                 </div>
 
@@ -176,7 +181,7 @@ export default function FarmerProfile() {
               className="inline-flex items-center gap-2 rounded-xl bg-[#12372A] px-5 py-3 text-sm font-semibold text-white"
             >
               <Save className="h-4 w-4" />
-              Save changes
+              {tCommon("actions.saveChanges")}
             </button>
 
           </div>

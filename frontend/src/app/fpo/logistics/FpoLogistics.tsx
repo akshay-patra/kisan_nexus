@@ -17,6 +17,7 @@ import {
   Navigation,
   Truck,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const routes = [
   {
@@ -49,20 +50,23 @@ const routes = [
 ];
 
 export default function FpoLogistics() {
+  const { formatQuantity } = useI18n();
+  const t = useTranslations("fpo.logistics");
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="px-6 py-6 lg:px-8">
           <p className="text-sm font-medium text-green-600">
-            Supply Chain
+            {t("eyebrow")}
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-            Logistics
+            {t("heading")}
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Coordinate pickups, routes and buyer deliveries.
+            {t("subtitle")}
           </p>
         </div>
       </header>
@@ -70,9 +74,9 @@ export default function FpoLogistics() {
       <div className="space-y-6 px-6 py-6 lg:px-8">
         {/* Stats */}
         <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label="Active Routes" value="3" />
-          <Stat label="Produce In Transit" value="8.4T" />
-          <Stat label="On-Time Delivery" value="94%" />
+          <Stat label={t("activeRoutes")} value="3" />
+          <Stat label={t("produceInTransit")} value={formatQuantity("8.4T")} />
+          <Stat label={t("onTimeDelivery")} value="94%" />
         </div>
 
         {/* Route overview */}
@@ -84,11 +88,11 @@ export default function FpoLogistics() {
 
             <div>
               <h2 className="font-bold text-slate-900">
-                Route Optimization
+                {t("routeOptTitle")}
               </h2>
 
               <p className="text-sm text-slate-500">
-                Consolidated routes based on current orders.
+                {t("routeOptSubtitle")}
               </p>
             </div>
           </div>
@@ -97,12 +101,11 @@ export default function FpoLogistics() {
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <p className="text-sm font-semibold text-blue-900">
-                  AI recommendation
+                  {t("aiRecLabel")}
                 </p>
 
                 <p className="mt-1 text-sm text-blue-800">
-                  Combining 3 Pune-bound deliveries can reduce estimated
-                  logistics cost by 11%.
+                  {t("aiRecText")}
                 </p>
               </div>
 
@@ -110,7 +113,7 @@ export default function FpoLogistics() {
                 type="button"
                 className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
               >
-                Apply Route
+                {t("applyRoute")}
               </button>
             </div>
           </div>
@@ -147,22 +150,22 @@ export default function FpoLogistics() {
 
                 <div className="grid grid-cols-2 gap-5 text-sm sm:flex sm:items-center">
                   <Metric
-                    label="Vehicle"
+                    label={t("vehicleLabel")}
                     value={route.vehicle}
                   />
 
                   <Metric
-                    label="Driver"
+                    label={t("driverLabel")}
                     value={route.driver}
                   />
 
                   <Metric
-                    label="Load"
-                    value={route.load}
+                    label={t("loadLabel")}
+                    value={formatQuantity(route.load)}
                   />
 
                   <Metric
-                    label="Stops"
+                    label={t("stopsLabel")}
                     value={String(route.stops)}
                   />
                 </div>
@@ -172,17 +175,17 @@ export default function FpoLogistics() {
                 {route.status === "In Transit" ? (
                   <>
                     <Clock3 className="h-4 w-4 text-blue-600" />
-                    Vehicle currently in transit
+                    {t("statusInTransitMsg")}
                   </>
                 ) : route.status === "Delivered" ? (
                   <>
                     <CheckCircle2 className="h-4 w-4 text-green-600" />
-                    Delivery completed successfully
+                    {t("statusDeliveredMsg")}
                   </>
                 ) : (
                   <>
                     <Clock3 className="h-4 w-4 text-amber-600" />
-                    Route scheduled
+                    {t("statusPlannedMsg")}
                   </>
                 )}
               </div>
@@ -229,6 +232,7 @@ function Metric({
 }
 
 function Status({ status }: { status: string }) {
+  const { translateStatus } = useI18n();
   const styles: Record<string, string> = {
     "In Transit": "bg-blue-50 text-blue-700",
     Planned: "bg-amber-50 text-amber-700",
@@ -239,7 +243,7 @@ function Status({ status }: { status: string }) {
     <span
       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${styles[status]}`}
     >
-      {status}
+      {translateStatus(status)}
     </span>
   );
 }

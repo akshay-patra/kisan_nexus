@@ -20,9 +20,13 @@ import {
   Package,
   Sparkles,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 export default function CreateBuyerRequirement() {
   const [submitted, setSubmitted] = useState(false);
+  const { translateProduce, translateQuality } = useI18n();
+  const t = useTranslations("buyer.createRequirement");
+  const tCommon = useTranslations("common");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,12 +43,11 @@ export default function CreateBuyerRequirement() {
             </div>
 
             <h1 className="mt-5 text-2xl font-bold text-slate-900">
-              Requirement created successfully
+              {t("successTitle")}
             </h1>
 
             <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">
-              Kisan Nexus is now finding the best farmer and FPO matches for
-              your procurement requirement.
+              {t("successDescription")}
             </p>
 
             <div className="mt-6 rounded-xl bg-green-50 p-4 text-left">
@@ -53,12 +56,11 @@ export default function CreateBuyerRequirement() {
 
                 <div>
                   <p className="font-semibold text-green-900">
-                    Smart Matching started
+                    {t("smartMatchingTitle")}
                   </p>
 
                   <p className="mt-1 text-sm text-green-800">
-                    Your requirement will be ranked using price, distance,
-                    quantity, quality and delivery suitability.
+                    {t("smartMatchingDescription")}
                   </p>
                 </div>
               </div>
@@ -69,14 +71,14 @@ export default function CreateBuyerRequirement() {
                 href="/buyer/requirements"
                 className="rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700"
               >
-                View Requirements
+                {t("viewRequirements")}
               </Link>
 
               <Link
                 href="/buyer/marketplace"
                 className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Browse Marketplace
+                {t("browseMarketplace")}
               </Link>
             </div>
           </div>
@@ -94,20 +96,20 @@ export default function CreateBuyerRequirement() {
             className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t("backToDashboard")}
           </Link>
 
           <div className="mt-5">
             <p className="text-sm font-medium text-green-600">
-              Procurement
+              {t("eyebrow")}
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              Create Buyer Requirement
+              {t("heading")}
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Tell Kisan Nexus what produce you need.
+              {t("subtitle")}
             </p>
           </div>
         </div>
@@ -127,50 +129,50 @@ export default function CreateBuyerRequirement() {
 
               <div>
                 <h2 className="font-bold text-slate-900">
-                  Product Requirements
+                  {t("productSectionTitle")}
                 </h2>
 
                 <p className="text-sm text-slate-500">
-                  Specify the produce you want to procure.
+                  {t("productSectionSubtitle")}
                 </p>
               </div>
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
-              <Field label="Product" required>
+              <Field label={t("productLabel")} required>
                 <select
                   required
                   className="input"
                   defaultValue=""
                 >
                   <option value="" disabled>
-                    Select product
+                    {t("productPlaceholder")}
                   </option>
-                  <option>Tomatoes</option>
-                  <option>Onions</option>
-                  <option>Potatoes</option>
-                  <option>Green Chilli</option>
-                  <option>Wheat</option>
-                  <option>Cauliflower</option>
+                  <option value="Tomatoes">{translateProduce("Tomatoes")}</option>
+                  <option value="Onions">{translateProduce("Onions")}</option>
+                  <option value="Potatoes">{translateProduce("Potatoes")}</option>
+                  <option value="Green Chilli">{translateProduce("Green Chilli")}</option>
+                  <option value="Wheat">{translateProduce("Wheat")}</option>
+                  <option value="Cauliflower">{translateProduce("Cauliflower")}</option>
                 </select>
               </Field>
 
-              <Field label="Required Quality" required>
+              <Field label={t("requiredQualityLabel")} required>
                 <select
                   required
                   className="input"
                   defaultValue=""
                 >
                   <option value="" disabled>
-                    Select quality
+                    {t("requiredQualityPlaceholder")}
                   </option>
-                  <option>Premium</option>
-                  <option>Grade A</option>
-                  <option>Grade B</option>
+                  <option value="Premium">{translateQuality("Premium")}</option>
+                  <option value="Grade A">{translateQuality("Grade A")}</option>
+                  <option value="Grade B">{translateQuality("Grade B")}</option>
                 </select>
               </Field>
 
-              <Field label="Quantity Required" required>
+              <Field label={t("quantityRequiredLabel")} required>
                 <div className="flex">
                   <input
                     required
@@ -181,13 +183,13 @@ export default function CreateBuyerRequirement() {
                   />
 
                   <select className="w-28 rounded-r-xl border border-l-0 border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 outline-none">
-                    <option>kg</option>
-                    <option>tonnes</option>
+                    <option value="kg">{tCommon("units.kg")}</option>
+                    <option value="tonnes">{tCommon("units.tonnes")}</option>
                   </select>
                 </div>
               </Field>
 
-              <Field label="Target Price">
+              <Field label={t("targetPriceLabel")}>
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
                     ₹
@@ -201,7 +203,7 @@ export default function CreateBuyerRequirement() {
                   />
 
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-slate-400">
-                    / kg
+                    {tCommon("units.perKgSpaced")}
                   </span>
                 </div>
               </Field>
@@ -217,26 +219,26 @@ export default function CreateBuyerRequirement() {
 
               <div>
                 <h2 className="font-bold text-slate-900">
-                  Delivery Requirements
+                  {t("deliverySectionTitle")}
                 </h2>
 
                 <p className="text-sm text-slate-500">
-                  Tell suppliers where and when you need the produce.
+                  {t("deliverySectionSubtitle")}
                 </p>
               </div>
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
-              <Field label="Delivery Location" required>
+              <Field label={t("deliveryLocationLabel")} required>
                 <input
                   required
                   type="text"
-                  placeholder="Pune, Maharashtra"
+                  placeholder={t("deliveryLocationPlaceholder")}
                   className="input"
                 />
               </Field>
 
-              <Field label="Required By" required>
+              <Field label={t("requiredByLabel")} required>
                 <input
                   required
                   type="date"
@@ -249,17 +251,16 @@ export default function CreateBuyerRequirement() {
           {/* Additional */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="font-bold text-slate-900">
-              Additional Information
+              {t("additionalTitle")}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Add any details that can help suppliers understand your
-              requirement.
+              {t("additionalSubtitle")}
             </p>
 
             <textarea
               rows={5}
-              placeholder="Example: Tomatoes should be fresh, clean and suitable for retail distribution."
+              placeholder={t("additionalPlaceholder")}
               className="mt-5 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-green-500"
             />
           </section>
@@ -271,13 +272,11 @@ export default function CreateBuyerRequirement() {
 
               <div>
                 <h3 className="font-semibold text-green-900">
-                  What happens after you submit?
+                  {t("infoTitle")}
                 </h3>
 
                 <p className="mt-1 text-sm leading-6 text-green-800">
-                  Kisan Nexus will compare available farmer and FPO supply
-                  using price, distance, quantity, quality and delivery
-                  suitability to generate your Smart Matches.
+                  {t("infoDescription")}
                 </p>
               </div>
             </div>
@@ -288,14 +287,14 @@ export default function CreateBuyerRequirement() {
               href="/buyer/dashboard"
               className="rounded-xl border border-slate-200 bg-white px-6 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {tCommon("actions.cancel")}
             </Link>
 
             <button
               type="submit"
               className="rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-700"
             >
-              Create Requirement
+              {t("submit")}
             </button>
           </div>
         </form>

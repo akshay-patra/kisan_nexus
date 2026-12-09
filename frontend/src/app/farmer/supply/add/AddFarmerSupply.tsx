@@ -11,9 +11,13 @@ import {
   Scale,
 } from "lucide-react";
 import { useState } from "react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 export default function AddFarmerSupply() {
   const [submitted, setSubmitted] = useState(false);
+  const { translateProduce, translateQuality } = useI18n();
+  const t = useTranslations("farmer.addSupply");
+  const tCommon = useTranslations("common");
 
   if (submitted) {
     return (
@@ -25,11 +29,11 @@ export default function AddFarmerSupply() {
           </div>
 
           <h1 className="mt-6 text-2xl font-bold">
-            Supply added successfully
+            {t("successTitle")}
           </h1>
 
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Your produce is now available for matching with buyers and FPOs.
+            {t("successDescription")}
           </p>
 
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
@@ -37,14 +41,14 @@ export default function AddFarmerSupply() {
               href="/farmer/supply"
               className="rounded-xl bg-[#12372A] px-5 py-3 text-sm font-semibold text-white"
             >
-              View My Supply
+              {t("viewMySupply")}
             </Link>
 
             <Link
               href="/farmer/matches"
               className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700"
             >
-              View Matches
+              {t("viewMatches")}
             </Link>
           </div>
 
@@ -61,16 +65,16 @@ export default function AddFarmerSupply() {
         className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to My Supply
+        {t("backToSupply")}
       </Link>
 
       <div className="mt-6">
         <h1 className="text-3xl font-bold tracking-tight">
-          Add Supply
+          {t("heading")}
         </h1>
 
         <p className="mt-2 text-sm text-slate-500">
-          Tell buyers what produce you have available.
+          {t("subtitle")}
         </p>
       </div>
 
@@ -87,7 +91,7 @@ export default function AddFarmerSupply() {
           {/* Product */}
           <div className="md:col-span-2">
             <label className="mb-2 block text-sm font-medium">
-              Produce
+              {t("produceLabel")}
             </label>
 
             <div className="relative">
@@ -98,14 +102,14 @@ export default function AddFarmerSupply() {
                 defaultValue=""
               >
                 <option value="" disabled>
-                  Select produce
+                  {t("producePlaceholder")}
                 </option>
-                <option>Tomato</option>
-                <option>Onion</option>
-                <option>Potato</option>
-                <option>Wheat</option>
-                <option>Rice</option>
-                <option>Other</option>
+                <option value="Tomato">{translateProduce("Tomato")}</option>
+                <option value="Onion">{translateProduce("Onion")}</option>
+                <option value="Potato">{translateProduce("Potato")}</option>
+                <option value="Wheat">{translateProduce("Wheat")}</option>
+                <option value="Rice">{translateProduce("Rice")}</option>
+                <option value="Other">{translateProduce("Other")}</option>
               </select>
             </div>
           </div>
@@ -113,7 +117,7 @@ export default function AddFarmerSupply() {
           {/* Quantity */}
           <div>
             <label className="mb-2 block text-sm font-medium">
-              Quantity
+              {t("quantityLabel")}
             </label>
 
             <div className="relative">
@@ -121,12 +125,12 @@ export default function AddFarmerSupply() {
 
               <input
                 type="number"
-                placeholder="e.g. 500"
+                placeholder={t("quantityPlaceholder")}
                 className="h-12 w-full rounded-xl border border-slate-200 pl-11 pr-16 text-sm outline-none focus:border-emerald-500"
               />
 
               <span className="absolute right-4 top-3.5 text-sm text-slate-400">
-                kg
+                {tCommon("units.kg")}
               </span>
             </div>
           </div>
@@ -134,7 +138,7 @@ export default function AddFarmerSupply() {
           {/* Quality */}
           <div>
             <label className="mb-2 block text-sm font-medium">
-              Quality grade
+              {t("qualityLabel")}
             </label>
 
             <select
@@ -142,18 +146,18 @@ export default function AddFarmerSupply() {
               defaultValue=""
             >
               <option value="" disabled>
-                Select grade
+                {t("qualityPlaceholder")}
               </option>
-              <option>Grade A</option>
-              <option>Grade B</option>
-              <option>Grade C</option>
+              <option value="Grade A">{translateQuality("Grade A")}</option>
+              <option value="Grade B">{translateQuality("Grade B")}</option>
+              <option value="Grade C">{translateQuality("Grade C")}</option>
             </select>
           </div>
 
           {/* Price */}
           <div>
             <label className="mb-2 block text-sm font-medium">
-              Expected price
+              {t("priceLabel")}
             </label>
 
             <div className="relative">
@@ -161,12 +165,12 @@ export default function AddFarmerSupply() {
 
               <input
                 type="number"
-                placeholder="e.g. 24"
+                placeholder={t("pricePlaceholder")}
                 className="h-12 w-full rounded-xl border border-slate-200 pl-11 pr-16 text-sm outline-none focus:border-emerald-500"
               />
 
               <span className="absolute right-4 top-3.5 text-sm text-slate-400">
-                / kg
+                {tCommon("units.perKgSpaced")}
               </span>
             </div>
           </div>
@@ -174,7 +178,7 @@ export default function AddFarmerSupply() {
           {/* Available date */}
           <div>
             <label className="mb-2 block text-sm font-medium">
-              Available date
+              {t("availableDateLabel")}
             </label>
 
             <div className="relative">
@@ -190,7 +194,7 @@ export default function AddFarmerSupply() {
           {/* Location */}
           <div className="md:col-span-2">
             <label className="mb-2 block text-sm font-medium">
-              Pickup location
+              {t("pickupLocationLabel")}
             </label>
 
             <div className="relative">
@@ -198,7 +202,7 @@ export default function AddFarmerSupply() {
 
               <input
                 type="text"
-                placeholder="Village, Taluka, District"
+                placeholder={t("pickupLocationPlaceholder")}
                 className="h-12 w-full rounded-xl border border-slate-200 pl-11 pr-4 text-sm outline-none focus:border-emerald-500"
               />
             </div>
@@ -208,12 +212,11 @@ export default function AddFarmerSupply() {
 
         <div className="mt-8 rounded-xl bg-emerald-50 p-4">
           <p className="text-sm font-semibold text-emerald-900">
-            How Kisan Nexus will use this
+            {t("usageTitle")}
           </p>
 
           <p className="mt-1 text-xs leading-5 text-emerald-800">
-            Your supply can be matched with buyer requirements based on
-            price, distance, quantity, quality and delivery requirements.
+            {t("usageDescription")}
           </p>
         </div>
 
@@ -223,14 +226,14 @@ export default function AddFarmerSupply() {
             href="/farmer/supply"
             className="rounded-xl border border-slate-200 px-5 py-3 text-center text-sm font-semibold text-slate-700"
           >
-            Cancel
+            {tCommon("actions.cancel")}
           </Link>
 
           <button
             type="submit"
             className="rounded-xl bg-[#12372A] px-6 py-3 text-sm font-semibold text-white"
           >
-            Add Supply
+            {t("submit")}
           </button>
 
         </div>

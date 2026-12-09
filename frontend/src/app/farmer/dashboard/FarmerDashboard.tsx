@@ -11,30 +11,39 @@ import {
   TrendingUp,
   Truck,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const stats = [
   {
-    label: "Active Supply",
+    key: "activeSupply",
+    labelKey: "stats.activeSupply",
     value: "1,240 kg",
-    change: "+18%",
+    isQuantity: true,
+    changeKey: "stats.activeSupplyChange",
     icon: Package,
   },
   {
-    label: "Matched Orders",
+    key: "matchedOrders",
+    labelKey: "stats.matchedOrders",
     value: "8",
-    change: "+3 this week",
+    isQuantity: false,
+    changeKey: "stats.matchedOrdersChange",
     icon: Sparkles,
   },
   {
-    label: "Estimated Earnings",
+    key: "estimatedEarnings",
+    labelKey: "stats.estimatedEarnings",
     value: "₹42,800",
-    change: "+12%",
+    isQuantity: false,
+    changeKey: "stats.estimatedEarningsChange",
     icon: IndianRupee,
   },
   {
-    label: "Produce Delivered",
+    key: "produceDelivered",
+    labelKey: "stats.produceDelivered",
     value: "860 kg",
-    change: "This month",
+    isQuantity: true,
+    changeKey: "stats.produceDeliveredChange",
     icon: Truck,
   },
 ];
@@ -64,6 +73,11 @@ const supplies = [
 ];
 
 export default function FarmerDashboard() {
+  const { authUser, formatCurrencyUnit, formatQuantity, translateProduce, translateQuality, translateStatus } = useI18n();
+  const firstName = authUser?.fullName ? authUser.fullName.split(" ")[0] : "Ramesh";
+  const t = useTranslations("farmer.dashboard");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
 
@@ -72,11 +86,11 @@ export default function FarmerDashboard() {
 
         <div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
-            Good morning, Ramesh 👋
+            {t("greeting", { name: firstName })}
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Here&apos;s what&apos;s happening with your farm supply today.
+            {t("subtitle")}
           </p>
         </div>
 
@@ -85,7 +99,7 @@ export default function FarmerDashboard() {
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#12372A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0d2b20]"
         >
           <Plus className="h-4 w-4" />
-          Add Supply
+          {t("addSupply")}
         </Link>
 
       </div>
@@ -98,18 +112,18 @@ export default function FarmerDashboard() {
 
           return (
             <div
-              key={stat.label}
+              key={stat.key}
               className="rounded-2xl border border-slate-200 bg-white p-5"
             >
               <div className="flex items-start justify-between">
 
                 <div>
                   <p className="text-sm text-slate-500">
-                    {stat.label}
+                    {t(stat.labelKey)}
                   </p>
 
                   <p className="mt-2 text-2xl font-bold text-slate-900">
-                    {stat.value}
+                    {stat.isQuantity ? formatQuantity(stat.value) : stat.value}
                   </p>
                 </div>
 
@@ -120,7 +134,7 @@ export default function FarmerDashboard() {
               </div>
 
               <p className="mt-4 text-xs font-medium text-emerald-700">
-                {stat.change}
+                {t(stat.changeKey)}
               </p>
             </div>
           );
@@ -138,11 +152,11 @@ export default function FarmerDashboard() {
 
             <div>
               <h2 className="font-semibold text-slate-900">
-                Current Supply
+                {t("currentSupplyTitle")}
               </h2>
 
               <p className="mt-1 text-xs text-slate-500">
-                Your recently listed produce
+                {t("currentSupplySubtitle")}
               </p>
             </div>
 
@@ -150,7 +164,7 @@ export default function FarmerDashboard() {
               href="/farmer/supply"
               className="text-sm font-semibold text-emerald-700"
             >
-              View all
+              {tCommon("actions.viewAll")}
             </Link>
 
           </div>
@@ -171,11 +185,11 @@ export default function FarmerDashboard() {
 
                   <div>
                     <p className="font-semibold text-slate-900">
-                      {supply.product}
+                      {translateProduce(supply.product)}
                     </p>
 
                     <p className="mt-1 text-xs text-slate-500">
-                      {supply.quantity} · {supply.quality}
+                      {formatQuantity(supply.quantity)} · {translateQuality(supply.quality)}
                     </p>
                   </div>
 
@@ -185,11 +199,11 @@ export default function FarmerDashboard() {
 
                   <div>
                     <p className="text-sm font-semibold">
-                      {supply.price}
+                      {formatCurrencyUnit(supply.price)}
                     </p>
 
                     <p className="text-xs text-slate-400">
-                      Expected price
+                      {t("expectedPrice")}
                     </p>
                   </div>
 
@@ -200,7 +214,7 @@ export default function FarmerDashboard() {
                         : "bg-slate-100 text-slate-600"
                     }`}
                   >
-                    {supply.status}
+                    {translateStatus(supply.status)}
                   </span>
 
                 </div>
@@ -222,11 +236,11 @@ export default function FarmerDashboard() {
 
             <div>
               <p className="font-semibold">
-                Smart Match
+                {t("smartMatchTitle")}
               </p>
 
               <p className="text-xs text-emerald-200">
-                AI-powered opportunity
+                {t("smartMatchSubtitle")}
               </p>
             </div>
 
@@ -235,11 +249,11 @@ export default function FarmerDashboard() {
           <div className="mt-8">
 
             <p className="text-sm text-slate-300">
-              We found a strong buyer match for
+              {t("smartMatchIntro")}
             </p>
 
             <p className="mt-1 text-2xl font-bold">
-              500 kg Tomato
+              {t("smartMatchHighlight")}
             </p>
 
             <div className="mt-5 flex items-center gap-2">
@@ -253,7 +267,7 @@ export default function FarmerDashboard() {
             </div>
 
             <p className="mt-2 text-xs text-slate-400">
-              Match based on price, distance, quantity, quality and delivery.
+              {t("smartMatchReason")}
             </p>
 
           </div>
@@ -262,7 +276,7 @@ export default function FarmerDashboard() {
             href="/farmer/matches"
             className="mt-8 flex items-center justify-between rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/15"
           >
-            View match details
+            {t("viewMatchDetails")}
             <ArrowRight className="h-4 w-4" />
           </Link>
 
@@ -274,7 +288,7 @@ export default function FarmerDashboard() {
 
         <div className="border-b border-slate-100 p-5">
           <h2 className="font-semibold">
-            Recent Activity
+            {t("recentActivityTitle")}
           </h2>
         </div>
 
@@ -285,10 +299,10 @@ export default function FarmerDashboard() {
 
             <div>
               <p className="text-sm font-medium">
-                Tomato supply matched with a buyer
+                {t("activityMatchTitle")}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                2 hours ago · 500 kg · ₹24/kg
+                {t("activityMatchMeta")}
               </p>
             </div>
           </div>
@@ -298,10 +312,10 @@ export default function FarmerDashboard() {
 
             <div>
               <p className="text-sm font-medium">
-                Demand forecast updated
+                {t("activityForecastTitle")}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Yesterday · Tomato demand expected to increase
+                {t("activityForecastMeta")}
               </p>
             </div>
           </div>
@@ -311,8 +325,7 @@ export default function FarmerDashboard() {
 
       {/* Prototype disclaimer */}
       <p className="mt-5 text-center text-xs text-slate-400">
-        Dashboard figures shown here are prototype/demo estimates and are not
-        production market data.
+        {t("prototypeDisclaimer")}
       </p>
 
     </div>

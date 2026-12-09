@@ -18,9 +18,13 @@ import {
   Save,
   Users,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 export default function FpoProfile() {
   const [saved, setSaved] = useState(false);
+  const { translateProduce } = useI18n();
+  const t = useTranslations("fpo.profile");
+  const tCommon = useTranslations("common");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,15 +41,15 @@ export default function FpoProfile() {
       <header className="border-b border-slate-200 bg-white">
         <div className="px-6 py-6 lg:px-8">
           <p className="text-sm font-medium text-green-600">
-            Organization
+            {t("eyebrow")}
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-            FPO Profile
+            {t("heading")}
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Manage your organization information and operating details.
+            {t("subtitle")}
           </p>
         </div>
       </header>
@@ -70,16 +74,16 @@ export default function FpoProfile() {
 
                   <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Verified FPO
+                    {t("verifiedBadge")}
                   </span>
                 </div>
 
                 <p className="mt-1 text-sm text-slate-500">
-                  Farmer Producer Organization
+                  {t("orgType")}
                 </p>
 
                 <p className="mt-1 text-xs text-slate-400">
-                  FPO ID: KN-FPO-00124
+                  {t("fpoId", { id: "KN-FPO-00124" })}
                 </p>
               </div>
             </div>
@@ -88,43 +92,43 @@ export default function FpoProfile() {
           {/* Basic information */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="font-bold text-slate-900">
-              Organization Information
+              {t("orgInfoTitle")}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Basic details about your FPO.
+              {t("orgInfoSubtitle")}
             </p>
 
             <div className="mt-6 grid gap-5 md:grid-cols-2">
-              <Field label="FPO Name">
+              <Field label={t("fpoNameLabel")}>
                 <input
                   className="input"
                   defaultValue="Kisan Samruddhi FPO"
                 />
               </Field>
 
-              <Field label="Registration Number">
+              <Field label={t("regNumberLabel")}>
                 <input
                   className="input"
                   defaultValue="FPO/MH/2024/00124"
                 />
               </Field>
 
-              <Field label="Contact Person">
+              <Field label={t("contactPersonLabel")}>
                 <input
                   className="input"
                   defaultValue="Rajesh Patil"
                 />
               </Field>
 
-              <Field label="Mobile Number">
+              <Field label={t("mobileLabel")}>
                 <input
                   className="input"
                   defaultValue="+91 98765 43210"
                 />
               </Field>
 
-              <Field label="Email">
+              <Field label={t("emailLabel")}>
                 <input
                   type="email"
                   className="input"
@@ -132,7 +136,7 @@ export default function FpoProfile() {
                 />
               </Field>
 
-              <Field label="Member Farmers">
+              <Field label={t("memberFarmersLabel")}>
                 <div className="relative">
                   <Users className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
@@ -149,15 +153,15 @@ export default function FpoProfile() {
           {/* Location */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="font-bold text-slate-900">
-              Operating Location
+              {t("operatingLocationTitle")}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Location used for aggregation and logistics planning.
+              {t("operatingLocationSubtitle")}
             </p>
 
             <div className="mt-6">
-              <Field label="Primary Location">
+              <Field label={t("primaryLocationLabel")}>
                 <div className="relative">
                   <MapPin className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
@@ -173,11 +177,11 @@ export default function FpoProfile() {
           {/* Crop specialization */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="font-bold text-slate-900">
-              Crop Specialization
+              {t("specializationTitle")}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Main crops handled by your farmer network.
+              {t("specializationSubtitle")}
             </p>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -198,7 +202,7 @@ export default function FpoProfile() {
                   />
 
                   <span className="text-sm font-medium text-slate-700">
-                    {crop}
+                    {translateProduce(crop)}
                   </span>
                 </label>
               ))}
@@ -210,7 +214,7 @@ export default function FpoProfile() {
             {saved && (
               <div className="flex items-center justify-center gap-2 rounded-xl bg-green-50 px-5 py-3 text-sm font-medium text-green-700">
                 <CheckCircle2 className="h-4 w-4" />
-                Changes saved
+                {tCommon("actions.changesSaved")}
               </div>
             )}
 
@@ -219,7 +223,7 @@ export default function FpoProfile() {
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-700"
             >
               <Save className="h-4 w-4" />
-              Save Changes
+              {tCommon("actions.saveChangesTitle")}
             </button>
           </div>
         </form>

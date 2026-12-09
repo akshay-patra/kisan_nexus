@@ -20,9 +20,13 @@ import {
   Save,
   User,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 export default function BuyerProfile() {
   const [saved, setSaved] = useState(false);
+  const { translateCategory, translateQuality } = useI18n();
+  const t = useTranslations("buyer.profile");
+  const tCommon = useTranslations("common");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,15 +42,15 @@ export default function BuyerProfile() {
       <header className="border-b border-slate-200 bg-white">
         <div className="px-6 py-6 lg:px-8">
           <p className="text-sm font-medium text-green-600">
-            Account
+            {t("eyebrow")}
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-            Buyer Profile
+            {t("heading")}
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Manage your business and procurement preferences.
+            {t("subtitle")}
           </p>
         </div>
       </header>
@@ -71,16 +75,16 @@ export default function BuyerProfile() {
 
                   <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Verified Buyer
+                    {t("verifiedBadge")}
                   </span>
                 </div>
 
                 <p className="mt-1 text-sm text-slate-500">
-                  Retail & Bulk Procurement
+                  {t("buyerRoleSubtitle")}
                 </p>
 
                 <p className="mt-1 text-xs text-slate-400">
-                  Buyer ID: KN-BUY-1024
+                  {t("buyerId", { id: "KN-BUY-1024" })}
                 </p>
               </div>
             </div>
@@ -90,17 +94,17 @@ export default function BuyerProfile() {
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-6">
               <h2 className="font-bold text-slate-900">
-                Business Information
+                {t("businessInfoTitle")}
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Basic information about your buying organization.
+                {t("businessInfoSubtitle")}
               </p>
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
               <Field
-                label="Business Name"
+                label={t("businessNameLabel")}
                 icon={<Building2 className="h-4 w-4" />}
               >
                 <input
@@ -110,7 +114,7 @@ export default function BuyerProfile() {
               </Field>
 
               <Field
-                label="Contact Person"
+                label={t("contactPersonLabel")}
                 icon={<User className="h-4 w-4" />}
               >
                 <input
@@ -120,7 +124,7 @@ export default function BuyerProfile() {
               </Field>
 
               <Field
-                label="Mobile Number"
+                label={t("mobileLabel")}
                 icon={<Phone className="h-4 w-4" />}
               >
                 <input
@@ -130,7 +134,7 @@ export default function BuyerProfile() {
               </Field>
 
               <Field
-                label="Email"
+                label={t("emailLabel")}
                 icon={<Mail className="h-4 w-4" />}
               >
                 <input
@@ -146,16 +150,16 @@ export default function BuyerProfile() {
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-6">
               <h2 className="font-bold text-slate-900">
-                Procurement Location
+                {t("locationSectionTitle")}
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Used to calculate distance and logistics suitability.
+                {t("locationSectionSubtitle")}
               </p>
             </div>
 
             <Field
-              label="Primary Delivery Location"
+              label={t("primaryDeliveryLabel")}
               icon={<MapPin className="h-4 w-4" />}
             >
               <input
@@ -169,46 +173,46 @@ export default function BuyerProfile() {
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-6">
               <h2 className="font-bold text-slate-900">
-                Procurement Preferences
+                {t("preferencesTitle")}
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Help Kisan Nexus improve your Smart Matches.
+                {t("preferencesSubtitle")}
               </p>
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
-              <Field label="Preferred Crops">
+              <Field label={t("preferredCropsLabel")}>
                 <select className="input" defaultValue="Vegetables">
-                  <option>Vegetables</option>
-                  <option>Grains</option>
-                  <option>Fruits</option>
-                  <option>Multiple Categories</option>
+                  <option value="Vegetables">{translateCategory("Vegetables")}</option>
+                  <option value="Grains">{translateCategory("Grains")}</option>
+                  <option value="Fruits">{translateCategory("Fruits")}</option>
+                  <option value="Multiple Categories">{translateCategory("Multiple Categories")}</option>
                 </select>
               </Field>
 
-              <Field label="Typical Order Size">
+              <Field label={t("typicalOrderSizeLabel")}>
                 <select className="input" defaultValue="500 - 1000 kg">
-                  <option>Below 500 kg</option>
-                  <option>500 - 1000 kg</option>
-                  <option>1000 - 5000 kg</option>
-                  <option>5000+ kg</option>
+                  <option value="Below 500 kg">{t("orderSizeOptions.below500")}</option>
+                  <option value="500 - 1000 kg">{t("orderSizeOptions.500to1000")}</option>
+                  <option value="1000 - 5000 kg">{t("orderSizeOptions.1000to5000")}</option>
+                  <option value="5000+ kg">{t("orderSizeOptions.above5000")}</option>
                 </select>
               </Field>
 
-              <Field label="Preferred Quality">
+              <Field label={t("preferredQualityLabel")}>
                 <select className="input" defaultValue="Grade A">
-                  <option>Premium</option>
-                  <option>Grade A</option>
-                  <option>Grade B</option>
+                  <option value="Premium">{translateQuality("Premium")}</option>
+                  <option value="Grade A">{translateQuality("Grade A")}</option>
+                  <option value="Grade B">{translateQuality("Grade B")}</option>
                 </select>
               </Field>
 
-              <Field label="Preferred Supplier">
+              <Field label={t("preferredSupplierLabel")}>
                 <select className="input" defaultValue="FPO">
-                  <option>FPO</option>
-                  <option>Individual Farmer</option>
-                  <option>Both</option>
+                  <option value="FPO">{t("supplierOptions.fpo")}</option>
+                  <option value="Individual Farmer">{t("supplierOptions.individualFarmer")}</option>
+                  <option value="Both">{t("supplierOptions.both")}</option>
                 </select>
               </Field>
             </div>
@@ -219,7 +223,7 @@ export default function BuyerProfile() {
             {saved && (
               <div className="flex items-center justify-center gap-2 rounded-xl bg-green-50 px-5 py-3 text-sm font-medium text-green-700">
                 <CheckCircle2 className="h-4 w-4" />
-                Changes saved
+                {tCommon("actions.changesSaved")}
               </div>
             )}
 
@@ -228,7 +232,7 @@ export default function BuyerProfile() {
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-700"
             >
               <Save className="h-4 w-4" />
-              Save Changes
+              {tCommon("actions.saveChangesTitle")}
             </button>
           </div>
         </form>

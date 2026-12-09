@@ -1,0 +1,993 @@
+{
+  "metadata": {
+    "title": "Kisan Nexus",
+    "description": "Kisan Nexus connects fragmented farm supply with real demand through forecasting, aggregation, intelligent matching and optimized logistics.",
+    "category": "Demand driven farmer to buyer commerce"
+  },
+  "common": {
+    "brandName": "Kisan Nexus",
+    "brandFirst": "Kisan",
+    "brandSecond": "Nexus",
+    "logoAlt": "Kisan Nexus Logo",
+    "taglineHyphen": "Demand-Driven Agri Commerce",
+    "taglineSpace": "Demand Driven Agri Commerce",
+    "taglineSentence": "Demand driven farmer to buyer commerce",
+    "or": "OR",
+    "copyright": "© {year} Kisan Nexus",
+    "copyrightRights": "© {year} Kisan Nexus . All rights reserved.",
+    "navigation": {
+      "menu": "Menu",
+      "close": "Close",
+      "expandNav": "Expand navigation",
+      "collapseNav": "Collapse navigation",
+      "openNavMenu": "Open navigation menu",
+      "closeSidebarPanel": "Close sidebar panel",
+      "closeSidebarTitle": "Close sidebar",
+      "notifications": "Notifications",
+      "workspace": "Workspace",
+      "support": "Support",
+      "home": "Kisan Nexus Home",
+      "settings": "Settings",
+      "logout": "Logout"
+    },
+    "actions": {
+      "login": "Login",
+      "getStarted": "Get started",
+      "cancel": "Cancel",
+      "saveChanges": "Save changes",
+      "saveChangesTitle": "Save Changes",
+      "changesSaved": "Changes saved",
+      "view": "View",
+      "viewAll": "View all",
+      "viewAllArrow": "View all →",
+      "viewDetails": "View Details",
+      "details": "Details",
+      "saveDraft": "Save Draft"
+    },
+    "roles": {
+      "farmer": "Farmer",
+      "farmers": "Farmers",
+      "fpo": "FPO",
+      "fpos": "FPOs",
+      "buyer": "Buyer",
+      "buyers": "Buyers",
+      "admin": "Admin"
+    },
+    "produce": {
+      "tomato": "Tomato",
+      "tomatoes": "Tomatoes",
+      "freshTomatoes": "Fresh Tomatoes",
+      "onion": "Onion",
+      "onions": "Onions",
+      "potato": "Potato",
+      "potatoes": "Potatoes",
+      "greenChilli": "Green Chilli",
+      "wheat": "Wheat",
+      "rice": "Rice",
+      "cauliflower": "Cauliflower",
+      "other": "Other"
+    },
+    "categories": {
+      "all": "All",
+      "vegetables": "Vegetables",
+      "grains": "Grains",
+      "fruits": "Fruits",
+      "multiple": "Multiple Categories"
+    },
+    "quality": {
+      "premium": "Premium",
+      "gradeA": "Grade A",
+      "gradeB": "Grade B",
+      "gradeC": "Grade C"
+    },
+    "units": {
+      "kg": "kg",
+      "tonnes": "tonnes",
+      "tonnesShort": "T",
+      "lakh": "L",
+      "perKg": "/kg",
+      "perKgSpaced": "/ kg",
+      "outOfFive": "{rating}/5"
+    },
+    "language": {
+      "label": "Language",
+      "selectAriaLabel": "Select language",
+      "syncError": "Saved in browser; account preference sync failed.",
+      "en": "English",
+      "hi": "हिन्दी",
+      "mr": "मराठी"
+    },
+    "statuses": {
+      "active": "Active",
+      "fulfilled": "Fulfilled",
+      "matched": "Matched",
+      "available": "Available",
+      "pending": "Pending",
+      "confirmed": "Confirmed",
+      "delivered": "Delivered",
+      "inTransit": "In Transit",
+      "planned": "Planned",
+      "ready": "Ready",
+      "partial": "Partial",
+      "published": "Published",
+      "draft": "Draft",
+      "verified": "Verified",
+      "orderPending": "PENDING",
+      "orderConfirmed": "CONFIRMED",
+      "orderAggregating": "AGGREGATING",
+      "orderDispatched": "DISPATCHED",
+      "orderDelivered": "DELIVERED",
+      "readyForMatch": "READY FOR MATCH"
+    },
+    "days": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "day3": "Day 3",
+      "day4": "Day 4",
+      "day5": "Day 5",
+      "day6": "Day 6",
+      "day7": "Day 7",
+      "d1": "D1",
+      "d2": "D2",
+      "d3": "D3",
+      "d4": "D4",
+      "d5": "D5",
+      "d6": "D6",
+      "d7": "D7"
+    },
+    "fields": {
+      "quantity": "Quantity",
+      "quality": "Quality",
+      "price": "Price",
+      "location": "Location",
+      "amount": "Amount",
+      "status": "Status",
+      "delivery": "Delivery",
+      "buyer": "Buyer",
+      "supplier": "Supplier",
+      "product": "Product"
+    }
+  },
+  "home": {
+    "nav": {
+      "howItWorks": "How it works",
+      "technology": "Technology",
+      "impact": "Impact",
+      "forEveryone": "For everyone"
+    },
+    "hero": {
+      "badge": "Smarter agricultural supply chains",
+      "titleLine1Word1": "From",
+      "titleLine1Word2": "farm",
+      "titleLine1Word3": "supply",
+      "titleLine2Word1": "to",
+      "titleLine2Word2": "real",
+      "titleLine2Word3": "demand.",
+      "description": "Kisan Nexus connects fragmented farm supply with buyers through demand forecasting, intelligent matching, aggregation, and optimized logistics.",
+      "primaryCta": "Get started",
+      "secondaryCta": "See how it works",
+      "trustFarmerFirst": "Farmer-first",
+      "trustDataDriven": "Data-driven",
+      "trustLogisticsAware": "Logistics-aware"
+    },
+    "heroCard": {
+      "liveHeader": "Live Market • Today",
+      "title": "Tomato • Maharashtra",
+      "subtitle": "Direct from local farms to hotels, restaurants & dealers",
+      "bestMatchBadge": "94% Best Match",
+      "step1Tag": "Step 1",
+      "step1Label": "Farmers (Farm Harvest)",
+      "step1Value": "500 kg",
+      "step1Subtext": "Fresh crop ready",
+      "step1Detail": "Solapur",
+      "flow1": "Collected together",
+      "step2Tag": "Step 2",
+      "step2Label": "Collection Hub (FPO)",
+      "step2Value": "1,000 kg",
+      "step2Subtext": "3 local farms combined",
+      "step2Detail": "Quality checked",
+      "flow2": "Matched to bulk buyer",
+      "step3Tag": "Step 3",
+      "step3Label": "Hotels, Restaurants & Dealers",
+      "step3Value": "1,000 kg",
+      "step3Subtext": "Bulk order confirmed",
+      "step3Detail": "Pune",
+      "marketDemandTitle": "Market Demand",
+      "marketDemandBadge": "Rising",
+      "marketDemandValue": "+18%",
+      "marketDemandSubtext": "More buyers next 7 days",
+      "directPickupTitle": "Direct Pickup",
+      "directPickupBadge": "On Time",
+      "directPickupRoute": "Solapur → Pune",
+      "directPickupSubtext": "Best route • No extra stops",
+      "footerFairPrice": "Fair price for farmers",
+      "footerDirect": "Direct to hotels & dealers",
+      "floatingTop": "Next 7 Days • +18% Demand",
+      "floatingBottom": "Direct Pickup Ready"
+    },
+    "howItWorks": {
+      "eyebrow": "How it works",
+      "title": "One connected flow from prediction to delivery.",
+      "description": "Kisan Nexus brings together the pieces that usually operate separately across the agricultural supply chain.",
+      "carouselAriaLabel": "How it works feature carousel",
+      "steps": {
+        "predictTitle": "Predict",
+        "predictDescription": "Estimate near-term demand using historical and sample market data.",
+        "aggregateTitle": "Aggregate",
+        "aggregateDescription": "Pool fragmented farmer supply through FPOs for larger requirements.",
+        "matchTitle": "Match",
+        "matchDescription": "Find explainable matches using price, distance, quantity, quality and delivery.",
+        "optimizeTitle": "Optimize",
+        "optimizeDescription": "Plan pickup sequences and reduce unnecessary logistics movement."
+      }
+    },
+    "technology": {
+      "eyebrow": "Built for smarter decisions",
+      "title": "Turn fragmented supply into a coordinated network.",
+      "description": "Instead of treating supply, demand, aggregation and logistics as separate problems, Kisan Nexus connects them into one workflow.",
+      "features": {
+        "forecastingTitle": "Demand forecasting",
+        "forecastingDescription": "A simple, explainable 7-day forecast helps teams plan before demand arrives.",
+        "matchingTitle": "Explainable matching",
+        "matchingDescription": "Every match can show why it was selected instead of hiding the decision behind a black box.",
+        "routingTitle": "Route optimization",
+        "routingDescription": "Pickup sequences are planned around distance, duration and vehicle capacity."
+      },
+      "dashboard": {
+        "eyebrow": "Demand forecast",
+        "title": "Tomato · Next 7 days",
+        "prototypeBadge": "Prototype estimate",
+        "mainChartAriaLabel": "7-day tomato demand forecast line and bar chart",
+        "activeTooltip": "{day} · {val} kg",
+        "farmerSupply": "Farmer supply",
+        "buyerDemand": "Buyer demand",
+        "alignedPrefix": "Aligned · {days}",
+        "matchingCurve": "Matching curve",
+        "comparisonChartAriaLabel": "Farmer supply versus buyer demand comparison chart",
+        "expectedDemand": "Expected demand",
+        "expectedDemandValue": "{kg} kg",
+        "trend": "Trend"
+      }
+    },
+    "impact": {
+      "eyebrow": "Measure the difference",
+      "titleLine1": "Better coordination.",
+      "titleLine2": "Measurable impact.",
+      "description": "Kisan Nexus makes the operational impact visible—from aggregated produce to matched orders and estimated logistics savings.",
+      "cards": {
+        "farmersValue": "500+",
+        "farmersLabel": "Farmers connected",
+        "aggregatedValue": "10K+",
+        "aggregatedLabel": "Kg produce aggregated",
+        "savingsValue": "24%",
+        "savingsLabel": "Estimated logistics savings"
+      }
+    },
+    "rolesSection": {
+      "eyebrow": "One platform, different needs",
+      "title": "Built around the people moving food through the market.",
+      "farmersTitle": "Farmers",
+      "farmersDescription": "List available produce, understand demand and discover relevant buyer opportunities.",
+      "fposTitle": "FPOs",
+      "fposDescription": "Aggregate fragmented supply, coordinate quality and fulfill larger buyer requirements.",
+      "buyersTitle": "Buyers",
+      "buyersDescription": "Post requirements and find coordinated supply based on practical matching criteria."
+    },
+    "cta": {
+      "eyebrow": "Kisan Nexus",
+      "title": "Build a more connected path from farm to market.",
+      "description": "Predict demand. Aggregate supply. Match intelligently. Optimize delivery."
+    },
+    "footer": {
+      "description": "Connecting farmers, FPOs, and bulk buyers directly — ensuring transparent pricing, verified produce quality, and fast, reliable trade.",
+      "networkStatus": "Live All-India Trade Network • Verified Farm Matching",
+      "platformHeading": "Platform",
+      "platformHowItWorks": "How it works",
+      "platformAiTech": "AI Matching & Tech",
+      "platformImpact": "Impact Metrics",
+      "platformRoles": "Ecosystem Roles",
+      "hubsHeading": "Stakeholder Hubs",
+      "hubsFarmers": "Farmers Portal",
+      "hubsFpo": "FPO Aggregation Hub",
+      "hubsBuyers": "Bulk & Wholesale Buyers",
+      "hubsSignIn": "Sign in to Portal",
+      "trustHeading": "Trust & Security",
+      "trustSafePayment": "100% Safe Payment Guarantee",
+      "trustGrading": "Certified Grading",
+      "trustFairPrice": "Fair Pricing Index",
+      "trustVerifiedPartner": "Get Verified Partner",
+      "privacyPolicy": "Privacy Policy",
+      "termsOfService": "Terms of Service"
+    }
+  },
+  "auth": {
+    "login": {
+      "sectionAriaLabel": "Login",
+      "heading": "Welcome back",
+      "description": "Login to continue to your Kisan Nexus account.",
+      "methodMobile": "Mobile",
+      "methodEmail": "Email",
+      "mobileLabel": "Mobile number",
+      "mobilePlaceholder": "Enter mobile number",
+      "emailLabel": "Email address",
+      "emailPlaceholder": "Enter email address",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "forgotPassword": "Forgot password?",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "submit": "Login",
+      "submitting": "Logging in...",
+      "noAccountPrefix": "Don't have a Kisan Nexus account?",
+      "createAccount": "Create account",
+      "validation": {
+        "mobileRequired": "Please enter your mobile number.",
+        "emailRequired": "Please enter your email address.",
+        "emailInvalid": "Please enter a valid email address.",
+        "passwordRequired": "Please enter your password.",
+        "invalidCredentials": "Invalid mobile number, email, or password.",
+        "accountInactive": "This account is currently inactive."
+      },
+      "notices": {
+        "forgotPasswordInfo": "Password recovery flow will be enabled once authentication reset endpoints are active.",
+        "apiNotConnected": "Sign-in API endpoint is not yet connected on this prototype server."
+      }
+    },
+    "register": {
+      "eyebrow": "JOIN KISAN NEXUS",
+      "heroLine1": "Bring your produce",
+      "heroLine2": "closer to the market.",
+      "heroDescription": "Connect with farmers, FPOs and buyers through one digital marketplace built around smarter supply and demand.",
+      "benefits": {
+        "supplyDiscovery": "Better supply discovery",
+        "buyerMatching": "Smart buyer matching",
+        "fpoAggregation": "FPO aggregation",
+        "optimizedLogistics": "Optimized logistics"
+      },
+      "copyright": "© 2026 Kisan Nexus",
+      "formAriaLabel": "Registration form",
+      "heading": "Create your account",
+      "subtitle": "Join the Kisan Nexus marketplace.",
+      "selectRoleHeading": "Select your role",
+      "roleGroupAriaLabel": "Account role",
+      "roles": {
+        "farmerLabel": "Farmer",
+        "farmerSubtitle": "Sell produce",
+        "fpoLabel": "FPO",
+        "fpoSubtitle": "Aggregate supply",
+        "buyerLabel": "Buyer",
+        "buyerSubtitle": "Buy produce"
+      },
+      "fields": {
+        "fullNameLabel": "Full name",
+        "fullNamePlaceholder": "Enter your full name",
+        "mobileLabel": "Mobile number",
+        "mobilePlaceholder": "Enter mobile number",
+        "emailLabel": "Email address",
+        "emailOptional": "(optional)",
+        "emailPlaceholder": "you@example.com",
+        "locationLabel": "Location",
+        "locationPlaceholder": "City / District / State",
+        "passwordLabel": "Password",
+        "passwordPlaceholder": "Minimum 8 characters",
+        "confirmPasswordLabel": "Confirm password",
+        "confirmPasswordPlaceholder": "Re-enter your password",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
+        "showConfirmPassword": "Show confirm password",
+        "hideConfirmPassword": "Hide confirm password"
+      },
+      "otp": {
+        "verifiedBadge": "Verified",
+        "sendOtp": "Send OTP",
+        "sending": "Sending",
+        "otpVerifiedBtn": "OTP Verified",
+        "resendOtp": "Resend OTP",
+        "resendCountdown": "Resend ({seconds}s)",
+        "enterPrompt": "Enter 6-digit OTP",
+        "resendLink": "Resend",
+        "resendLinkCountdown": "Resend in {seconds}s",
+        "inputPlaceholder": "6-digit OTP (demo: 123456)",
+        "inputAriaLabel": "6-digit verification code",
+        "verifyOtp": "Verify OTP",
+        "checking": "Checking"
+      },
+      "strength": {
+        "ariaLabel": "Password strength: {label}",
+        "weak": "Weak",
+        "fair": "Fair",
+        "good": "Good",
+        "strong": "Strong",
+        "minCharsSuffix": "(min 8 chars)"
+      },
+      "submit": {
+        "createAccount": "Create account",
+        "creatingAccount": "Creating account..."
+      },
+      "footer": {
+        "alreadyHaveAccount": "Already have an account?",
+        "login": "Login"
+      },
+      "validation": {
+        "nameMinLength": "Enter at least 2 characters",
+        "nameRequiredSubmit": "Please enter your full name (at least 2 characters).",
+        "mobileInvalidInline": "Enter a valid 10-digit number",
+        "mobileInvalidSubmit": "Please enter a valid mobile number.",
+        "mobileRequiredForOtp": "Enter a valid 10-digit mobile number before requesting OTP.",
+        "otpMustBe6Digits": "Enter the 6-digit numeric OTP to verify your mobile number.",
+        "otpRequiredSubmit": "Please send and verify your mobile OTP before creating an account.",
+        "emailInvalidInline": "Enter a valid email",
+        "emailInvalidSubmit": "Please enter a valid email address or leave it blank.",
+        "passwordMinInline": "Minimum 8 characters required",
+        "passwordMinSubmit": "Password must be at least 8 characters long.",
+        "passwordsMatch": "Passwords match",
+        "passwordsMismatch": "Passwords do not match",
+        "passwordsMismatchSubmit": "Passwords do not match."
+      },
+      "feedback": {
+        "otpSentDefault": "6-digit verification code sent to your mobile.",
+        "otpResentDefault": "A new 6-digit verification code has been sent.",
+        "otpSendFailed": "Failed to send OTP. Please try again.",
+        "otpServiceUnreachable": "Unable to reach the verification service. Please try again.",
+        "otpVerifiedDefault": "Mobile number verified successfully.",
+        "otpVerifyFailed": "Invalid or expired OTP. Please check and try again.",
+        "otpVerifyUnreachable": "Unable to verify OTP right now. Please try again.",
+        "registerFailed": "Registration could not be completed. Confirm your mobile/email is not already registered and OTP is verified.",
+        "registerSuccessRedirect": "{message} Redirecting to login...",
+        "registerSuccessFallback": "Registration successful.",
+        "networkError": "Network error while creating your account. Please try again."
+      },
+      "apiMessages": {
+        "otpSent": "OTP sent successfully",
+        "otpResent": "OTP resent successfully",
+        "otpVerified": "OTP verified successfully",
+        "otpInvalid": "Invalid or expired OTP",
+        "registrationSuccess": "Registration successful",
+        "mobileAlreadyRegistered": "Mobile number already registered",
+        "emailAlreadyRegistered": "Email already registered",
+        "otpNotVerified": "Mobile number OTP must be verified before registration"
+      }
+    }
+  },
+  "farmer": {
+    "layout": {
+      "dashboardTitle": "Farmer Dashboard",
+      "nav": {
+        "overview": "Overview",
+        "mySupply": "My Supply",
+        "addSupply": "Add Supply",
+        "matches": "Matches",
+        "orders": "Orders",
+        "profile": "Profile"
+      }
+    },
+    "dashboard": {
+      "greeting": "Good morning, {name} 👋",
+      "subtitle": "Here's what's happening with your farm supply today.",
+      "addSupply": "Add Supply",
+      "stats": {
+        "activeSupply": "Active Supply",
+        "activeSupplyChange": "+18%",
+        "matchedOrders": "Matched Orders",
+        "matchedOrdersChange": "+3 this week",
+        "estimatedEarnings": "Estimated Earnings",
+        "estimatedEarningsChange": "+12%",
+        "produceDelivered": "Produce Delivered",
+        "produceDeliveredChange": "This month"
+      },
+      "currentSupplyTitle": "Current Supply",
+      "currentSupplySubtitle": "Your recently listed produce",
+      "expectedPrice": "Expected price",
+      "smartMatchTitle": "Smart Match",
+      "smartMatchSubtitle": "AI-powered opportunity",
+      "smartMatchIntro": "We found a strong buyer match for",
+      "smartMatchHighlight": "500 kg Tomato",
+      "smartMatchReason": "Match based on price, distance, quantity, quality and delivery.",
+      "viewMatchDetails": "View match details",
+      "recentActivityTitle": "Recent Activity",
+      "activityMatchTitle": "Tomato supply matched with a buyer",
+      "activityMatchMeta": "2 hours ago · 500 kg · ₹24/kg",
+      "activityForecastTitle": "Demand forecast updated",
+      "activityForecastMeta": "Yesterday · Tomato demand expected to increase",
+      "prototypeDisclaimer": "Dashboard figures shown here are prototype/demo estimates and are not production market data."
+    },
+    "supply": {
+      "heading": "My Supply",
+      "subtitle": "Manage your available produce and listings.",
+      "addSupply": "Add Supply",
+      "searchPlaceholder": "Search your produce...",
+      "columns": {
+        "produce": "Produce",
+        "quantity": "Quantity",
+        "quality": "Quality",
+        "price": "Price",
+        "available": "Available",
+        "status": "Status"
+      },
+      "supplyNumber": "Supply #{number}",
+      "quantityInline": "Quantity · ",
+      "qualityInline": "Quality · "
+    },
+    "addSupply": {
+      "backToSupply": "Back to My Supply",
+      "heading": "Add Supply",
+      "subtitle": "Tell buyers what produce you have available.",
+      "produceLabel": "Produce",
+      "producePlaceholder": "Select produce",
+      "quantityLabel": "Quantity",
+      "quantityPlaceholder": "e.g. 500",
+      "qualityLabel": "Quality grade",
+      "qualityPlaceholder": "Select grade",
+      "priceLabel": "Expected price",
+      "pricePlaceholder": "e.g. 24",
+      "availableDateLabel": "Available date",
+      "pickupLocationLabel": "Pickup location",
+      "pickupLocationPlaceholder": "Village, Taluka, District",
+      "usageTitle": "How Kisan Nexus will use this",
+      "usageDescription": "Your supply can be matched with buyer requirements based on price, distance, quantity, quality and delivery requirements.",
+      "submit": "Add Supply",
+      "successTitle": "Supply added successfully",
+      "successDescription": "Your produce is now available for matching with buyers and FPOs.",
+      "viewMySupply": "View My Supply",
+      "viewMatches": "View Matches"
+    },
+    "matches": {
+      "heading": "Smart Matches",
+      "subtitle": "Buyer opportunities matched with your available supply.",
+      "howItWorksTitle": "How Smart Matching works",
+      "howItWorksDescription": "Kisan Nexus considers price, distance, quantity, quality and delivery requirements to identify relevant buyer opportunities.",
+      "weights": {
+        "price": "Price",
+        "distance": "Distance",
+        "quantity": "Quantity",
+        "quality": "Quality",
+        "delivery": "Delivery"
+      },
+      "matchScore": "Match score",
+      "buyerOffer": "Buyer offer",
+      "sampleBuyers": {
+        "bulk": "Bulk Buyer",
+        "retail": "Retail Buyer",
+        "wholesale": "Wholesale Buyer"
+      },
+      "sampleReasons": {
+        "priceQuantity": "Strong price and quantity fit",
+        "closePickup": "Very close pickup location",
+        "qualityDelivery": "Good quality and delivery fit"
+      },
+      "prototypeDisclaimer": "Match scores shown are prototype/demo estimates."
+    },
+    "orders": {
+      "heading": "Orders",
+      "subtitle": "Track your matched produce orders from confirmation to delivery.",
+      "viewOrderDetails": "View order details"
+    },
+    "profile": {
+      "heading": "Profile",
+      "subtitle": "Manage your farmer account information.",
+      "mobileVerified": "Mobile verified",
+      "fullNameLabel": "Full name",
+      "mobileLabel": "Mobile number",
+      "emailLabel": "Email",
+      "locationLabel": "Location",
+      "accountInfoHeading": "Account information",
+      "accountTypeLabel": "Account type",
+      "mobileStatusLabel": "Mobile status",
+      "memberSinceLabel": "Member since",
+      "memberSinceDate": "September 2026"
+    }
+  },
+  "buyer": {
+    "layout": {
+      "dashboardTitle": "Buyer Dashboard",
+      "nav": {
+        "dashboard": "Dashboard",
+        "marketplace": "Marketplace",
+        "myRequirements": "My Requirements",
+        "orders": "Orders",
+        "profile": "Profile",
+        "createRequirement": "Create Requirement"
+      }
+    },
+    "dashboard": {
+      "eyebrow": "Buyer Dashboard",
+      "greeting": "Good morning, Buyer 👋",
+      "subtitle": "Manage procurement, discover suppliers and track your orders.",
+      "createRequirement": "Create Requirement",
+      "stats": {
+        "activeRequirements": "Active Requirements",
+        "activeRequirementsDesc": "+2 this week",
+        "smartMatches": "Smart Matches",
+        "smartMatchesDesc": "94% avg. match",
+        "activeOrders": "Active Orders",
+        "activeOrdersDesc": "3 arriving soon",
+        "totalProcurement": "Total Procurement",
+        "totalProcurementDesc": "+18% this month"
+      },
+      "smartMatchesTitle": "Smart Matches",
+      "smartMatchesSubtitle": "AI-ranked produce matching your procurement needs.",
+      "viewMarketplace": "View marketplace →",
+      "matchScore": "Match Score",
+      "procurementCenterTitle": "Procurement Center",
+      "procurementCenterSubtitle": "Quickly access your main buying actions.",
+      "actionCreateTitle": "Create Requirement",
+      "actionCreateDesc": "Tell farmers what you need",
+      "actionBrowseTitle": "Browse Marketplace",
+      "actionBrowseDesc": "Find available produce",
+      "actionTrackTitle": "Track Orders",
+      "actionTrackDesc": "Monitor your deliveries",
+      "recentOrdersTitle": "Recent Orders",
+      "recentOrdersSubtitle": "Your latest procurement activity.",
+      "columns": {
+        "order": "Order",
+        "supplier": "Supplier",
+        "quantity": "Quantity",
+        "amount": "Amount",
+        "status": "Status",
+        "delivery": "Delivery"
+      },
+      "intelligenceEyebrow": "Kisan Nexus Intelligence",
+      "intelligenceTitle": "Your procurement can save up to 12% through smart aggregation.",
+      "intelligenceDescription": "Kisan Nexus combines farmer supply, buyer requirements and logistics intelligence to help you source efficiently.",
+      "startBuying": "Start Buying"
+    },
+    "marketplace": {
+      "eyebrow": "Buyer Marketplace",
+      "heading": "Find fresh produce",
+      "subtitle": "Discover verified farmers and FPOs matched to your procurement needs.",
+      "createRequirement": "Create Requirement",
+      "searchPlaceholder": "Search produce, supplier or location...",
+      "sort": {
+        "bestMatch": "Best Match",
+        "lowestPrice": "Lowest Price",
+        "highestQuantity": "Highest Quantity"
+      },
+      "aiBannerTitle": "Smart Matching is active",
+      "aiBannerDescription": "Results are ranked using price, distance, quantity, quality and delivery suitability.",
+      "resultsTitle": "Available Produce",
+      "listingsAvailable": "{count} listings available",
+      "emptyTitle": "No produce found",
+      "emptySubtitle": "Try another product, supplier or category.",
+      "cardMatch": "Match",
+      "cardAvailable": "Available",
+      "cardQuality": "Quality",
+      "cardLocation": "Location",
+      "cardSupplierRating": "Supplier rating",
+      "cardPrice": "Price"
+    },
+    "requirements": {
+      "eyebrow": "Procurement",
+      "heading": "My Requirements",
+      "subtitle": "Manage your active and previous procurement requirements.",
+      "newRequirement": "New Requirement",
+      "summaryTotal": "Total Requirements",
+      "summaryActive": "Active",
+      "summaryMatched": "Matched",
+      "requirementNumber": "Requirement #{id}",
+      "viewMatches": "View Matches",
+      "requiredBy": "Required By",
+      "matchesAvailable": "{count} Smart Matches available",
+      "exploreMatches": "Explore matches"
+    },
+    "createRequirement": {
+      "backToDashboard": "Back to Dashboard",
+      "eyebrow": "Procurement",
+      "heading": "Create Buyer Requirement",
+      "subtitle": "Tell Kisan Nexus what produce you need.",
+      "productSectionTitle": "Product Requirements",
+      "productSectionSubtitle": "Specify the produce you want to procure.",
+      "productLabel": "Product",
+      "productPlaceholder": "Select product",
+      "requiredQualityLabel": "Required Quality",
+      "requiredQualityPlaceholder": "Select quality",
+      "quantityRequiredLabel": "Quantity Required",
+      "targetPriceLabel": "Target Price",
+      "deliverySectionTitle": "Delivery Requirements",
+      "deliverySectionSubtitle": "Tell suppliers where and when you need the produce.",
+      "deliveryLocationLabel": "Delivery Location",
+      "deliveryLocationPlaceholder": "Pune, Maharashtra",
+      "requiredByLabel": "Required By",
+      "additionalTitle": "Additional Information",
+      "additionalSubtitle": "Add any details that can help suppliers understand your requirement.",
+      "additionalPlaceholder": "Example: Tomatoes should be fresh, clean and suitable for retail distribution.",
+      "infoTitle": "What happens after you submit?",
+      "infoDescription": "Kisan Nexus will compare available farmer and FPO supply using price, distance, quantity, quality and delivery suitability to generate your Smart Matches.",
+      "submit": "Create Requirement",
+      "successTitle": "Requirement created successfully",
+      "successDescription": "Kisan Nexus is now finding the best farmer and FPO matches for your procurement requirement.",
+      "smartMatchingTitle": "Smart Matching started",
+      "smartMatchingDescription": "Your requirement will be ranked using price, distance, quantity, quality and delivery suitability.",
+      "viewRequirements": "View Requirements",
+      "browseMarketplace": "Browse Marketplace"
+    },
+    "orders": {
+      "eyebrow": "Procurement",
+      "heading": "My Orders",
+      "subtitle": "Track your procurement orders from confirmation to delivery.",
+      "statsTotal": "Total Orders",
+      "statsInProgress": "In Progress",
+      "statsDelivered": "Delivered",
+      "orderNumber": "Order #{id}",
+      "orderProgress": "Order Progress",
+      "progressComplete": "{percent}% complete",
+      "deliveredMessage": "Order delivered successfully",
+      "expectedDelivery": "Expected delivery: {date}",
+      "logisticsTracking": "Kisan Nexus logistics tracking"
+    },
+    "profile": {
+      "eyebrow": "Account",
+      "heading": "Buyer Profile",
+      "subtitle": "Manage your business and procurement preferences.",
+      "verifiedBadge": "Verified Buyer",
+      "buyerRoleSubtitle": "Retail & Bulk Procurement",
+      "buyerId": "Buyer ID: {id}",
+      "businessInfoTitle": "Business Information",
+      "businessInfoSubtitle": "Basic information about your buying organization.",
+      "businessNameLabel": "Business Name",
+      "contactPersonLabel": "Contact Person",
+      "mobileLabel": "Mobile Number",
+      "emailLabel": "Email",
+      "locationSectionTitle": "Procurement Location",
+      "locationSectionSubtitle": "Used to calculate distance and logistics suitability.",
+      "primaryDeliveryLabel": "Primary Delivery Location",
+      "preferencesTitle": "Procurement Preferences",
+      "preferencesSubtitle": "Help Kisan Nexus improve your Smart Matches.",
+      "preferredCropsLabel": "Preferred Crops",
+      "typicalOrderSizeLabel": "Typical Order Size",
+      "orderSizeOptions": {
+        "below500": "Below 500 kg",
+        "500to1000": "500 - 1000 kg",
+        "1000to5000": "1000 - 5000 kg",
+        "above5000": "5000+ kg"
+      },
+      "preferredQualityLabel": "Preferred Quality",
+      "preferredSupplierLabel": "Preferred Supplier",
+      "supplierOptions": {
+        "fpo": "FPO",
+        "individualFarmer": "Individual Farmer",
+        "both": "Both"
+      }
+    }
+  },
+  "fpo": {
+    "layout": {
+      "dashboardTitle": "FPO Dashboard",
+      "organizationLabel": "Organization",
+      "nav": {
+        "dashboard": "Dashboard",
+        "farmers": "Farmers",
+        "aggregation": "Aggregation",
+        "marketplace": "Marketplace",
+        "forecasting": "Forecasting",
+        "logistics": "Logistics",
+        "orders": "Orders",
+        "profile": "Profile",
+        "newAggregation": "New Aggregation"
+      }
+    },
+    "dashboard": {
+      "eyebrow": "FPO Dashboard",
+      "greeting": "Good morning, {name} 👋",
+      "subtitle": "Manage your farmers, aggregate supply and fulfill buyer demand.",
+      "newAggregation": "New Aggregation",
+      "stats": {
+        "memberFarmers": "Member Farmers",
+        "memberFarmersDesc": "+12 this month",
+        "availableSupply": "Available Supply",
+        "availableSupplyDesc": "Across 24 listings",
+        "activeOrders": "Active Orders",
+        "activeOrdersDesc": "₹6.8L order value",
+        "farmerEarnings": "Farmer Earnings",
+        "farmerEarningsDesc": "+16% this month"
+      },
+      "activeAggregationsTitle": "Active Aggregations",
+      "activeAggregationsSubtitle": "Combine fragmented farmer supply to fulfill buyer demand.",
+      "farmersContributing": "{count} farmers contributing",
+      "supplyInline": "Supply:",
+      "demandInline": "Demand:",
+      "matchLabel": "Match",
+      "manageAction": "Manage",
+      "intelligenceTitle": "FPO Intelligence",
+      "intelligenceSubtitle": "AI insights to help you plan aggregation.",
+      "insights": {
+        "tomatoRisingTitle": "Tomato demand rising",
+        "tomatoRisingText": "Expected buyer demand may increase by 18% over the next 7 days.",
+        "onionShortageTitle": "Onion shortage detected",
+        "onionShortageText": "Current member supply covers 85% of known demand.",
+        "routeOppTitle": "Route opportunity",
+        "routeOppText": "Combining Pune orders could reduce logistics cost by 11%."
+      },
+      "viewForecast": "View Forecast",
+      "recentOrdersTitle": "Recent Buyer Orders",
+      "recentOrdersSubtitle": "Orders requiring FPO coordination.",
+      "columns": {
+        "order": "Order",
+        "buyer": "Buyer",
+        "product": "Product",
+        "quantity": "Quantity",
+        "value": "Value",
+        "status": "Status",
+        "delivery": "Delivery"
+      },
+      "ctaEyebrow": "Kisan Nexus FPO Network",
+      "ctaTitle": "Turn fragmented farmer supply into reliable market volume.",
+      "ctaDescription": "Aggregate supply from your member farmers, match it with buyer demand and coordinate delivery through one platform.",
+      "manageFarmers": "Manage Farmers"
+    },
+    "farmers": {
+      "eyebrow": "FPO Network",
+      "heading": "Member Farmers",
+      "subtitle": "Manage your farmers and their available supply.",
+      "addFarmer": "Add Farmer",
+      "totalFarmers": "Total Farmers",
+      "activeFarmers": "Active Farmers",
+      "availableSupply": "Available Supply",
+      "searchPlaceholder": "Search farmer, village or crop...",
+      "memberNumber": "Member #{number}",
+      "currentSupply": "Current Supply",
+      "emptyTitle": "No farmers found"
+    },
+    "aggregation": {
+      "eyebrow": "Supply Coordination",
+      "heading": "Supply Aggregation",
+      "subtitle": "Combine fragmented farmer supply into buyer-ready volumes.",
+      "cardTitle": "Aggregation #{id}",
+      "cardSubtitle": "{product} · Buyer requirement #{reqId}",
+      "farmerContributions": "Farmer Contributions",
+      "fromFarmers": "From {count} farmers",
+      "buyerRequirement": "Buyer Requirement",
+      "smartMatch": "Smart Match",
+      "completeQuantityMatch": "Complete quantity match",
+      "contributionsSubtitle": "Supply selected for this aggregation.",
+      "addFarmer": "Add Farmer",
+      "columns": {
+        "farmer": "Farmer",
+        "location": "Location",
+        "quantity": "Quantity",
+        "quality": "Quality",
+        "price": "Price"
+      },
+      "flow": {
+        "farmersTitle": "{count} Farmers",
+        "farmersSubtitle": "Fragmented supply",
+        "aggregatedSubtitle": "Aggregated supply",
+        "buyerReadyTitle": "Buyer Ready",
+        "matchTitle": "{percent}% Match",
+        "matchSubtitle": "Smart Matching"
+      },
+      "publish": "Publish Aggregated Supply"
+    },
+    "marketplace": {
+      "eyebrow": "FPO Marketplace",
+      "heading": "Aggregated Supply",
+      "subtitle": "Publish buyer-ready supply from your farmer network.",
+      "newListing": "New Listing",
+      "searchPlaceholder": "Search aggregated supply...",
+      "interestedBuyers": "Interested Buyers",
+      "aiNote": "Kisan Nexus can automatically surface this listing to buyers with matching requirements.",
+      "manageListing": "Manage Listing"
+    },
+    "forecasting": {
+      "eyebrow": "AI Intelligence",
+      "heading": "Demand Forecasting",
+      "subtitle": "Plan aggregation using predicted buyer demand.",
+      "aiForecastLabel": "AI Forecast",
+      "aiHeadline": "Tomato demand expected to rise 48%",
+      "aiDescription": "Based on recent buyer requirements and historical demand patterns, the system recommends increasing tomato aggregation over the next 7 days.",
+      "recommendedAggregation": "Recommended aggregation",
+      "recommendedValue": "6.2 tonnes",
+      "chartTitle": "7-Day Tomato Demand",
+      "chartSubtitle": "Forecasted buyer demand in kilograms.",
+      "recommendations": {
+        "increaseTitle": "Increase Tomato Supply",
+        "increaseDesc": "Additional aggregation recommended.",
+        "secureTitle": "Secure Buyer Demand",
+        "secureDesc": "Active buyer requirements match this crop.",
+        "logisticsTitle": "Plan Logistics",
+        "logisticsValue": "3 routes",
+        "logisticsDesc": "Recommended routes can combine deliveries."
+      },
+      "whyTitle": "Why this forecast?",
+      "reasons": {
+        "buyerReqTitle": "Buyer Requirements",
+        "buyerReqText": "Current buyer requirements indicate higher tomato demand.",
+        "historicalTitle": "Historical Pattern",
+        "historicalText": "Recent demand patterns show a consistent upward trend.",
+        "availableSupplyTitle": "Available Supply",
+        "availableSupplyText": "Current member supply can partially support the expected increase."
+      }
+    },
+    "logistics": {
+      "eyebrow": "Supply Chain",
+      "heading": "Logistics",
+      "subtitle": "Coordinate pickups, routes and buyer deliveries.",
+      "activeRoutes": "Active Routes",
+      "produceInTransit": "Produce In Transit",
+      "onTimeDelivery": "On-Time Delivery",
+      "routeOptTitle": "Route Optimization",
+      "routeOptSubtitle": "Consolidated routes based on current orders.",
+      "aiRecLabel": "AI recommendation",
+      "aiRecText": "Combining 3 Pune-bound deliveries can reduce estimated logistics cost by 11%.",
+      "applyRoute": "Apply Route",
+      "vehicleLabel": "Vehicle",
+      "driverLabel": "Driver",
+      "loadLabel": "Load",
+      "stopsLabel": "Stops",
+      "statusInTransitMsg": "Vehicle currently in transit",
+      "statusDeliveredMsg": "Delivery completed successfully",
+      "statusPlannedMsg": "Route scheduled"
+    },
+    "orders": {
+      "eyebrow": "FPO Operations",
+      "heading": "Buyer Orders",
+      "subtitle": "Coordinate orders from buyer confirmation to final delivery.",
+      "totalOrders": "Total Orders",
+      "activeOrders": "Active Orders",
+      "deliveredOrders": "Delivered",
+      "buyerPrefix": "Buyer: {buyer}",
+      "orderValue": "Order Value",
+      "orderLifecycle": "Order Lifecycle",
+      "deliveredMsg": "Order successfully delivered.",
+      "coordinationMsg": "FPO coordination required for the next stage.",
+      "manageOrder": "Manage Order"
+    },
+    "profile": {
+      "eyebrow": "Organization",
+      "heading": "FPO Profile",
+      "subtitle": "Manage your organization information and operating details.",
+      "verifiedBadge": "Verified FPO",
+      "orgType": "Farmer Producer Organization",
+      "fpoId": "FPO ID: {id}",
+      "orgInfoTitle": "Organization Information",
+      "orgInfoSubtitle": "Basic details about your FPO.",
+      "fpoNameLabel": "FPO Name",
+      "regNumberLabel": "Registration Number",
+      "contactPersonLabel": "Contact Person",
+      "mobileLabel": "Mobile Number",
+      "emailLabel": "Email",
+      "memberFarmersLabel": "Member Farmers",
+      "operatingLocationTitle": "Operating Location",
+      "operatingLocationSubtitle": "Location used for aggregation and logistics planning.",
+      "primaryLocationLabel": "Primary Location",
+      "specializationTitle": "Crop Specialization",
+      "specializationSubtitle": "Main crops handled by your farmer network."
+    }
+  },
+  "admin": {
+    "layout": {
+      "portalTitle": "Admin Portal",
+      "nav": {
+        "dashboard": "Dashboard",
+        "users": "Users",
+        "listings": "Listings",
+        "orders": "Orders",
+        "impact": "Impact",
+        "profile": "Profile"
+      }
+    },
+    "dashboard": {
+      "heading": "Admin Dashboard",
+      "subtitle": "System overview."
+    },
+    "users": {
+      "heading": "Users",
+      "subtitle": "Manage platform users."
+    },
+    "listings": {
+      "heading": "Listings",
+      "subtitle": "Monitor all marketplace listings."
+    },
+    "orders": {
+      "heading": "Orders",
+      "subtitle": "Monitor all platform orders."
+    },
+    "impact": {
+      "heading": "Impact metrics",
+      "subtitle": "Track platform impact and analytics."
+    },
+    "profile": {
+      "heading": "Profile",
+      "subtitle": "Admin settings."
+    }
+  }
+}

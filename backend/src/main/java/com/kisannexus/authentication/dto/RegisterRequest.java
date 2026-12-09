@@ -30,6 +30,9 @@ public class RegisterRequest {
     @NotNull(message = "Role is required")
     private UserRole role;
 
+    @Size(max = 5, message = "Preferred language must be en, hi, or mr")
+    private String preferredLanguage;
+
     public RegisterRequest() {
     }
 
@@ -79,5 +82,13 @@ public class RegisterRequest {
 
     public void setRole(UserRole role) {
         this.role = role;
+    }
+
+    public String getPreferredLanguage() {
+        return preferredLanguage;
+    }
+
+    public void setPreferredLanguage(String preferredLanguage) {
+        this.preferredLanguage = preferredLanguage;
     }
 }

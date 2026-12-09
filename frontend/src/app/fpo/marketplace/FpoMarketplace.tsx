@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const listings = [
   {
@@ -54,20 +55,21 @@ const listings = [
 
 export default function FpoMarketplace() {
   const [search, setSearch] = useState("");
+  const { formatCurrencyUnit, formatQuantity, translateProduce, translateQuality, translateStatus } = useI18n();
+  const t = useTranslations("fpo.marketplace");
+  const tCommon = useTranslations("common");
 
-  const filtered = useMemo(
-    () =>
-      listings.filter(
-        (item) =>
-          item.product
-            .toLowerCase()
-            .includes(search.toLowerCase()) ||
-          item.location
-            .toLowerCase()
-            .includes(search.toLowerCase()),
-      ),
-    [search],
-  );
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return listings.filter((item) => {
+      if (!q) return true;
+      return (
+        item.product.toLowerCase().includes(q) ||
+        translateProduce(item.product).toLowerCase().includes(q) ||
+        item.location.toLowerCase().includes(q)
+      );
+    });
+  }, [search, translateProduce]);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -75,15 +77,15 @@ export default function FpoMarketplace() {
         <div className="flex flex-col gap-4 px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <div>
             <p className="text-sm font-medium text-green-600">
-              FPO Marketplace
+              {t("eyebrow")}
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-              Aggregated Supply
+              {t("heading")}
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Publish buyer-ready supply from your farmer network.
+              {t("subtitle")}
             </p>
           </div>
 
@@ -92,7 +94,7 @@ export default function FpoMarketplace() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700"
           >
             <Plus className="h-4 w-4" />
-            New Listing
+            {t("newListing")}
           </button>
         </div>
       </header>
@@ -105,7 +107,7 @@ export default function FpoMarketplace() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search aggregated supply..."
+              placeholder={t("searchPlaceholder")}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-12 pr-4 text-sm outline-none focus:border-green-500 focus:bg-white"
             />
           </div>
@@ -129,12 +131,12 @@ export default function FpoMarketplace() {
                       : "bg-slate-100 text-slate-600"
                   }`}
                 >
-                  {item.status}
+                  {translateStatus(item.status)}
                 </span>
               </div>
 
               <h2 className="mt-5 text-lg font-bold text-slate-900">
-                {item.product}
+                {translateProduce(item.product)}
               </h2>
 
               <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
@@ -143,10 +145,10 @@ export default function FpoMarketplace() {
               </p>
 
               <div className="mt-5 grid grid-cols-2 gap-4">
-                <Metric label="Quantity" value={item.quantity} />
-                <Metric label="Price" value={item.price} />
-                <Metric label="Quality" value={item.quality} />
-                <Metric label="Interested Buyers" value={String(item.buyers)} />
+                <Metric label={tCommon("fields.quantity")} value={formatQuantity(item.quantity)} />
+                <Metric label={tCommon("fields.price")} value={formatCurrencyUnit(item.price)} />
+                <Metric label={tCommon("fields.quality")} value={translateQuality(item.quality)} />
+                <Metric label={t("interestedBuyers")} value={String(item.buyers)} />
               </div>
 
               <div className="mt-5 rounded-xl bg-green-50 p-3">
@@ -154,8 +156,7 @@ export default function FpoMarketplace() {
                   <Sparkles className="h-4 w-4 shrink-0 text-green-600" />
 
                   <p className="text-xs leading-5 text-green-800">
-                    Kisan Nexus can automatically surface this listing to
-                    buyers with matching requirements.
+                    {t("aiNote")}
                   </p>
                 </div>
               </div>
@@ -164,7 +165,7 @@ export default function FpoMarketplace() {
                 type="button"
                 className="mt-5 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Manage Listing
+                {t("manageListing")}
               </button>
             </div>
           ))}

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Bell,
@@ -19,45 +19,47 @@ import {
   Menu,
   PanelLeftClose,
 } from "lucide-react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const navigation = [
   {
-    name: "Dashboard",
+    key: "nav.dashboard",
     href: "/fpo/dashboard",
     icon: LayoutDashboard,
   },
   {
-    name: "Farmers",
+    key: "nav.farmers",
     href: "/fpo/farmers",
     icon: Users,
   },
   {
-    name: "Aggregation",
+    key: "nav.aggregation",
     href: "/fpo/aggregation",
     icon: Layers3,
   },
   {
-    name: "Marketplace",
+    key: "nav.marketplace",
     href: "/fpo/marketplace",
     icon: Store,
   },
   {
-    name: "Forecasting",
+    key: "nav.forecasting",
     href: "/fpo/forecasting",
     icon: BrainCircuit,
   },
   {
-    name: "Logistics",
+    key: "nav.logistics",
     href: "/fpo/logistics",
     icon: Truck,
   },
   {
-    name: "Orders",
+    key: "nav.orders",
     href: "/fpo/orders",
     icon: Package,
   },
   {
-    name: "Profile",
+    key: "nav.profile",
     href: "/fpo/profile",
     icon: Building2,
   },
@@ -69,7 +71,18 @@ export default function FpoLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { authUser, logout } = useI18n();
+  const orgName = authUser?.role === "FPO" && authUser.fullName ? authUser.fullName : "Kisan Samruddhi FPO";
+  const t = useTranslations("fpo.layout");
+  const tCommon = useTranslations("common");
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileMenuOpen(false);
+    router.push("/login");
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -88,7 +101,7 @@ export default function FpoLayout({
           <Link href="/" className="flex items-center">
             <Image 
               src="/kisan_nexus_sidebar_image.png" 
-              alt="Kisan Nexus Logo" 
+              alt={tCommon("logoAlt")} 
               width={561}
               height={260}
               priority
@@ -99,8 +112,8 @@ export default function FpoLayout({
             type="button"
             className="group rounded-xl p-2 text-slate-500 hover:text-green-700 hover:bg-green-50 active:scale-95 transition-all duration-200 lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
-            aria-label="Close sidebar panel"
-            title="Close sidebar"
+            aria-label={tCommon("navigation.closeSidebarPanel")}
+            title={tCommon("navigation.closeSidebarTitle")}
           >
             <PanelLeftClose className="h-5 w-5 transition-transform duration-200 group-hover:-translate-x-0.5" />
           </button>
@@ -127,7 +140,7 @@ export default function FpoLayout({
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                <span>{item.name}</span>
+                <span>{t(item.key)}</span>
               </Link>
             );
           })}
@@ -140,7 +153,7 @@ export default function FpoLayout({
               className="flex items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700"
             >
               <Plus className="h-4 w-4" />
-              New Aggregation
+              {t("nav.newAggregation")}
             </Link>
           </div>
         </nav>
@@ -149,20 +162,21 @@ export default function FpoLayout({
         <div className="border-t border-slate-200 p-4">
           <div className="mb-3 rounded-xl bg-slate-50 p-3">
             <p className="text-xs font-medium text-slate-500">
-              Organization
+              {t("organizationLabel")}
             </p>
 
             <p className="mt-1 truncate text-sm font-semibold text-slate-900">
-              Kisan Samruddhi FPO
+              {orgName}
             </p>
           </div>
 
           <button
             type="button"
+            onClick={handleLogout}
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
           >
             <LogOut className="h-5 w-5" />
-            Logout
+            {tCommon("navigation.logout")}
           </button>
         </div>
       </aside>
@@ -177,7 +191,7 @@ export default function FpoLayout({
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               className="rounded-lg p-2 -ml-1 text-slate-700 hover:bg-slate-100 lg:hidden"
-              aria-label="Open navigation menu"
+              aria-label={tCommon("navigation.openNavMenu")}
             >
               <Menu className="h-6 w-6" />
             </button>
@@ -185,7 +199,7 @@ export default function FpoLayout({
             <Link href="/" className="flex items-center gap-2.5">
               <Image 
                 src="/kisan_nexus_web_logo.png" 
-                alt="Kisan Nexus Logo" 
+                alt={tCommon("logoAlt")} 
                 width={36}
                 height={36}
                 style={{ width: "auto" }}
@@ -193,21 +207,22 @@ export default function FpoLayout({
               />
               <div>
                 <p className="text-base font-bold leading-none text-slate-900">
-                  Kisan Nexus
+                  {tCommon("brandName")}
                 </p>
                 <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-green-700">
-                  FPO Dashboard
+                  {t("dashboardTitle")}
                 </p>
               </div>
             </Link>
           </div>
 
-          {/* Right: notification option */}
-          <div className="flex items-center gap-3">
+          {/* Right: language switcher & notification option */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <LanguageSwitcher variant="light" />
             <button
               type="button"
               className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 transition"
-              aria-label="Notifications"
+              aria-label={tCommon("navigation.notifications")}
             >
               <Bell className="h-5 w-5" />
               <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-emerald-500" />

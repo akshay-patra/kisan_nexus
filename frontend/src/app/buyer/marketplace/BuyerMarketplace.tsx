@@ -23,6 +23,7 @@ import {
   ChevronDown,
   CheckCircle2,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 type Product = {
   id: number;
@@ -125,13 +126,19 @@ export default function BuyerMarketplace() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [sortBy, setSortBy] = useState("match");
+  const { formatQuantity, translateCategory, translateProduce, translateQuality } = useI18n();
+  const t = useTranslations("buyer.marketplace");
+  const tCommon = useTranslations("common");
 
   const filteredProducts = useMemo(() => {
+    const query = search.trim().toLowerCase();
     const filtered = products.filter((product) => {
       const matchesSearch =
-        product.name.toLowerCase().includes(search.toLowerCase()) ||
-        product.supplier.toLowerCase().includes(search.toLowerCase()) ||
-        product.location.toLowerCase().includes(search.toLowerCase());
+        !query ||
+        product.name.toLowerCase().includes(query) ||
+        translateProduce(product.name).toLowerCase().includes(query) ||
+        product.supplier.toLowerCase().includes(query) ||
+        product.location.toLowerCase().includes(query);
 
       const matchesCategory =
         category === "All" || product.category === category;
@@ -150,7 +157,7 @@ export default function BuyerMarketplace() {
 
       return b.matchScore - a.matchScore;
     });
-  }, [search, category, sortBy]);
+  }, [search, category, sortBy, translateProduce]);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -160,16 +167,15 @@ export default function BuyerMarketplace() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="text-sm font-medium text-green-600">
-                Buyer Marketplace
+                {t("eyebrow")}
               </p>
 
               <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-                Find fresh produce
+                {t("heading")}
               </h1>
 
               <p className="mt-1 text-sm text-slate-500">
-                Discover verified farmers and FPOs matched to your procurement
-                needs.
+                {t("subtitle")}
               </p>
             </div>
 
@@ -178,7 +184,7 @@ export default function BuyerMarketplace() {
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700"
             >
               <ShoppingCart className="h-4 w-4" />
-              Create Requirement
+              {t("createRequirement")}
             </Link>
           </div>
         </div>
@@ -195,7 +201,7 @@ export default function BuyerMarketplace() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search produce, supplier or location..."
+                placeholder={t("searchPlaceholder")}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-12 pr-4 text-sm outline-none transition focus:border-green-500 focus:bg-white"
               />
             </div>
@@ -214,7 +220,7 @@ export default function BuyerMarketplace() {
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
-                  {item}
+                  {translateCategory(item)}
                 </button>
               ))}
             </div>
@@ -225,9 +231,9 @@ export default function BuyerMarketplace() {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-4 pr-10 text-sm font-medium text-slate-700 outline-none"
               >
-                <option value="match">Best Match</option>
-                <option value="price">Lowest Price</option>
-                <option value="quantity">Highest Quantity</option>
+                <option value="match">{t("sort.bestMatch")}</option>
+                <option value="price">{t("sort.lowestPrice")}</option>
+                <option value="quantity">{t("sort.highestQuantity")}</option>
               </select>
 
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -244,12 +250,11 @@ export default function BuyerMarketplace() {
 
             <div>
               <h2 className="font-semibold text-green-900">
-                Smart Matching is active
+                {t("aiBannerTitle")}
               </h2>
 
               <p className="mt-1 text-sm leading-6 text-green-800">
-                Results are ranked using price, distance, quantity, quality
-                and delivery suitability.
+                {t("aiBannerDescription")}
               </p>
             </div>
           </div>
@@ -259,11 +264,11 @@ export default function BuyerMarketplace() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Available Produce
+              {t("resultsTitle")}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              {filteredProducts.length} listings available
+              {t("listingsAvailable", { count: filteredProducts.length })}
             </p>
           </div>
         </div>
@@ -273,11 +278,11 @@ export default function BuyerMarketplace() {
             <Package className="mx-auto h-10 w-10 text-slate-400" />
 
             <h3 className="mt-4 font-semibold text-slate-900">
-              No produce found
+              {t("emptyTitle")}
             </h3>
 
             <p className="mt-1 text-sm text-slate-500">
-              Try another product, supplier or category.
+              {t("emptySubtitle")}
             </p>
           </div>
         ) : (
@@ -300,7 +305,7 @@ export default function BuyerMarketplace() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h3 className="font-bold text-slate-900">
-                        {product.name}
+                        {translateProduce(product.name)}
                       </h3>
 
                       <div className="mt-1 flex items-center gap-1 text-sm text-slate-500">
@@ -314,7 +319,7 @@ export default function BuyerMarketplace() {
 
                     <div className="rounded-lg bg-green-50 px-2.5 py-1.5 text-center">
                       <p className="text-[10px] font-medium uppercase text-green-600">
-                        Match
+                        {t("cardMatch")}
                       </p>
                       <p className="font-bold text-green-700">
                         {product.matchScore}%
@@ -326,26 +331,26 @@ export default function BuyerMarketplace() {
                     <div className="flex items-center justify-between text-sm">
                       <span className="flex items-center gap-2 text-slate-500">
                         <Package className="h-4 w-4" />
-                        Available
+                        {t("cardAvailable")}
                       </span>
 
                       <span className="font-semibold text-slate-800">
-                        {product.quantity}
+                        {formatQuantity(product.quantity)}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-slate-500">Quality</span>
+                      <span className="text-slate-500">{t("cardQuality")}</span>
 
                       <span className="font-medium text-slate-800">
-                        {product.quality}
+                        {translateQuality(product.quality)}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between text-sm">
                       <span className="flex items-center gap-2 text-slate-500">
                         <MapPin className="h-4 w-4" />
-                        Location
+                        {t("cardLocation")}
                       </span>
 
                       <span className="max-w-45 truncate text-right font-medium text-slate-800">
@@ -356,22 +361,22 @@ export default function BuyerMarketplace() {
                     <div className="flex items-center justify-between text-sm">
                       <span className="flex items-center gap-2 text-slate-500">
                         <Star className="h-4 w-4" />
-                        Supplier rating
+                        {t("cardSupplierRating")}
                       </span>
 
                       <span className="font-medium text-slate-800">
-                        {product.rating}/5
+                        {tCommon("units.outOfFive", { rating: product.rating })}
                       </span>
                     </div>
                   </div>
 
                   <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-4">
                     <div>
-                      <p className="text-xs text-slate-500">Price</p>
+                      <p className="text-xs text-slate-500">{t("cardPrice")}</p>
                       <p className="text-xl font-bold text-slate-900">
                         ₹{product.price}
                         <span className="text-xs font-normal text-slate-500">
-                          /kg
+                          {tCommon("units.perKg")}
                         </span>
                       </p>
                     </div>
@@ -380,7 +385,7 @@ export default function BuyerMarketplace() {
                       type="button"
                       className="rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-green-700"
                     >
-                      View Details
+                      {tCommon("actions.viewDetails")}
                     </button>
                   </div>
                 </div>

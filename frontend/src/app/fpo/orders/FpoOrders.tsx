@@ -16,6 +16,7 @@ import {
   Package,
   Truck,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const orders = [
   {
@@ -65,29 +66,33 @@ const steps = [
 ];
 
 export default function FpoOrders() {
+  const { formatDate, formatQuantity, translateProduce, translateStatus } = useI18n();
+  const t = useTranslations("fpo.orders");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="px-6 py-6 lg:px-8">
           <p className="text-sm font-medium text-green-600">
-            FPO Operations
+            {t("eyebrow")}
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-            Buyer Orders
+            {t("heading")}
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Coordinate orders from buyer confirmation to final delivery.
+            {t("subtitle")}
           </p>
         </div>
       </header>
 
       <div className="space-y-5 px-6 py-6 lg:px-8">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label="Total Orders" value="32" />
-          <Stat label="Active Orders" value="14" />
-          <Stat label="Delivered" value="18" />
+          <Stat label={t("totalOrders")} value="32" />
+          <Stat label={t("activeOrders")} value="14" />
+          <Stat label={t("deliveredOrders")} value="18" />
         </div>
 
         {orders.map((order) => {
@@ -114,31 +119,31 @@ export default function FpoOrders() {
                     </div>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      {order.product} · {order.quantity}
+                      {translateProduce(order.product)} · {formatQuantity(order.quantity)}
                     </p>
 
                     <p className="mt-1 text-sm text-slate-600">
-                      Buyer: {order.buyer}
+                      {t("buyerPrefix", { buyer: order.buyer })}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-5 sm:flex">
                   <Metric
-                    label="Order Value"
+                    label={t("orderValue")}
                     value={order.value}
                   />
 
                   <Metric
-                    label="Delivery"
-                    value={order.delivery}
+                    label={tCommon("fields.delivery")}
+                    value={formatDate(order.delivery)}
                   />
                 </div>
               </div>
 
               <div className="p-6">
                 <p className="text-sm font-semibold text-slate-900">
-                  Order Lifecycle
+                  {t("orderLifecycle")}
                 </p>
 
                 <div className="mt-6 overflow-x-auto">
@@ -173,7 +178,7 @@ export default function FpoOrders() {
                                   : "text-slate-400"
                               }`}
                             >
-                              {step}
+                              {translateStatus(step)}
                             </p>
                           </div>
 
@@ -198,8 +203,8 @@ export default function FpoOrders() {
 
                     <p className="text-sm text-slate-700">
                       {order.status === "DELIVERED"
-                        ? "Order successfully delivered."
-                        : "FPO coordination required for the next stage."}
+                        ? t("deliveredMsg")
+                        : t("coordinationMsg")}
                     </p>
                   </div>
 
@@ -207,7 +212,7 @@ export default function FpoOrders() {
                     type="button"
                     className="rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
                   >
-                    Manage Order
+                    {t("manageOrder")}
                   </button>
                 </div>
               </div>
@@ -256,6 +261,7 @@ function Metric({
 }
 
 function Status({ status }: { status: string }) {
+  const { translateStatus } = useI18n();
   const styles: Record<string, string> = {
     PENDING: "bg-slate-100 text-slate-600",
     CONFIRMED: "bg-amber-50 text-amber-700",
@@ -268,7 +274,7 @@ function Status({ status }: { status: string }) {
     <span
       className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${styles[status]}`}
     >
-      {status}
+      {translateStatus(status)}
     </span>
   );
 }

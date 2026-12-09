@@ -21,6 +21,7 @@ import {
   Plus,
   Sparkles,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const requirements = [
   {
@@ -66,21 +67,25 @@ const requirements = [
 ];
 
 export default function BuyerRequirements() {
+  const { formatDate, formatQuantity, translateProduce, translateQuality, translateStatus } = useI18n();
+  const t = useTranslations("buyer.requirements");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="flex flex-col gap-4 px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <div>
             <p className="text-sm font-medium text-green-600">
-              Procurement
+              {t("eyebrow")}
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-              My Requirements
+              {t("heading")}
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Manage your active and previous procurement requirements.
+              {t("subtitle")}
             </p>
           </div>
 
@@ -89,7 +94,7 @@ export default function BuyerRequirements() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700"
           >
             <Plus className="h-4 w-4" />
-            New Requirement
+            {t("newRequirement")}
           </Link>
         </div>
       </header>
@@ -98,19 +103,19 @@ export default function BuyerRequirements() {
         {/* Summary */}
         <div className="grid gap-4 sm:grid-cols-3">
           <SummaryCard
-            label="Total Requirements"
+            label={t("summaryTotal")}
             value="8"
             icon={<Package className="h-5 w-5" />}
           />
 
           <SummaryCard
-            label="Active"
+            label={t("summaryActive")}
             value="5"
             icon={<Clock3 className="h-5 w-5" />}
           />
 
           <SummaryCard
-            label="Matched"
+            label={t("summaryMatched")}
             value="24"
             icon={<Sparkles className="h-5 w-5" />}
           />
@@ -132,7 +137,7 @@ export default function BuyerRequirements() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-bold text-slate-900">
-                        {requirement.product}
+                        {translateProduce(requirement.product)}
                       </h2>
 
                       <span
@@ -142,12 +147,12 @@ export default function BuyerRequirements() {
                             : "bg-blue-50 text-blue-700"
                         }`}
                       >
-                        {requirement.status}
+                        {translateStatus(requirement.status)}
                       </span>
                     </div>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      Requirement #{requirement.id}
+                      {t("requirementNumber", { id: requirement.id })}
                     </p>
                   </div>
                 </div>
@@ -157,38 +162,38 @@ export default function BuyerRequirements() {
                     href="/buyer/marketplace"
                     className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    View Matches
+                    {t("viewMatches")}
                   </Link>
 
                   <button
                     type="button"
                     className="rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
                   >
-                    Details
+                    {tCommon("actions.details")}
                   </button>
                 </div>
               </div>
 
               <div className="mt-6 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
                 <Detail
-                  label="Quantity"
-                  value={requirement.quantity}
+                  label={tCommon("fields.quantity")}
+                  value={formatQuantity(requirement.quantity)}
                 />
 
                 <Detail
-                  label="Quality"
-                  value={requirement.quality}
+                  label={tCommon("fields.quality")}
+                  value={translateQuality(requirement.quality)}
                 />
 
                 <Detail
-                  label="Location"
+                  label={tCommon("fields.location")}
                   value={requirement.location}
                   icon={<MapPin className="h-4 w-4" />}
                 />
 
                 <Detail
-                  label="Required By"
-                  value={requirement.requiredBy}
+                  label={t("requiredBy")}
+                  value={formatDate(requirement.requiredBy)}
                   icon={<CalendarDays className="h-4 w-4" />}
                 />
               </div>
@@ -198,7 +203,7 @@ export default function BuyerRequirements() {
                   <Sparkles className="h-4 w-4 text-green-600" />
 
                   <p className="text-sm font-medium text-green-900">
-                    {requirement.matches} Smart Matches available
+                    {t("matchesAvailable", { count: requirement.matches })}
                   </p>
                 </div>
 
@@ -206,7 +211,7 @@ export default function BuyerRequirements() {
                   href="/buyer/marketplace"
                   className="inline-flex items-center gap-1 text-sm font-semibold text-green-700"
                 >
-                  Explore matches
+                  {t("exploreMatches")}
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
               </div>

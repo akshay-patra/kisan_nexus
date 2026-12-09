@@ -16,48 +16,53 @@ import {
   Package,
   Sparkles,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const matches = [
   {
     product: "Tomato",
     quantity: "500 kg",
-    buyer: "Bulk Buyer",
+    buyerKey: "sampleBuyers.bulk",
     location: "Pune, Maharashtra",
     price: "₹24/kg",
     score: 94,
-    reason: "Strong price and quantity fit",
+    reasonKey: "sampleReasons.priceQuantity",
   },
   {
     product: "Onion",
     quantity: "400 kg",
-    buyer: "Retail Buyer",
+    buyerKey: "sampleBuyers.retail",
     location: "Solapur, Maharashtra",
     price: "₹28/kg",
     score: 89,
-    reason: "Very close pickup location",
+    reasonKey: "sampleReasons.closePickup",
   },
   {
     product: "Potato",
     quantity: "340 kg",
-    buyer: "Wholesale Buyer",
+    buyerKey: "sampleBuyers.wholesale",
     location: "Pune, Maharashtra",
     price: "₹21/kg",
     score: 82,
-    reason: "Good quality and delivery fit",
+    reasonKey: "sampleReasons.qualityDelivery",
   },
 ];
 
 export default function FarmerMatches() {
+  const { formatCurrencyUnit, formatQuantity, translateProduce } = useI18n();
+  const t = useTranslations("farmer.matches");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
 
       <div>
         <h1 className="text-3xl font-bold tracking-tight">
-          Smart Matches
+          {t("heading")}
         </h1>
 
         <p className="mt-2 text-sm text-slate-500">
-          Buyer opportunities matched with your available supply.
+          {t("subtitle")}
         </p>
       </div>
 
@@ -72,12 +77,11 @@ export default function FarmerMatches() {
 
           <div>
             <h2 className="font-semibold">
-              How Smart Matching works
+              {t("howItWorksTitle")}
             </h2>
 
             <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
-              Kisan Nexus considers price, distance, quantity, quality and
-              delivery requirements to identify relevant buyer opportunities.
+              {t("howItWorksDescription")}
             </p>
           </div>
 
@@ -86,21 +90,21 @@ export default function FarmerMatches() {
         <div className="mt-6 grid gap-3 sm:grid-cols-5">
 
           {[
-            ["30%", "Price"],
-            ["25%", "Distance"],
-            ["20%", "Quantity"],
-            ["15%", "Quality"],
-            ["10%", "Delivery"],
-          ].map(([weight, label]) => (
+            ["30%", "weights.price"],
+            ["25%", "weights.distance"],
+            ["20%", "weights.quantity"],
+            ["15%", "weights.quality"],
+            ["10%", "weights.delivery"],
+          ].map(([weight, labelKey]) => (
             <div
-              key={label}
+              key={labelKey}
               className="rounded-xl bg-white/5 p-3"
             >
               <p className="font-bold text-emerald-300">
                 {weight}
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                {label}
+                {t(labelKey)}
               </p>
             </div>
           ))}
@@ -113,7 +117,7 @@ export default function FarmerMatches() {
 
         {matches.map((match) => (
           <div
-            key={`${match.product}-${match.buyer}`}
+            key={`${match.product}-${match.buyerKey}`}
             className="rounded-2xl border border-slate-200 bg-white p-6"
           >
 
@@ -128,16 +132,16 @@ export default function FarmerMatches() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-semibold">
-                      {match.product}
+                      {translateProduce(match.product)}
                     </h2>
 
                     <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                      {match.quantity}
+                      {formatQuantity(match.quantity)}
                     </span>
                   </div>
 
                   <p className="mt-2 text-sm text-slate-500">
-                    {match.buyer}
+                    {t(match.buyerKey)}
                   </p>
 
                   <div className="mt-2 flex items-center gap-1 text-xs text-slate-400">
@@ -152,7 +156,7 @@ export default function FarmerMatches() {
 
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-slate-500">
-                    Match score
+                    {t("matchScore")}
                   </span>
 
                   <span className="font-bold text-emerald-700">
@@ -168,7 +172,7 @@ export default function FarmerMatches() {
                 </div>
 
                 <p className="mt-2 text-xs text-slate-500">
-                  {match.reason}
+                  {t(match.reasonKey)}
                 </p>
 
               </div>
@@ -176,11 +180,11 @@ export default function FarmerMatches() {
               <div className="lg:w-32">
 
                 <p className="text-lg font-bold">
-                  {match.price}
+                  {formatCurrencyUnit(match.price)}
                 </p>
 
                 <p className="text-xs text-slate-400">
-                  Buyer offer
+                  {t("buyerOffer")}
                 </p>
 
               </div>
@@ -189,7 +193,7 @@ export default function FarmerMatches() {
                 type="button"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#12372A] px-5 py-3 text-sm font-semibold text-white"
               >
-                View
+                {tCommon("actions.view")}
                 <ArrowRight className="h-4 w-4" />
               </button>
 
@@ -201,7 +205,7 @@ export default function FarmerMatches() {
       </div>
 
       <p className="mt-5 text-center text-xs text-slate-400">
-        Match scores shown are prototype/demo estimates.
+        {t("prototypeDisclaimer")}
       </p>
 
     </div>

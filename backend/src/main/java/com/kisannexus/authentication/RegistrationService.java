@@ -5,6 +5,7 @@ import com.kisannexus.authentication.otp.OtpPurpose;
 import com.kisannexus.authentication.otp.OtpRepository;
 import com.kisannexus.authentication.otp.OtpVerification;
 import com.kisannexus.common.enums.UserRole;
+import com.kisannexus.common.i18n.LanguageSupport;
 import com.kisannexus.users.User;
 import com.kisannexus.users.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -88,6 +89,21 @@ public class RegistrationService {
         user.setActive(true);
         user.setMobileVerified(true);
         user.setEmailVerified(false);
+
+        String requestedLanguage = request.getPreferredLanguage();
+        if (requestedLanguage != null && !requestedLanguage.isBlank()) {
+            String normalized = LanguageSupport.normalizeOrNull(requestedLanguage);
+            if (normalized == null) {
+                throw new IllegalArgumentException(
+                        "Invalid language preference. Supported values: en, hi, mr"
+                );
+            }
+            user.setPreferredLanguage(normalized);
+            user.setLanguagePreferenceExplicit(true);
+        } else {
+            user.setPreferredLanguage(LanguageSupport.DEFAULT_LANGUAGE);
+            user.setLanguagePreferenceExplicit(false);
+        }
 
         return userRepository.save(user);
     }

@@ -9,6 +9,7 @@ public class RegistrationResponse {
     private String mobileNumber;
     private String email;
     private UserRole role;
+    private String preferredLanguage;
     private String message;
 
     public RegistrationResponse() {
@@ -20,11 +21,22 @@ public class RegistrationResponse {
                                 String email,
                                 UserRole role,
                                 String message) {
+        this(id, fullName, mobileNumber, email, role, "en", message);
+    }
+
+    public RegistrationResponse(Long id,
+                                String fullName,
+                                String mobileNumber,
+                                String email,
+                                UserRole role,
+                                String preferredLanguage,
+                                String message) {
         this.id = id;
         this.fullName = fullName;
         this.mobileNumber = mobileNumber;
         this.email = email;
         this.role = role;
+        this.preferredLanguage = preferredLanguage;
         this.message = message;
     }
 
@@ -46,6 +58,10 @@ public class RegistrationResponse {
 
     public UserRole getRole() {
         return role;
+    }
+
+    public String getPreferredLanguage() {
+        return preferredLanguage;
     }
 
     public String getMessage() {

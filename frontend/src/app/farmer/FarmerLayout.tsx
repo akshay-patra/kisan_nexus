@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useState } from "react";
 import {
@@ -19,35 +19,37 @@ import {
   UserCircle,
   Users,
 } from "lucide-react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const navigation = [
   {
-    label: "Overview",
+    key: "nav.overview",
     href: "/farmer/dashboard",
     icon: LayoutDashboard,
   },
   {
-    label: "My Supply",
+    key: "nav.mySupply",
     href: "/farmer/supply",
     icon: Package,
   },
   {
-    label: "Add Supply",
+    key: "nav.addSupply",
     href: "/farmer/supply/add",
     icon: PlusCircle,
   },
   {
-    label: "Matches",
+    key: "nav.matches",
     href: "/farmer/matches",
     icon: Sparkles,
   },
   {
-    label: "Orders",
+    key: "nav.orders",
     href: "/farmer/orders",
     icon: ShoppingBag,
   },
   {
-    label: "Profile",
+    key: "nav.profile",
     href: "/farmer/profile",
     icon: UserCircle,
   },
@@ -59,7 +61,18 @@ export default function FarmerLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { authUser, logout } = useI18n();
+  const displayName = authUser?.fullName || "Ramesh Patil";
+  const t = useTranslations("farmer.layout");
+  const tCommon = useTranslations("common");
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileMenuOpen(false);
+    router.push("/login");
+  };
 
   return (
     <div className="min-h-screen bg-[#F7FAF5] text-slate-900">
@@ -80,7 +93,7 @@ export default function FarmerLayout({
           <Link href="/" className="flex items-center">
             <Image 
               src="/kisan_nexus_sidebar_image.png" 
-              alt="Kisan Nexus Logo" 
+              alt={tCommon("logoAlt")} 
               width={561}
               height={260}
               priority
@@ -91,8 +104,8 @@ export default function FarmerLayout({
             type="button"
             className="group rounded-xl p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 active:scale-95 transition-all duration-200 lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
-            aria-label="Close sidebar panel"
-            title="Close sidebar"
+            aria-label={tCommon("navigation.closeSidebarPanel")}
+            title={tCommon("navigation.closeSidebarTitle")}
           >
             <PanelLeftClose className="h-5 w-5 transition-transform duration-200 group-hover:-translate-x-0.5" />
           </button>
@@ -102,7 +115,7 @@ export default function FarmerLayout({
         <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-6">
 
           <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Workspace
+            {tCommon("navigation.workspace")}
           </p>
 
           {navigation.map((item) => {
@@ -126,7 +139,7 @@ export default function FarmerLayout({
                 }`}
               >
                 <Icon className="h-4.5 w-4.5" />
-                {item.label}
+                {t(item.key)}
               </Link>
             );
           })}
@@ -134,7 +147,7 @@ export default function FarmerLayout({
           <div className="my-6 border-t border-slate-100" />
 
           <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Support
+            {tCommon("navigation.support")}
           </p>
 
           <Link
@@ -142,7 +155,7 @@ export default function FarmerLayout({
             className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
           >
             <Users className="h-4.5 w-4.5" />
-            Kisan Nexus Home
+            {tCommon("navigation.home")}
           </Link>
 
           <button
@@ -150,7 +163,7 @@ export default function FarmerLayout({
             className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
           >
             <Settings className="h-4.5 w-4.5" />
-            Settings
+            {tCommon("navigation.settings")}
           </button>
         </nav>
 
@@ -164,14 +177,19 @@ export default function FarmerLayout({
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-900">
-                Ramesh Patil
+                {displayName}
               </p>
               <p className="text-xs text-slate-500">
-                Farmer
+                {tCommon("roles.farmer")}
               </p>
             </div>
 
-            <button type="button" title="Logout">
+            <button
+              type="button"
+              onClick={handleLogout}
+              title={tCommon("navigation.logout")}
+              aria-label={tCommon("navigation.logout")}
+            >
               <LogOut className="h-4 w-4 text-slate-400 hover:text-red-600" />
             </button>
 
@@ -191,7 +209,7 @@ export default function FarmerLayout({
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               className="rounded-lg p-2 -ml-1 text-slate-700 hover:bg-slate-100 lg:hidden"
-              aria-label="Open navigation menu"
+              aria-label={tCommon("navigation.openNavMenu")}
             >
               <Menu className="h-6 w-6" />
             </button>
@@ -200,7 +218,7 @@ export default function FarmerLayout({
             <Link href="/" className="flex items-center gap-2.5">
               <Image 
                 src="/kisan_nexus_web_logo.png" 
-                alt="Kisan Nexus Logo" 
+                alt={tCommon("logoAlt")} 
                 width={36}
                 height={36}
                 style={{ width: "auto" }}
@@ -208,21 +226,22 @@ export default function FarmerLayout({
               />
               <div>
                 <p className="text-base font-bold leading-none text-slate-900">
-                  Kisan Nexus
+                  {tCommon("brandName")}
                 </p>
                 <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
-                  Farmer Dashboard
+                  {t("dashboardTitle")}
                 </p>
               </div>
             </Link>
           </div>
 
-          {/* Right: notification option, desktop profile */}
-          <div className="flex items-center gap-3">
+          {/* Right: language switcher, notification option, desktop profile */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <LanguageSwitcher variant="light" />
             <button
               type="button"
               className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 transition"
-              aria-label="Notifications"
+              aria-label={tCommon("navigation.notifications")}
             >
               <Bell className="h-5 w-5" />
               <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-emerald-500" />
@@ -234,8 +253,8 @@ export default function FarmerLayout({
               </div>
 
               <div>
-                <p className="text-sm font-semibold">Ramesh Patil</p>
-                <p className="text-xs text-slate-500">Farmer</p>
+                <p className="text-sm font-semibold">{displayName}</p>
+                <p className="text-xs text-slate-500">{tCommon("roles.farmer")}</p>
               </div>
 
               <ChevronDown className="h-4 w-4 text-slate-400" />

@@ -20,6 +20,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const contributions = [
   {
@@ -46,20 +47,24 @@ const contributions = [
 ];
 
 export default function FpoAggregation() {
+  const { formatCurrencyUnit, formatQuantity, translateProduce, translateQuality, translateStatus } = useI18n();
+  const t = useTranslations("fpo.aggregation");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="px-6 py-6 lg:px-8">
           <p className="text-sm font-medium text-green-600">
-            Supply Coordination
+            {t("eyebrow")}
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-            Supply Aggregation
+            {t("heading")}
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Combine fragmented farmer supply into buyer-ready volumes.
+            {t("subtitle")}
           </p>
         </div>
       </header>
@@ -74,17 +79,17 @@ export default function FpoAggregation() {
                   <Layers3 className="h-5 w-5 text-green-600" />
 
                   <h2 className="text-lg font-bold text-green-900">
-                    Aggregation #AGG-2026-024
+                    {t("cardTitle", { id: "AGG-2026-024" })}
                   </h2>
                 </div>
 
                 <p className="mt-1 text-sm text-green-800">
-                  Tomatoes · Buyer requirement #REQ-1048
+                  {t("cardSubtitle", { product: translateProduce("Tomatoes"), reqId: "REQ-1048" })}
                 </p>
               </div>
 
               <span className="rounded-full bg-green-600 px-3 py-1.5 text-xs font-bold text-white">
-                READY FOR MATCH
+                {translateStatus("READY FOR MATCH")}
               </span>
             </div>
           </div>
@@ -94,25 +99,25 @@ export default function FpoAggregation() {
             <div className="grid gap-4 lg:grid-cols-3">
               <div className="rounded-xl border border-slate-200 p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Farmer Contributions
+                  {t("farmerContributions")}
                 </p>
 
                 <p className="mt-2 text-3xl font-bold text-slate-900">
-                  1,000 kg
+                  {formatQuantity("1,000 kg")}
                 </p>
 
                 <p className="mt-1 text-sm text-slate-500">
-                  From 3 farmers
+                  {t("fromFarmers", { count: 3 })}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Buyer Requirement
+                  {t("buyerRequirement")}
                 </p>
 
                 <p className="mt-2 text-3xl font-bold text-slate-900">
-                  1,000 kg
+                  {formatQuantity("1,000 kg")}
                 </p>
 
                 <p className="mt-1 text-sm text-slate-500">
@@ -122,7 +127,7 @@ export default function FpoAggregation() {
 
               <div className="rounded-xl border border-green-200 bg-green-50 p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-green-700">
-                  Smart Match
+                  {t("smartMatch")}
                 </p>
 
                 <p className="mt-2 text-3xl font-bold text-green-700">
@@ -130,7 +135,7 @@ export default function FpoAggregation() {
                 </p>
 
                 <p className="mt-1 text-sm text-green-700">
-                  Complete quantity match
+                  {t("completeQuantityMatch")}
                 </p>
               </div>
             </div>
@@ -140,11 +145,11 @@ export default function FpoAggregation() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-bold text-slate-900">
-                    Farmer Contributions
+                    {t("farmerContributions")}
                   </h3>
 
                   <p className="mt-1 text-sm text-slate-500">
-                    Supply selected for this aggregation.
+                    {t("contributionsSubtitle")}
                   </p>
                 </div>
 
@@ -153,7 +158,7 @@ export default function FpoAggregation() {
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <Plus className="h-4 w-4" />
-                  Add Farmer
+                  {t("addFarmer")}
                 </button>
               </div>
 
@@ -161,11 +166,11 @@ export default function FpoAggregation() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      <th className="px-5 py-4">Farmer</th>
-                      <th className="px-5 py-4">Location</th>
-                      <th className="px-5 py-4">Quantity</th>
-                      <th className="px-5 py-4">Quality</th>
-                      <th className="px-5 py-4">Price</th>
+                      <th className="px-5 py-4">{t("columns.farmer")}</th>
+                      <th className="px-5 py-4">{t("columns.location")}</th>
+                      <th className="px-5 py-4">{t("columns.quantity")}</th>
+                      <th className="px-5 py-4">{t("columns.quality")}</th>
+                      <th className="px-5 py-4">{t("columns.price")}</th>
                     </tr>
                   </thead>
 
@@ -184,17 +189,17 @@ export default function FpoAggregation() {
                         </td>
 
                         <td className="px-5 py-4 font-semibold text-slate-800">
-                          {item.quantity}
+                          {formatQuantity(item.quantity)}
                         </td>
 
                         <td className="px-5 py-4">
                           <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-                            {item.quality}
+                            {translateQuality(item.quality)}
                           </span>
                         </td>
 
                         <td className="px-5 py-4 font-semibold text-slate-800">
-                          {item.price}
+                          {formatCurrencyUnit(item.price)}
                         </td>
                       </tr>
                     ))}
@@ -208,23 +213,23 @@ export default function FpoAggregation() {
               <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
                 <FlowItem
                   icon={<Users className="h-5 w-5" />}
-                  title="3 Farmers"
-                  subtitle="Fragmented supply"
+                  title={t("flow.farmersTitle", { count: 3 })}
+                  subtitle={t("flow.farmersSubtitle")}
                 />
 
                 <ArrowRight className="hidden h-6 w-6 text-slate-500 md:block" />
 
                 <FlowItem
                   icon={<Layers3 className="h-5 w-5" />}
-                  title="1,000 kg"
-                  subtitle="Aggregated supply"
+                  title={formatQuantity("1,000 kg")}
+                  subtitle={t("flow.aggregatedSubtitle")}
                 />
 
                 <ArrowRight className="hidden h-6 w-6 text-slate-500 md:block" />
 
                 <FlowItem
                   icon={<Package className="h-5 w-5" />}
-                  title="Buyer Ready"
+                  title={t("flow.buyerReadyTitle")}
                   subtitle="FreshMart Retail"
                 />
 
@@ -232,8 +237,8 @@ export default function FpoAggregation() {
 
                 <FlowItem
                   icon={<CheckCircle2 className="h-5 w-5" />}
-                  title="96% Match"
-                  subtitle="Smart Matching"
+                  title={t("flow.matchTitle", { percent: 96 })}
+                  subtitle={t("flow.matchSubtitle")}
                 />
               </div>
             </div>
@@ -244,7 +249,7 @@ export default function FpoAggregation() {
                 type="button"
                 className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Save Draft
+                {tCommon("actions.saveDraft")}
               </button>
 
               <button
@@ -252,7 +257,7 @@ export default function FpoAggregation() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700"
               >
                 <Sparkles className="h-4 w-4" />
-                Publish Aggregated Supply
+                {t("publish")}
               </button>
             </div>
           </div>

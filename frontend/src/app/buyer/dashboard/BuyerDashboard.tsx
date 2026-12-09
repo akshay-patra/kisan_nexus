@@ -14,30 +14,39 @@ import {
   Truck,
   Users,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const stats = [
   {
-    title: "Active Requirements",
+    key: "activeRequirements",
+    titleKey: "stats.activeRequirements",
     value: "8",
-    description: "+2 this week",
+    formatType: "none" as const,
+    descriptionKey: "stats.activeRequirementsDesc",
     icon: ClipboardIcon,
   },
   {
-    title: "Smart Matches",
+    key: "smartMatches",
+    titleKey: "stats.smartMatches",
     value: "24",
-    description: "94% avg. match",
+    formatType: "none" as const,
+    descriptionKey: "stats.smartMatchesDesc",
     icon: CheckCircle2,
   },
   {
-    title: "Active Orders",
+    key: "activeOrders",
+    titleKey: "stats.activeOrders",
     value: "6",
-    description: "3 arriving soon",
+    formatType: "none" as const,
+    descriptionKey: "stats.activeOrdersDesc",
     icon: Package,
   },
   {
-    title: "Total Procurement",
+    key: "totalProcurement",
+    titleKey: "stats.totalProcurement",
     value: "₹4.8L",
-    description: "+18% this month",
+    formatType: "currency" as const,
+    descriptionKey: "stats.totalProcurementDesc",
     icon: TrendingUp,
   },
 ];
@@ -119,6 +128,10 @@ function ClipboardIcon(props: React.ComponentProps<"svg">) {
 }
 
 export default function BuyerDashboard() {
+  const { formatCurrencyUnit, formatDate, formatQuantity, translateProduce } = useI18n();
+  const t = useTranslations("buyer.dashboard");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Header */}
@@ -126,15 +139,15 @@ export default function BuyerDashboard() {
         <div className="flex flex-col gap-4 px-6 py-5 md:flex-row md:items-center md:justify-between lg:px-8">
           <div>
             <p className="text-sm font-medium text-green-600">
-              Buyer Dashboard
+              {t("eyebrow")}
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-              Good morning, Buyer 👋
+              {t("greeting")}
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Manage procurement, discover suppliers and track your orders.
+              {t("subtitle")}
             </p>
           </div>
 
@@ -143,7 +156,7 @@ export default function BuyerDashboard() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700"
           >
             <Plus className="h-4 w-4" />
-            Create Requirement
+            {t("createRequirement")}
           </Link>
         </div>
       </header>
@@ -156,7 +169,7 @@ export default function BuyerDashboard() {
 
             return (
               <div
-                key={stat.title}
+                key={stat.key}
                 className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
               >
                 <div className="flex items-start justify-between">
@@ -168,17 +181,17 @@ export default function BuyerDashboard() {
                 </div>
 
                 <p className="mt-5 text-sm font-medium text-slate-500">
-                  {stat.title}
+                  {t(stat.titleKey)}
                 </p>
 
                 <div className="mt-1 flex items-end gap-2">
                   <p className="text-2xl font-bold text-slate-900">
-                    {stat.value}
+                    {stat.formatType === "currency" ? formatCurrencyUnit(stat.value) : stat.value}
                   </p>
                 </div>
 
                 <p className="mt-1 text-xs font-medium text-green-600">
-                  {stat.description}
+                  {t(stat.descriptionKey)}
                 </p>
               </div>
             );
@@ -196,12 +209,12 @@ export default function BuyerDashboard() {
                   </div>
 
                   <h2 className="text-lg font-bold text-slate-900">
-                    Smart Matches
+                    {t("smartMatchesTitle")}
                   </h2>
                 </div>
 
                 <p className="mt-1 text-sm text-slate-500">
-                  AI-ranked produce matching your procurement needs.
+                  {t("smartMatchesSubtitle")}
                 </p>
               </div>
 
@@ -209,7 +222,7 @@ export default function BuyerDashboard() {
                 href="/buyer/marketplace"
                 className="hidden text-sm font-semibold text-green-600 hover:text-green-700 sm:block"
               >
-                View marketplace →
+                {t("viewMarketplace")}
               </Link>
             </div>
 
@@ -227,7 +240,7 @@ export default function BuyerDashboard() {
 
                       <div>
                         <h3 className="font-semibold text-slate-900">
-                          {item.product}
+                          {translateProduce(item.product)}
                         </h3>
 
                         <p className="mt-1 text-sm text-slate-600">
@@ -235,9 +248,9 @@ export default function BuyerDashboard() {
                         </p>
 
                         <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
-                          <span>{item.quantity}</span>
+                          <span>{formatQuantity(item.quantity)}</span>
                           <span>•</span>
-                          <span>{item.price}</span>
+                          <span>{formatCurrencyUnit(item.price)}</span>
                           <span>•</span>
 
                           <span className="inline-flex items-center gap-1">
@@ -251,7 +264,7 @@ export default function BuyerDashboard() {
                     <div className="flex items-center gap-4">
                       <div className="text-right">
                         <p className="text-xs font-medium text-slate-500">
-                          Match Score
+                          {t("matchScore")}
                         </p>
 
                         <p className="text-lg font-bold text-green-600">
@@ -263,7 +276,7 @@ export default function BuyerDashboard() {
                         href="/buyer/marketplace"
                         className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-green-300 hover:text-green-700"
                       >
-                        View
+                        {tCommon("actions.view")}
                       </Link>
                     </div>
                   </div>
@@ -275,11 +288,11 @@ export default function BuyerDashboard() {
           {/* Quick Actions */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-slate-900">
-              Procurement Center
+              {t("procurementCenterTitle")}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Quickly access your main buying actions.
+              {t("procurementCenterSubtitle")}
             </p>
 
             <div className="mt-6 space-y-3">
@@ -293,10 +306,10 @@ export default function BuyerDashboard() {
 
                 <div>
                   <p className="text-sm font-semibold text-slate-900">
-                    Create Requirement
+                    {t("actionCreateTitle")}
                   </p>
                   <p className="text-xs text-slate-500">
-                    Tell farmers what you need
+                    {t("actionCreateDesc")}
                   </p>
                 </div>
               </Link>
@@ -311,10 +324,10 @@ export default function BuyerDashboard() {
 
                 <div>
                   <p className="text-sm font-semibold text-slate-900">
-                    Browse Marketplace
+                    {t("actionBrowseTitle")}
                   </p>
                   <p className="text-xs text-slate-500">
-                    Find available produce
+                    {t("actionBrowseDesc")}
                   </p>
                 </div>
               </Link>
@@ -329,10 +342,10 @@ export default function BuyerDashboard() {
 
                 <div>
                   <p className="text-sm font-semibold text-slate-900">
-                    Track Orders
+                    {t("actionTrackTitle")}
                   </p>
                   <p className="text-xs text-slate-500">
-                    Monitor your deliveries
+                    {t("actionTrackDesc")}
                   </p>
                 </div>
               </Link>
@@ -345,11 +358,11 @@ export default function BuyerDashboard() {
           <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Recent Orders
+                {t("recentOrdersTitle")}
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Your latest procurement activity.
+                {t("recentOrdersSubtitle")}
               </p>
             </div>
 
@@ -357,7 +370,7 @@ export default function BuyerDashboard() {
               href="/buyer/orders"
               className="text-sm font-semibold text-green-600 hover:text-green-700"
             >
-              View all →
+              {tCommon("actions.viewAllArrow")}
             </Link>
           </div>
 
@@ -366,12 +379,12 @@ export default function BuyerDashboard() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="px-6 py-4">Order</th>
-                  <th className="px-6 py-4">Supplier</th>
-                  <th className="px-6 py-4">Quantity</th>
-                  <th className="px-6 py-4">Amount</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4">Delivery</th>
+                  <th className="px-6 py-4">{t("columns.order")}</th>
+                  <th className="px-6 py-4">{t("columns.supplier")}</th>
+                  <th className="px-6 py-4">{t("columns.quantity")}</th>
+                  <th className="px-6 py-4">{t("columns.amount")}</th>
+                  <th className="px-6 py-4">{t("columns.status")}</th>
+                  <th className="px-6 py-4">{t("columns.delivery")}</th>
                 </tr>
               </thead>
 
@@ -386,7 +399,7 @@ export default function BuyerDashboard() {
                         {order.id}
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
-                        {order.product}
+                        {translateProduce(order.product)}
                       </p>
                     </td>
 
@@ -395,7 +408,7 @@ export default function BuyerDashboard() {
                     </td>
 
                     <td className="px-6 py-5 text-slate-600">
-                      {order.quantity}
+                      {formatQuantity(order.quantity)}
                     </td>
 
                     <td className="px-6 py-5 font-semibold text-slate-900">
@@ -407,7 +420,7 @@ export default function BuyerDashboard() {
                     </td>
 
                     <td className="px-6 py-5 text-slate-600">
-                      {order.date}
+                      {formatDate(order.date)}
                     </td>
                   </tr>
                 ))}
@@ -426,7 +439,7 @@ export default function BuyerDashboard() {
                     </p>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      {order.product}
+                      {translateProduce(order.product)}
                     </p>
                   </div>
 
@@ -435,30 +448,30 @@ export default function BuyerDashboard() {
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <p className="text-xs text-slate-500">Supplier</p>
+                    <p className="text-xs text-slate-500">{t("columns.supplier")}</p>
                     <p className="mt-1 font-medium text-slate-800">
                       {order.supplier}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-slate-500">Amount</p>
+                    <p className="text-xs text-slate-500">{t("columns.amount")}</p>
                     <p className="mt-1 font-semibold text-slate-900">
                       {order.amount}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-slate-500">Quantity</p>
+                    <p className="text-xs text-slate-500">{t("columns.quantity")}</p>
                     <p className="mt-1 text-slate-700">
-                      {order.quantity}
+                      {formatQuantity(order.quantity)}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-slate-500">Delivery</p>
+                    <p className="text-xs text-slate-500">{t("columns.delivery")}</p>
                     <p className="mt-1 text-slate-700">
-                      {order.date}
+                      {formatDate(order.date)}
                     </p>
                   </div>
                 </div>
@@ -475,17 +488,16 @@ export default function BuyerDashboard() {
                 <Users className="h-5 w-5" />
 
                 <p className="text-sm font-semibold text-green-100">
-                  Kisan Nexus Intelligence
+                  {t("intelligenceEyebrow")}
                 </p>
               </div>
 
               <h2 className="mt-2 text-xl font-bold md:text-2xl">
-                Your procurement can save up to 12% through smart aggregation.
+                {t("intelligenceTitle")}
               </h2>
 
               <p className="mt-2 max-w-2xl text-sm leading-6 text-green-100">
-                Kisan Nexus combines farmer supply, buyer requirements and
-                logistics intelligence to help you source efficiently.
+                {t("intelligenceDescription")}
               </p>
             </div>
 
@@ -493,7 +505,7 @@ export default function BuyerDashboard() {
               href="/buyer/requirements/create"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-green-700 transition hover:bg-green-50"
             >
-              Start Buying
+              {t("startBuying")}
               <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
@@ -504,6 +516,7 @@ export default function BuyerDashboard() {
 }
 
 function StatusBadge({ status }: { status: string }) {
+  const { translateStatus } = useI18n();
   const styles = {
     "In Transit": "bg-blue-50 text-blue-700",
     Confirmed: "bg-amber-50 text-amber-700",
@@ -520,7 +533,7 @@ function StatusBadge({ status }: { status: string }) {
       {status === "In Transit" && <Truck className="h-3.5 w-3.5" />}
       {status === "Confirmed" && <Clock3 className="h-3.5 w-3.5" />}
       {status === "Delivered" && <CheckCircle2 className="h-3.5 w-3.5" />}
-      {status}
+      {translateStatus(status)}
     </span>
   );
 }

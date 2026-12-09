@@ -17,13 +17,14 @@ import {
   Package,
   Truck,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const orders = [
   {
     id: "KN-2026-00124",
     product: "Tomato",
     quantity: "500 kg",
-    buyer: "Bulk Buyer",
+    buyerKey: "sampleBuyers.bulk",
     price: "₹24/kg",
     status: "AGGREGATING",
   },
@@ -31,7 +32,7 @@ const orders = [
     id: "KN-2026-00117",
     product: "Onion",
     quantity: "400 kg",
-    buyer: "Retail Buyer",
+    buyerKey: "sampleBuyers.retail",
     price: "₹28/kg",
     status: "DISPATCHED",
   },
@@ -39,7 +40,7 @@ const orders = [
     id: "KN-2026-00098",
     product: "Potato",
     quantity: "340 kg",
-    buyer: "Wholesale Buyer",
+    buyerKey: "sampleBuyers.wholesale",
     price: "₹21/kg",
     status: "DELIVERED",
   },
@@ -54,16 +55,20 @@ const stages = [
 ];
 
 export default function FarmerOrders() {
+  const { formatCurrencyUnit, formatQuantity, translateProduce, translateStatus } = useI18n();
+  const t = useTranslations("farmer.orders");
+  const tMatches = useTranslations("farmer.matches");
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
 
       <div>
         <h1 className="text-3xl font-bold tracking-tight">
-          Orders
+          {t("heading")}
         </h1>
 
         <p className="mt-2 text-sm text-slate-500">
-          Track your matched produce orders from confirmation to delivery.
+          {t("subtitle")}
         </p>
       </div>
 
@@ -92,11 +97,11 @@ export default function FarmerOrders() {
                     </p>
 
                     <h2 className="mt-1 font-semibold">
-                      {order.product} · {order.quantity}
+                      {translateProduce(order.product)} · {formatQuantity(order.quantity)}
                     </h2>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      {order.buyer} · {order.price}
+                      {tMatches(order.buyerKey)} · {formatCurrencyUnit(order.price)}
                     </p>
                   </div>
 
@@ -104,7 +109,7 @@ export default function FarmerOrders() {
 
                 <span className="inline-flex h-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
                   <Truck className="h-3.5 w-3.5" />
-                  {order.status}
+                  {translateStatus(order.status)}
                 </span>
 
               </div>
@@ -154,7 +159,7 @@ export default function FarmerOrders() {
                               : "text-slate-400"
                           }`}
                         >
-                          {stage}
+                          {translateStatus(stage)}
                         </p>
 
                       </div>
@@ -168,7 +173,7 @@ export default function FarmerOrders() {
                 type="button"
                 className="mt-6 flex items-center gap-1 text-sm font-semibold text-emerald-700"
               >
-                View order details
+                {t("viewOrderDetails")}
                 <ChevronRight className="h-4 w-4" />
               </button>
 

@@ -21,30 +21,39 @@ import {
   Users,
   TrendingUp,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const stats = [
   {
-    title: "Member Farmers",
+    key: "memberFarmers",
+    titleKey: "stats.memberFarmers",
     value: "128",
-    description: "+12 this month",
+    formatType: "none" as const,
+    descriptionKey: "stats.memberFarmersDesc",
     icon: Users,
   },
   {
-    title: "Available Supply",
+    key: "availableSupply",
+    titleKey: "stats.availableSupply",
     value: "18.4T",
-    description: "Across 24 listings",
+    formatType: "quantity" as const,
+    descriptionKey: "stats.availableSupplyDesc",
     icon: Layers3,
   },
   {
-    title: "Active Orders",
+    key: "activeOrders",
+    titleKey: "stats.activeOrders",
     value: "14",
-    description: "₹6.8L order value",
+    formatType: "none" as const,
+    descriptionKey: "stats.activeOrdersDesc",
     icon: Package,
   },
   {
-    title: "Farmer Earnings",
+    key: "farmerEarnings",
+    titleKey: "stats.farmerEarnings",
     value: "₹12.4L",
-    description: "+16% this month",
+    formatType: "currency" as const,
+    descriptionKey: "stats.farmerEarningsDesc",
     icon: TrendingUp,
   },
 ];
@@ -107,6 +116,11 @@ const orders = [
 ];
 
 export default function FpoDashboard() {
+  const { authUser, formatCurrencyUnit, formatDate, formatQuantity, translateProduce } = useI18n();
+  const orgShortName = authUser?.role === "FPO" && authUser.fullName ? authUser.fullName : "Kisan Samruddhi";
+  const t = useTranslations("fpo.dashboard");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Header */}
@@ -114,15 +128,15 @@ export default function FpoDashboard() {
         <div className="flex flex-col gap-4 px-6 py-5 md:flex-row md:items-center md:justify-between lg:px-8">
           <div>
             <p className="text-sm font-medium text-green-600">
-              FPO Dashboard
+              {t("eyebrow")}
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-              Good morning, Kisan Samruddhi 👋
+              {t("greeting", { name: orgShortName })}
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Manage your farmers, aggregate supply and fulfill buyer demand.
+              {t("subtitle")}
             </p>
           </div>
 
@@ -131,7 +145,7 @@ export default function FpoDashboard() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700"
           >
             <Plus className="h-4 w-4" />
-            New Aggregation
+            {t("newAggregation")}
           </Link>
         </div>
       </header>
@@ -144,7 +158,7 @@ export default function FpoDashboard() {
 
             return (
               <div
-                key={stat.title}
+                key={stat.key}
                 className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
               >
                 <div className="flex items-start justify-between">
@@ -156,15 +170,19 @@ export default function FpoDashboard() {
                 </div>
 
                 <p className="mt-5 text-sm font-medium text-slate-500">
-                  {stat.title}
+                  {t(stat.titleKey)}
                 </p>
 
                 <p className="mt-1 text-2xl font-bold text-slate-900">
-                  {stat.value}
+                  {stat.formatType === "quantity"
+                    ? formatQuantity(stat.value)
+                    : stat.formatType === "currency"
+                      ? formatCurrencyUnit(stat.value)
+                      : stat.value}
                 </p>
 
                 <p className="mt-1 text-xs font-medium text-green-600">
-                  {stat.description}
+                  {t(stat.descriptionKey)}
                 </p>
               </div>
             );
@@ -183,12 +201,12 @@ export default function FpoDashboard() {
                   </div>
 
                   <h2 className="text-lg font-bold text-slate-900">
-                    Active Aggregations
+                    {t("activeAggregationsTitle")}
                   </h2>
                 </div>
 
                 <p className="mt-1 text-sm text-slate-500">
-                  Combine fragmented farmer supply to fulfill buyer demand.
+                  {t("activeAggregationsSubtitle")}
                 </p>
               </div>
 
@@ -196,7 +214,7 @@ export default function FpoDashboard() {
                 href="/fpo/aggregation"
                 className="text-sm font-semibold text-green-600 hover:text-green-700"
               >
-                View all →
+                {tCommon("actions.viewAllArrow")}
               </Link>
             </div>
 
@@ -219,28 +237,28 @@ export default function FpoDashboard() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="font-semibold text-slate-900">
-                            {item.crop}
+                            {translateProduce(item.crop)}
                           </h3>
 
                           <StatusBadge status={item.status} />
                         </div>
 
                         <p className="mt-1 text-sm text-slate-500">
-                          {item.farmers} farmers contributing
+                          {t("farmersContributing", { count: item.farmers })}
                         </p>
 
                         <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
                           <span>
-                            Supply:{" "}
+                            {t("supplyInline")}{" "}
                             <strong className="text-slate-700">
-                              {item.quantity}
+                              {formatQuantity(item.quantity)}
                             </strong>
                           </span>
 
                           <span>
-                            Demand:{" "}
+                            {t("demandInline")}{" "}
                             <strong className="text-slate-700">
-                              {item.demand}
+                              {formatQuantity(item.demand)}
                             </strong>
                           </span>
                         </div>
@@ -250,7 +268,7 @@ export default function FpoDashboard() {
                     <div className="flex items-center gap-5">
                       <div className="text-right">
                         <p className="text-xs text-slate-500">
-                          Match
+                          {t("matchLabel")}
                         </p>
 
                         <p className="text-lg font-bold text-green-600">
@@ -262,7 +280,7 @@ export default function FpoDashboard() {
                         href="/fpo/aggregation"
                         className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-green-300 hover:text-green-700"
                       >
-                        Manage
+                        {t("manageAction")}
                       </Link>
                     </div>
                   </div>
@@ -278,27 +296,27 @@ export default function FpoDashboard() {
             </div>
 
             <h2 className="mt-4 text-lg font-bold text-slate-900">
-              FPO Intelligence
+              {t("intelligenceTitle")}
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              AI insights to help you plan aggregation.
+              {t("intelligenceSubtitle")}
             </p>
 
             <div className="mt-6 space-y-4">
               <Insight
-                title="Tomato demand rising"
-                text="Expected buyer demand may increase by 18% over the next 7 days."
+                title={t("insights.tomatoRisingTitle")}
+                text={t("insights.tomatoRisingText")}
               />
 
               <Insight
-                title="Onion shortage detected"
-                text="Current member supply covers 85% of known demand."
+                title={t("insights.onionShortageTitle")}
+                text={t("insights.onionShortageText")}
               />
 
               <Insight
-                title="Route opportunity"
-                text="Combining Pune orders could reduce logistics cost by 11%."
+                title={t("insights.routeOppTitle")}
+                text={t("insights.routeOppText")}
               />
             </div>
 
@@ -306,7 +324,7 @@ export default function FpoDashboard() {
               href="/fpo/forecasting"
               className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800"
             >
-              View Forecast
+              {t("viewForecast")}
               <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
@@ -317,11 +335,11 @@ export default function FpoDashboard() {
           <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Recent Buyer Orders
+                {t("recentOrdersTitle")}
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Orders requiring FPO coordination.
+                {t("recentOrdersSubtitle")}
               </p>
             </div>
 
@@ -329,7 +347,7 @@ export default function FpoDashboard() {
               href="/fpo/orders"
               className="text-sm font-semibold text-green-600"
             >
-              View all →
+              {tCommon("actions.viewAllArrow")}
             </Link>
           </div>
 
@@ -337,13 +355,13 @@ export default function FpoDashboard() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="px-6 py-4">Order</th>
-                  <th className="px-6 py-4">Buyer</th>
-                  <th className="px-6 py-4">Product</th>
-                  <th className="px-6 py-4">Quantity</th>
-                  <th className="px-6 py-4">Value</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4">Delivery</th>
+                  <th className="px-6 py-4">{t("columns.order")}</th>
+                  <th className="px-6 py-4">{t("columns.buyer")}</th>
+                  <th className="px-6 py-4">{t("columns.product")}</th>
+                  <th className="px-6 py-4">{t("columns.quantity")}</th>
+                  <th className="px-6 py-4">{t("columns.value")}</th>
+                  <th className="px-6 py-4">{t("columns.status")}</th>
+                  <th className="px-6 py-4">{t("columns.delivery")}</th>
                 </tr>
               </thead>
 
@@ -362,15 +380,15 @@ export default function FpoDashboard() {
                     </td>
 
                     <td className="px-6 py-5 text-slate-600">
-                      {order.product}
+                      {translateProduce(order.product)}
                     </td>
 
                     <td className="px-6 py-5 text-slate-600">
-                      {order.quantity}
+                      {formatQuantity(order.quantity)}
                     </td>
 
                     <td className="px-6 py-5 font-semibold text-slate-900">
-                      {order.value}
+                      {formatCurrencyUnit(order.value)}
                     </td>
 
                     <td className="px-6 py-5">
@@ -378,7 +396,7 @@ export default function FpoDashboard() {
                     </td>
 
                     <td className="px-6 py-5 text-slate-600">
-                      {order.delivery}
+                      {formatDate(order.delivery)}
                     </td>
                   </tr>
                 ))}
@@ -396,7 +414,7 @@ export default function FpoDashboard() {
                     </p>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      {order.product} · {order.quantity}
+                      {translateProduce(order.product)} · {formatQuantity(order.quantity)}
                     </p>
                   </div>
 
@@ -405,16 +423,16 @@ export default function FpoDashboard() {
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <p className="text-xs text-slate-500">Buyer</p>
+                    <p className="text-xs text-slate-500">{t("columns.buyer")}</p>
                     <p className="mt-1 font-medium">
                       {order.buyer}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-slate-500">Value</p>
+                    <p className="text-xs text-slate-500">{t("columns.value")}</p>
                     <p className="mt-1 font-semibold">
-                      {order.value}
+                      {formatCurrencyUnit(order.value)}
                     </p>
                   </div>
                 </div>
@@ -431,17 +449,16 @@ export default function FpoDashboard() {
                 <Sprout className="h-5 w-5" />
 
                 <p className="text-sm font-semibold text-green-100">
-                  Kisan Nexus FPO Network
+                  {t("ctaEyebrow")}
                 </p>
               </div>
 
               <h2 className="mt-2 text-xl font-bold md:text-2xl">
-                Turn fragmented farmer supply into reliable market volume.
+                {t("ctaTitle")}
               </h2>
 
               <p className="mt-2 max-w-2xl text-sm leading-6 text-green-100">
-                Aggregate supply from your member farmers, match it with
-                buyer demand and coordinate delivery through one platform.
+                {t("ctaDescription")}
               </p>
             </div>
 
@@ -449,7 +466,7 @@ export default function FpoDashboard() {
               href="/fpo/farmers"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-green-700 hover:bg-green-50"
             >
-              Manage Farmers
+              {t("manageFarmers")}
               <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
@@ -460,6 +477,7 @@ export default function FpoDashboard() {
 }
 
 function StatusBadge({ status }: { status: string }) {
+  const { translateStatus } = useI18n();
   const styles: Record<string, string> = {
     Ready: "bg-green-50 text-green-700",
     Partial: "bg-amber-50 text-amber-700",
@@ -474,7 +492,7 @@ function StatusBadge({ status }: { status: string }) {
         styles[status] ?? "bg-slate-100 text-slate-600"
       }`}
     >
-      {status}
+      {translateStatus(status)}
     </span>
   );
 }

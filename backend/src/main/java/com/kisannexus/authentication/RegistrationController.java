@@ -30,6 +30,7 @@ public class RegistrationController {
                 user.getMobileNumber(),
                 user.getEmail(),
                 user.getRole(),
+                user.getPreferredLanguage(),
                 "Registration successful"
         );
 

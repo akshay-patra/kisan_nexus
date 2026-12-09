@@ -18,6 +18,7 @@ import {
   Truck,
   ChevronRight,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const orders = [
   {
@@ -64,20 +65,24 @@ const steps = [
 ];
 
 export default function BuyerOrders() {
+  const { formatDate, formatQuantity, translateProduce, translateStatus } = useI18n();
+  const t = useTranslations("buyer.orders");
+  const tCommon = useTranslations("common");
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="px-6 py-6 lg:px-8">
           <p className="text-sm font-medium text-green-600">
-            Procurement
+            {t("eyebrow")}
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-            My Orders
+            {t("heading")}
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Track your procurement orders from confirmation to delivery.
+            {t("subtitle")}
           </p>
         </div>
       </header>
@@ -85,9 +90,9 @@ export default function BuyerOrders() {
       <div className="space-y-6 px-6 py-6 lg:px-8">
         {/* Stats */}
         <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label="Total Orders" value="18" />
-          <Stat label="In Progress" value="6" />
-          <Stat label="Delivered" value="12" />
+          <Stat label={t("statsTotal")} value="18" />
+          <Stat label={t("statsInProgress")} value="6" />
+          <Stat label={t("statsDelivered")} value="12" />
         </div>
 
         {/* Orders */}
@@ -106,14 +111,14 @@ export default function BuyerOrders() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-bold text-slate-900">
-                        {order.product}
+                        {translateProduce(order.product)}
                       </h2>
 
                       <Status status={order.status} />
                     </div>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      Order #{order.id}
+                      {t("orderNumber", { id: order.id })}
                     </p>
 
                     <p className="mt-1 text-sm text-slate-600">
@@ -124,23 +129,23 @@ export default function BuyerOrders() {
 
                 <div className="grid grid-cols-2 gap-5 text-sm sm:flex sm:items-center">
                   <div>
-                    <p className="text-xs text-slate-500">Quantity</p>
+                    <p className="text-xs text-slate-500">{tCommon("fields.quantity")}</p>
                     <p className="mt-1 font-semibold text-slate-900">
-                      {order.quantity}
+                      {formatQuantity(order.quantity)}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-slate-500">Amount</p>
+                    <p className="text-xs text-slate-500">{tCommon("fields.amount")}</p>
                     <p className="mt-1 font-semibold text-slate-900">
                       {order.amount}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-slate-500">Delivery</p>
+                    <p className="text-xs text-slate-500">{tCommon("fields.delivery")}</p>
                     <p className="mt-1 font-semibold text-slate-900">
-                      {order.delivery}
+                      {formatDate(order.delivery)}
                     </p>
                   </div>
                 </div>
@@ -156,8 +161,8 @@ export default function BuyerOrders() {
                 {/* Progress */}
                 <div className="mt-7">
                   <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-                    <span>Order Progress</span>
-                    <span>{order.progress}% complete</span>
+                    <span>{t("orderProgress")}</span>
+                    <span>{t("progressComplete", { percent: order.progress })}</span>
                   </div>
 
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
@@ -202,7 +207,7 @@ export default function BuyerOrders() {
                                   : "text-slate-400"
                               }`}
                             >
-                              {step}
+                              {translateStatus(step)}
                             </p>
                           </div>
 
@@ -228,12 +233,12 @@ export default function BuyerOrders() {
                     <div>
                       <p className="text-sm font-semibold text-slate-900">
                         {order.status === "DELIVERED"
-                          ? "Order delivered successfully"
-                          : `Expected delivery: ${order.delivery}`}
+                          ? t("deliveredMessage")
+                          : t("expectedDelivery", { date: formatDate(order.delivery) })}
                       </p>
 
                       <p className="text-xs text-slate-500">
-                        Kisan Nexus logistics tracking
+                        {t("logisticsTracking")}
                       </p>
                     </div>
                   </div>
@@ -242,7 +247,7 @@ export default function BuyerOrders() {
                     type="button"
                     className="inline-flex items-center gap-1 text-sm font-semibold text-green-700"
                   >
-                    View Details
+                    {tCommon("actions.viewDetails")}
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -271,6 +276,7 @@ function Stat({
 }
 
 function Status({ status }: { status: string }) {
+  const { translateStatus } = useI18n();
   const styles: Record<string, string> = {
     CONFIRMED: "bg-amber-50 text-amber-700",
     DISPATCHED: "bg-blue-50 text-blue-700",
@@ -281,7 +287,7 @@ function Status({ status }: { status: string }) {
     <span
       className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${styles[status]}`}
     >
-      {status}
+      {translateStatus(status)}
     </span>
   );
 }

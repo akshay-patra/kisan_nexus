@@ -1,8 +1,14 @@
+"use client";
+
+import { useTranslations } from "@/i18n/I18nProvider";
+
 export default function AdminOrders() {
+  const t = useTranslations("admin.orders");
+
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold mb-4">Orders</h1>
-      <p className="text-gray-600">Monitor all platform orders.</p>
+      <h1 className="text-2xl font-bold mb-4">{t("heading")}</h1>
+      <p className="text-gray-600">{t("subtitle")}</p>
     </div>
   );
 }

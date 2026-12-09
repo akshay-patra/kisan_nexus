@@ -19,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const supplies = [
   {
@@ -61,10 +62,17 @@ const supplies = [
 
 export default function FarmerSupply() {
   const [search, setSearch] = useState("");
+  const { formatCurrencyUnit, formatDate, formatQuantity, translateProduce, translateQuality, translateStatus } = useI18n();
+  const t = useTranslations("farmer.supply");
 
-  const filtered = supplies.filter((item) =>
-    item.product.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = supplies.filter((item) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.product.toLowerCase().includes(q) ||
+      translateProduce(item.product).toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
@@ -73,11 +81,11 @@ export default function FarmerSupply() {
 
         <div>
           <h1 className="text-3xl font-bold tracking-tight">
-            My Supply
+            {t("heading")}
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Manage your available produce and listings.
+            {t("subtitle")}
           </p>
         </div>
 
@@ -86,7 +94,7 @@ export default function FarmerSupply() {
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#12372A] px-5 py-3 text-sm font-semibold text-white"
         >
           <Plus className="h-4 w-4" />
-          Add Supply
+          {t("addSupply")}
         </Link>
 
       </div>
@@ -98,7 +106,7 @@ export default function FarmerSupply() {
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search your produce..."
+          placeholder={t("searchPlaceholder")}
           className="h-12 flex-1 bg-transparent text-sm outline-none"
         />
       </div>
@@ -107,12 +115,12 @@ export default function FarmerSupply() {
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
 
         <div className="hidden grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto] gap-4 border-b border-slate-100 bg-slate-50 px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid">
-          <span>Produce</span>
-          <span>Quantity</span>
-          <span>Quality</span>
-          <span>Price</span>
-          <span>Available</span>
-          <span>Status</span>
+          <span>{t("columns.produce")}</span>
+          <span>{t("columns.quantity")}</span>
+          <span>{t("columns.quality")}</span>
+          <span>{t("columns.price")}</span>
+          <span>{t("columns.available")}</span>
+          <span>{t("columns.status")}</span>
         </div>
 
         <div className="divide-y divide-slate-100">
@@ -130,9 +138,9 @@ export default function FarmerSupply() {
                 </div>
 
                 <div>
-                  <p className="font-semibold">{item.product}</p>
+                  <p className="font-semibold">{translateProduce(item.product)}</p>
                   <p className="text-xs text-slate-400">
-                    Supply #{item.id.toString().padStart(3, "0")}
+                    {t("supplyNumber", { number: item.id.toString().padStart(3, "0") })}
                   </p>
                 </div>
 
@@ -140,28 +148,28 @@ export default function FarmerSupply() {
 
               <div>
                 <span className="text-xs text-slate-400 md:hidden">
-                  Quantity ·{" "}
+                  {t("quantityInline")}
                 </span>
                 <span className="text-sm font-medium">
-                  {item.quantity}
+                  {formatQuantity(item.quantity)}
                 </span>
               </div>
 
               <div>
                 <span className="text-xs text-slate-400 md:hidden">
-                  Quality ·{" "}
+                  {t("qualityInline")}
                 </span>
                 <span className="text-sm">
-                  {item.quality}
+                  {translateQuality(item.quality)}
                 </span>
               </div>
 
               <div className="text-sm font-semibold">
-                {item.price}
+                {formatCurrencyUnit(item.price)}
               </div>
 
               <div className="text-sm text-slate-600">
-                {item.available}
+                {formatDate(item.available)}
               </div>
 
               <div className="flex items-center justify-between gap-3">
@@ -175,7 +183,7 @@ export default function FarmerSupply() {
                         : "bg-slate-100 text-slate-600"
                   }`}
                 >
-                  {item.status}
+                  {translateStatus(item.status)}
                 </span>
 
                 <div className="flex gap-1">

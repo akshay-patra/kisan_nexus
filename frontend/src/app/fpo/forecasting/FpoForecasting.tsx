@@ -16,34 +16,37 @@ import {
   CalendarDays,
   TrendingUp,
 } from "lucide-react";
+import { useTranslations } from "@/i18n/I18nProvider";
 
 const forecast = [
-  { day: "Today", demand: 4200 },
-  { day: "Tomorrow", demand: 4600 },
-  { day: "Day 3", demand: 4900 },
-  { day: "Day 4", demand: 5200 },
-  { day: "Day 5", demand: 5600 },
-  { day: "Day 6", demand: 5900 },
-  { day: "Day 7", demand: 6200 },
+  { dayKey: "today", demand: 4200 },
+  { dayKey: "tomorrow", demand: 4600 },
+  { dayKey: "day3", demand: 4900 },
+  { dayKey: "day4", demand: 5200 },
+  { dayKey: "day5", demand: 5600 },
+  { dayKey: "day6", demand: 5900 },
+  { dayKey: "day7", demand: 6200 },
 ];
 
 export default function FpoForecasting() {
   const max = Math.max(...forecast.map((item) => item.demand));
+  const t = useTranslations("fpo.forecasting");
+  const tCommon = useTranslations("common");
 
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="px-6 py-6 lg:px-8">
           <p className="text-sm font-medium text-green-600">
-            AI Intelligence
+            {t("eyebrow")}
           </p>
 
           <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-            Demand Forecasting
+            {t("heading")}
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Plan aggregation using predicted buyer demand.
+            {t("subtitle")}
           </p>
         </div>
       </header>
@@ -59,28 +62,26 @@ export default function FpoForecasting() {
 
               <div>
                 <p className="text-sm font-semibold text-green-400">
-                  AI Forecast
+                  {t("aiForecastLabel")}
                 </p>
 
                 <h2 className="mt-1 text-xl font-bold">
-                  Tomato demand expected to rise 48%
+                  {t("aiHeadline")}
                 </h2>
 
                 <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-                  Based on recent buyer requirements and historical demand
-                  patterns, the system recommends increasing tomato
-                  aggregation over the next 7 days.
+                  {t("aiDescription")}
                 </p>
               </div>
             </div>
 
             <div className="rounded-xl bg-white/10 px-5 py-4">
               <p className="text-xs text-slate-400">
-                Recommended aggregation
+                {t("recommendedAggregation")}
               </p>
 
               <p className="mt-1 text-2xl font-bold">
-                6.2 tonnes
+                {t("recommendedValue")}
               </p>
             </div>
           </div>
@@ -91,11 +92,11 @@ export default function FpoForecasting() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                7-Day Tomato Demand
+                {t("chartTitle")}
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Forecasted buyer demand in kilograms.
+                {t("chartSubtitle")}
               </p>
             </div>
 
@@ -114,11 +115,11 @@ export default function FpoForecasting() {
 
               return (
                 <div
-                  key={item.day}
+                  key={item.dayKey}
                   className="flex flex-1 flex-col items-center justify-end"
                 >
                   <p className="mb-2 text-xs font-semibold text-slate-600">
-                    {(item.demand / 1000).toFixed(1)}T
+                    {(item.demand / 1000).toFixed(1)}{tCommon("units.tonnesShort")}
                   </p>
 
                   <div
@@ -127,7 +128,7 @@ export default function FpoForecasting() {
                   />
 
                   <p className="mt-3 text-[10px] font-medium text-slate-400 sm:text-xs">
-                    {item.day}
+                    {tCommon(`days.${item.dayKey}`)}
                   </p>
                 </div>
               );
@@ -138,21 +139,21 @@ export default function FpoForecasting() {
         {/* Recommendations */}
         <section className="grid gap-5 md:grid-cols-3">
           <Recommendation
-            title="Increase Tomato Supply"
-            value="+1.8T"
-            description="Additional aggregation recommended."
+            title={t("recommendations.increaseTitle")}
+            value={`+1.8${tCommon("units.tonnesShort")}`}
+            description={t("recommendations.increaseDesc")}
           />
 
           <Recommendation
-            title="Secure Buyer Demand"
+            title={t("recommendations.secureTitle")}
             value="6"
-            description="Active buyer requirements match this crop."
+            description={t("recommendations.secureDesc")}
           />
 
           <Recommendation
-            title="Plan Logistics"
-            value="3 routes"
-            description="Recommended routes can combine deliveries."
+            title={t("recommendations.logisticsTitle")}
+            value={t("recommendations.logisticsValue")}
+            description={t("recommendations.logisticsDesc")}
           />
         </section>
 
@@ -162,24 +163,24 @@ export default function FpoForecasting() {
             <CalendarDays className="h-5 w-5 text-green-600" />
 
             <h2 className="font-bold text-slate-900">
-              Why this forecast?
+              {t("whyTitle")}
             </h2>
           </div>
 
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             <Reason
-              title="Buyer Requirements"
-              text="Current buyer requirements indicate higher tomato demand."
+              title={t("reasons.buyerReqTitle")}
+              text={t("reasons.buyerReqText")}
             />
 
             <Reason
-              title="Historical Pattern"
-              text="Recent demand patterns show a consistent upward trend."
+              title={t("reasons.historicalTitle")}
+              text={t("reasons.historicalText")}
             />
 
             <Reason
-              title="Available Supply"
-              text="Current member supply can partially support the expected increase."
+              title={t("reasons.availableSupplyTitle")}
+              text={t("reasons.availableSupplyText")}
             />
           </div>
         </section>

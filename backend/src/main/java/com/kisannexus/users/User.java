@@ -41,6 +41,12 @@ public class User {
     @Column(nullable = false)
     private Boolean emailVerified = false;
 
+    @Column(name = "preferred_language", nullable = false, length = 5, columnDefinition = "varchar(5) default 'en'")
+    private String preferredLanguage = "en";
+
+    @Column(name = "language_preference_explicit", nullable = false, columnDefinition = "boolean default false")
+    private Boolean languagePreferenceExplicit = false;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -55,6 +61,12 @@ public class User {
         LocalDateTime now = LocalDateTime.now();
         createdAt = now;
         updatedAt = now;
+        if (preferredLanguage == null || preferredLanguage.isBlank()) {
+            preferredLanguage = "en";
+        }
+        if (languagePreferenceExplicit == null) {
+            languagePreferenceExplicit = false;
+        }
     }
 
     @PreUpdate
@@ -136,6 +148,22 @@ public class User {
 
     public void setEmailVerified(Boolean emailVerified) {
         this.emailVerified = emailVerified;
+    }
+
+    public String getPreferredLanguage() {
+        return preferredLanguage;
+    }
+
+    public void setPreferredLanguage(String preferredLanguage) {
+        this.preferredLanguage = preferredLanguage;
+    }
+
+    public Boolean getLanguagePreferenceExplicit() {
+        return languagePreferenceExplicit;
+    }
+
+    public void setLanguagePreferenceExplicit(Boolean languagePreferenceExplicit) {
+        this.languagePreferenceExplicit = languagePreferenceExplicit;
     }
 
     public LocalDateTime getCreatedAt() {

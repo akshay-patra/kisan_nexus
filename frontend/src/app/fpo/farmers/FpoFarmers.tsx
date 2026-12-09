@@ -21,6 +21,7 @@ import {
   MoreHorizontal,
   Users,
 } from "lucide-react";
+import { useI18n, useTranslations } from "@/i18n/I18nProvider";
 
 const farmers = [
   {
@@ -77,15 +78,27 @@ const farmers = [
 
 export default function FpoFarmers() {
   const [search, setSearch] = useState("");
+  const { formatQuantity, translateProduce, translateStatus } = useI18n();
+  const t = useTranslations("fpo.farmers");
+  const tCommon = useTranslations("common");
 
   const filteredFarmers = useMemo(() => {
-    return farmers.filter(
-      (farmer) =>
-        farmer.name.toLowerCase().includes(search.toLowerCase()) ||
-        farmer.village.toLowerCase().includes(search.toLowerCase()) ||
-        farmer.crops.toLowerCase().includes(search.toLowerCase()),
-    );
-  }, [search]);
+    const q = search.trim().toLowerCase();
+    return farmers.filter((farmer) => {
+      if (!q) return true;
+      const localizedCrops = farmer.crops
+        .split(", ")
+        .map((c) => translateProduce(c))
+        .join(", ")
+        .toLowerCase();
+      return (
+        farmer.name.toLowerCase().includes(q) ||
+        farmer.village.toLowerCase().includes(q) ||
+        farmer.crops.toLowerCase().includes(q) ||
+        localizedCrops.includes(q)
+      );
+    });
+  }, [search, translateProduce]);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -93,15 +106,15 @@ export default function FpoFarmers() {
         <div className="flex flex-col gap-4 px-6 py-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <div>
             <p className="text-sm font-medium text-green-600">
-              FPO Network
+              {t("eyebrow")}
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-              Member Farmers
+              {t("heading")}
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Manage your farmers and their available supply.
+              {t("subtitle")}
             </p>
           </div>
 
@@ -110,7 +123,7 @@ export default function FpoFarmers() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700"
           >
             <Plus className="h-4 w-4" />
-            Add Farmer
+            {t("addFarmer")}
           </button>
         </div>
       </header>
@@ -119,20 +132,20 @@ export default function FpoFarmers() {
         {/* Stats */}
         <div className="grid gap-4 sm:grid-cols-3">
           <Stat
-            label="Total Farmers"
+            label={t("totalFarmers")}
             value="128"
             icon={<Users className="h-5 w-5" />}
           />
 
           <Stat
-            label="Active Farmers"
+            label={t("activeFarmers")}
             value="116"
             icon={<CheckCircle2 className="h-5 w-5" />}
           />
 
           <Stat
-            label="Available Supply"
-            value="18.4T"
+            label={t("availableSupply")}
+            value={formatQuantity("18.4T")}
             icon={<Package className="h-5 w-5" />}
           />
         </div>
@@ -145,7 +158,7 @@ export default function FpoFarmers() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search farmer, village or crop..."
+              placeholder={t("searchPlaceholder")}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-12 pr-4 text-sm outline-none focus:border-green-500 focus:bg-white"
             />
           </div>
@@ -176,7 +189,7 @@ export default function FpoFarmers() {
                     </div>
 
                     <p className="text-xs text-slate-500">
-                      Member #{String(farmer.id).padStart(3, "0")}
+                      {t("memberNumber", { number: String(farmer.id).padStart(3, "0") })}
                     </p>
                   </div>
                 </div>
@@ -202,24 +215,27 @@ export default function FpoFarmers() {
 
                 <div className="flex items-center gap-2 text-sm text-slate-600">
                   <Package className="h-4 w-4 text-slate-400" />
-                  {farmer.crops}
+                  {farmer.crops
+                    .split(", ")
+                    .map((crop) => translateProduce(crop))
+                    .join(", ")}
                 </div>
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
                 <div>
                   <p className="text-xs text-slate-500">
-                    Current Supply
+                    {t("currentSupply")}
                   </p>
 
                   <p className="mt-1 font-bold text-slate-900">
-                    {farmer.supply}
+                    {formatQuantity(farmer.supply)}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-slate-500">
-                    Status
+                    {tCommon("fields.status")}
                   </p>
 
                   <span
@@ -229,7 +245,7 @@ export default function FpoFarmers() {
                         : "bg-amber-50 text-amber-700"
                     }`}
                   >
-                    {farmer.status}
+                    {translateStatus(farmer.status)}
                   </span>
                 </div>
               </div>
@@ -242,7 +258,7 @@ export default function FpoFarmers() {
             <Users className="mx-auto h-10 w-10 text-slate-400" />
 
             <p className="mt-3 font-semibold text-slate-900">
-              No farmers found
+              {t("emptyTitle")}
             </p>
           </div>
         )}
