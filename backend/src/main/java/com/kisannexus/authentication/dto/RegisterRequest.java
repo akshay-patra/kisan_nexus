@@ -1,10 +1,14 @@
 package com.kisannexus.authentication.dto;
 
+import com.kisannexus.common.enums.BuyerType;
+import com.kisannexus.common.enums.FarmingType;
 import com.kisannexus.common.enums.UserRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
 
 public class RegisterRequest {
 
@@ -12,8 +16,14 @@ public class RegisterRequest {
     @Size(max = 150, message = "Full name must not exceed 150 characters")
     private String fullName;
 
+// Commented by agent, reason: Widened mobileNumber max length to 20 for E.164 format
+//     @NotBlank(message = "Mobile number is required")
+//     @Size(max = 15, message = "Mobile number must not exceed 15 characters")
+//     private String mobileNumber;
+// End commented by agent
+
     @NotBlank(message = "Mobile number is required")
-    @Size(max = 15, message = "Mobile number must not exceed 15 characters")
+    @Size(max = 20, message = "Mobile number must not exceed 20 characters")
     private String mobileNumber;
 
     @Email(message = "Invalid email format")
@@ -29,6 +39,30 @@ public class RegisterRequest {
 
     @NotNull(message = "Role is required")
     private UserRole role;
+
+    private BigDecimal farmSize;
+
+    @Size(max = 20, message = "Farm size unit must not exceed 20 characters")
+    private String farmSizeUnit;
+
+    private FarmingType farmingType;
+
+    private BuyerType buyerType;
+
+    @Size(max = 150, message = "Organization name must not exceed 150 characters")
+    private String organizationName;
+
+    @Size(max = 500, message = "Billing address must not exceed 500 characters")
+    private String billingAddress;
+
+    @Size(max = 150, message = "FPO name must not exceed 150 characters")
+    private String fpoName;
+
+    @Size(max = 100, message = "FPO registration number must not exceed 100 characters")
+    private String fpoRegistrationNumber;
+
+    @Size(max = 255, message = "Operating area must not exceed 255 characters")
+    private String operatingArea;
 
     public RegisterRequest() {
     }
@@ -79,5 +113,77 @@ public class RegisterRequest {
 
     public void setRole(UserRole role) {
         this.role = role;
+    }
+
+    public BigDecimal getFarmSize() {
+        return farmSize;
+    }
+
+    public void setFarmSize(BigDecimal farmSize) {
+        this.farmSize = farmSize;
+    }
+
+    public String getFarmSizeUnit() {
+        return farmSizeUnit;
+    }
+
+    public void setFarmSizeUnit(String farmSizeUnit) {
+        this.farmSizeUnit = farmSizeUnit;
+    }
+
+    public FarmingType getFarmingType() {
+        return farmingType;
+    }
+
+    public void setFarmingType(FarmingType farmingType) {
+        this.farmingType = farmingType;
+    }
+
+    public BuyerType getBuyerType() {
+        return buyerType;
+    }
+
+    public void setBuyerType(BuyerType buyerType) {
+        this.buyerType = buyerType;
+    }
+
+    public String getOrganizationName() {
+        return organizationName;
+    }
+
+    public void setOrganizationName(String organizationName) {
+        this.organizationName = organizationName;
+    }
+
+    public String getBillingAddress() {
+        return billingAddress;
+    }
+
+    public void setBillingAddress(String billingAddress) {
+        this.billingAddress = billingAddress;
+    }
+
+    public String getFpoName() {
+        return fpoName;
+    }
+
+    public void setFpoName(String fpoName) {
+        this.fpoName = fpoName;
+    }
+
+    public String getFpoRegistrationNumber() {
+        return fpoRegistrationNumber;
+    }
+
+    public void setFpoRegistrationNumber(String fpoRegistrationNumber) {
+        this.fpoRegistrationNumber = fpoRegistrationNumber;
+    }
+
+    public String getOperatingArea() {
+        return operatingArea;
+    }
+
+    public void setOperatingArea(String operatingArea) {
+        this.operatingArea = operatingArea;
     }
 }

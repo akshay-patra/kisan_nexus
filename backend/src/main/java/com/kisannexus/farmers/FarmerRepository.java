@@ -6,5 +6,11 @@ import java.util.Optional;
 
 public interface FarmerRepository extends JpaRepository<Farmer, Long> {
 
-    Optional<Farmer> findByUserId(Long userId);
+// Commented by agent, reason: Farmer profile now links to RoleAccount instead of User directly
+//     Optional<Farmer> findByUserId(Long userId);
+// End commented by agent
+
+    Optional<Farmer> findByRoleAccountId(Long roleAccountId);
+
+    Optional<Farmer> findByRoleAccountUserId(Long userId);
 }

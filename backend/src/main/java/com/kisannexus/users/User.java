@@ -1,12 +1,23 @@
 package com.kisannexus.users;
 
-import com.kisannexus.common.enums.UserRole;
+// Commented by agent, reason: Moved role to RoleAccount entity; replaced UserRole and LocalDateTime with IdentityStatus and Instant
+// import com.kisannexus.common.enums.UserRole;
+// import jakarta.persistence.*;
+// 
+// import java.time.LocalDateTime;
+// End commented by agent
+import com.kisannexus.common.enums.IdentityStatus;
 import jakarta.persistence.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
-@Table(name = "users")
+@Table(
+    name = "users",
+    indexes = {
+        @Index(name = "idx_users_identity_status", columnList = "identity_status")
+    }
+)
 public class User {
 
     @Id
@@ -16,50 +27,82 @@ public class User {
     @Column(nullable = false, length = 150)
     private String fullName;
 
-    @Column(nullable = false, unique = true, length = 15)
+    @Column(name = "mobile_number", nullable = false, unique = true, length = 20)
     private String mobileNumber;
 
-    @Column(unique = true, length = 255)
-    private String email;
+// Commented by agent, reason: Moved email, role, location, active, and emailVerified off shared User identity into RoleAccount and profile tables; replaced active with identityStatus
+//     @Column(unique = true, length = 255)
+//     private String email;
+// 
+//     @Column(nullable = false, length = 255)
+//     private String passwordHash;
+// 
+//     @Enumerated(EnumType.STRING)
+//     @Column(nullable = false, length = 20)
+//     private UserRole role;
+// 
+//     @Column(length = 500)
+//     private String location;
+// 
+//     @Column(nullable = false)
+//     private Boolean active = true;
+// 
+//     @Column(nullable = false)
+//     private Boolean mobileVerified = false;
+// 
+//     @Column(nullable = false)
+//     private Boolean emailVerified = false;
+// 
+//     @Column(nullable = false, updatable = false)
+//     private LocalDateTime createdAt;
+// 
+//     @Column(nullable = false)
+//     private LocalDateTime updatedAt;
+// End commented by agent
 
-    @Column(nullable = false, length = 255)
+    @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private UserRole role;
-
-    @Column(length = 500)
-    private String location;
-
-    @Column(nullable = false)
-    private Boolean active = true;
-
-    @Column(nullable = false)
+    @Column(name = "mobile_verified", nullable = false)
     private Boolean mobileVerified = false;
 
-    @Column(nullable = false)
-    private Boolean emailVerified = false;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "identity_status", nullable = false, length = 20)
+    private IdentityStatus identityStatus = IdentityStatus.ACTIVE;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
-    @Column(nullable = false)
-    private LocalDateTime updatedAt;
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     public User() {
     }
 
     @PrePersist
     protected void onCreate() {
-        LocalDateTime now = LocalDateTime.now();
+// Commented by agent, reason: Switched timestamps to UTC Instant and defaulted identityStatus
+//         LocalDateTime now = LocalDateTime.now();
+//         createdAt = now;
+//         updatedAt = now;
+// End commented by agent
+        Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
+        if (mobileVerified == null) {
+            mobileVerified = false;
+        }
+        if (identityStatus == null) {
+            identityStatus = IdentityStatus.ACTIVE;
+        }
     }
 
     @PreUpdate
     protected void onUpdate() {
-        updatedAt = LocalDateTime.now();
+// Commented by agent, reason: Switched updatedAt to UTC Instant
+//         updatedAt = LocalDateTime.now();
+// End commented by agent
+        updatedAt = Instant.now();
     }
 
     public Long getId() {
@@ -82,13 +125,71 @@ public class User {
         this.mobileNumber = mobileNumber;
     }
 
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
+// Commented by agent, reason: Moved email, role, location, active, and emailVerified to RoleAccount and profile entities
+//     public String getEmail() {
+//         return email;
+//     }
+// 
+//     public void setEmail(String email) {
+//         this.email = email;
+//     }
+// 
+//     public String getPasswordHash() {
+//         return passwordHash;
+//     }
+// 
+//     public void setPasswordHash(String passwordHash) {
+//         this.passwordHash = passwordHash;
+//     }
+// 
+//     public UserRole getRole() {
+//         return role;
+//     }
+// 
+//     public void setRole(UserRole role) {
+//         this.role = role;
+//     }
+// 
+//     public String getLocation() {
+//         return location;
+//     }
+// 
+//     public void setLocation(String location) {
+//         this.location = location;
+//     }
+// 
+//     public Boolean getActive() {
+//         return active;
+//     }
+// 
+//     public void setActive(Boolean active) {
+//         this.active = active;
+//     }
+// 
+//     public Boolean getMobileVerified() {
+//         return mobileVerified;
+//     }
+// 
+//     public void setMobileVerified(Boolean mobileVerified) {
+//         this.mobileVerified = mobileVerified;
+//     }
+// 
+//     public Boolean getEmailVerified() {
+//         return emailVerified;
+//     }
+// 
+//     public void setEmailVerified(Boolean emailVerified) {
+//         this.emailVerified = emailVerified;
+//     }
+// 
+//     public LocalDateTime getCreatedAt() {
+//         return createdAt;
+//     }
+// 
+//     public LocalDateTime getUpdatedAt() {
+//         return updatedAt;
+//     }
+// End commented by agent
 
     public String getPasswordHash() {
         return passwordHash;
@@ -96,30 +197,6 @@ public class User {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
-    }
-
-    public UserRole getRole() {
-        return role;
-    }
-
-    public void setRole(UserRole role) {
-        this.role = role;
-    }
-
-    public String getLocation() {
-        return location;
-    }
-
-    public void setLocation(String location) {
-        this.location = location;
-    }
-
-    public Boolean getActive() {
-        return active;
-    }
-
-    public void setActive(Boolean active) {
-        this.active = active;
     }
 
     public Boolean getMobileVerified() {
@@ -130,19 +207,19 @@ public class User {
         this.mobileVerified = mobileVerified;
     }
 
-    public Boolean getEmailVerified() {
-        return emailVerified;
+    public IdentityStatus getIdentityStatus() {
+        return identityStatus;
     }
 
-    public void setEmailVerified(Boolean emailVerified) {
-        this.emailVerified = emailVerified;
+    public void setIdentityStatus(IdentityStatus identityStatus) {
+        this.identityStatus = identityStatus;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public Instant getUpdatedAt() {
         return updatedAt;
     }
 }

@@ -1,8 +1,12 @@
 package com.kisannexus.authentication.otp;
 
+import com.kisannexus.common.util.MobileNumberNormalizer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -93,12 +97,19 @@ class DemoOtpServiceTest {
 
         OtpVerification verification = otpRepository
                 .findTopByDestinationAndPurposeAndUsedFalseOrderByCreatedAtDesc(
-                        mobileNumber,
+// Commented by agent, reason: Normalize mobile destination to E.164 and use Instant for expiry
+//                         mobileNumber,
+//                         OtpPurpose.MOBILE_REGISTRATION)
+//                 .orElseThrow();
+// 
+//         verification.setExpiresAt(
+//                 java.time.LocalDateTime.now().minusMinutes(1));
+// End commented by agent
+                        MobileNumberNormalizer.normalizeToE164(mobileNumber),
                         OtpPurpose.MOBILE_REGISTRATION)
                 .orElseThrow();
 
-        verification.setExpiresAt(
-                java.time.LocalDateTime.now().minusMinutes(1));
+        verification.setExpiresAt(Instant.now().minus(1, ChronoUnit.MINUTES));
 
         otpRepository.save(verification);
 
@@ -150,7 +161,10 @@ class DemoOtpServiceTest {
         OtpVerification verification =
                 otpRepository
                         .findTopByDestinationAndPurposeAndUsedFalseOrderByCreatedAtDesc(
-                                mobileNumber,
+// Commented by agent, reason: Normalize mobile destination to E.164 for lookup
+//                                 mobileNumber,
+// End commented by agent
+                                MobileNumberNormalizer.normalizeToE164(mobileNumber),
                                 OtpPurpose.MOBILE_REGISTRATION
                         )
                         .orElseThrow();

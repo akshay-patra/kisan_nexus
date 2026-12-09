@@ -25,7 +25,10 @@ public class SecurityConfig {
 // End commented by agent
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/otp/**", "/api/auth/register").permitAll()
+// Commented by agent, reason: Permit auth login/role-selection endpoints alongside otp and register
+//                 .requestMatchers("/api/auth/otp/**", "/api/auth/register").permitAll()
+// End commented by agent
+                .requestMatchers("/api/auth/**").permitAll()
                 .anyRequest().authenticated()
             )
             .formLogin(org.springframework.security.config.Customizer.withDefaults())
