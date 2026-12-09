@@ -22,7 +22,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function Home() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -168,24 +168,30 @@ export default function Home() {
 
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:px-10 lg:pb-28 lg:pt-24">
           <div>
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#cfe2d0] bg-white/70 px-3.5 py-2 text-xs font-semibold text-[#176b3a] shadow-sm">
+            <div className="kn-hero-badge mb-6 inline-flex items-center gap-2 rounded-full border border-[#cfe2d0] bg-white/70 px-3.5 py-2 text-xs font-semibold text-[#176b3a] shadow-sm">
               <Sparkles className="h-3.5 w-3.5" />
               Smarter agricultural supply chains
             </div>
 
             <h1 className="max-w-3xl text-5xl font-bold leading-[1.05] tracking-[-0.04em] text-[#17221a] sm:text-6xl lg:text-7xl">
-              From farm supply
+              <span className="kn-word kn-word-1">From</span>{" "}
+              <span className="kn-word kn-word-2">farm</span>{" "}
+              <span className="kn-word kn-word-3">supply</span>
               <br />
-              <span className="text-[#176b3a]">to real demand.</span>
+              <span className="text-[#176b3a]">
+                <span className="kn-word kn-word-4">to</span>{" "}
+                <span className="kn-word kn-word-5">real</span>{" "}
+                <span className="kn-word kn-word-6">demand.</span>
+              </span>
             </h1>
 
-            <p className="mt-7 max-w-xl text-lg leading-8 text-[#607064] sm:text-xl">
+            <p className="kn-hero-sub mt-7 max-w-xl text-lg leading-8 text-[#607064] sm:text-xl">
               Kisan Nexus connects fragmented farm supply with buyers through
               demand forecasting, intelligent matching, aggregation, and
               optimized logistics.
             </p>
 
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <div className="kn-hero-actions mt-9 flex flex-col gap-3 sm:flex-row">
               <a
                 href="/register"
                 className="group inline-flex items-center justify-center gap-2 rounded-xl bg-[#176b3a] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#176b3a]/15 transition hover:-translate-y-0.5 hover:bg-[#12592f]"
@@ -204,15 +210,15 @@ export default function Home() {
             </div>
 
             <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#667568]">
-              <div className="flex items-center gap-2">
+              <div className="kn-trust-item-1 flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-[#176b3a]" />
                 Farmer-first
               </div>
-              <div className="flex items-center gap-2">
+              <div className="kn-trust-item-2 flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-[#176b3a]" />
                 Data-driven
               </div>
-              <div className="flex items-center gap-2">
+              <div className="kn-trust-item-3 flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-[#176b3a]" />
                 Logistics-aware
               </div>
@@ -220,108 +226,182 @@ export default function Home() {
           </div>
 
           {/* HERO PRODUCT VISUAL */}
-          <div className="relative mx-auto w-full max-w-xl">
-            <div className="absolute -inset-5 rounded-4xl bg-[#cfe7d1]/50 blur-2xl" />
+          <div className="relative mx-auto w-full max-w-[552px]">
+            <div className="kn-hero-glow absolute -inset-4 rounded-4xl bg-[#176b3a]/15 blur-2xl" />
 
-            <div className="relative rounded-4xl border border-[#d5e2d5] bg-white p-5 shadow-2xl shadow-[#23442b]/10 sm:p-6">
-              <div className="mb-5 flex items-center justify-between">
+            <div className="kn-hero-container relative rounded-4xl border border-[#237a47] bg-[#176b3a] p-5 shadow-2xl shadow-[#173c25]/25 sm:p-6">
+              {/* Top Live Header */}
+              <div className="mb-3.5 flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#879488]">
-                    Live supply network
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-[#1d2c21]">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-3 w-3 items-center justify-center">
+                      <span className="kn-live-ring absolute inline-flex h-full w-full rounded-full bg-red-400/70" />
+                      <span className="relative h-2 w-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]" />
+                    </span>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#d5ebd8]">
+                      Live Market • Today
+                    </p>
+                  </div>
+                  <p className="mt-1 text-lg font-bold tracking-tight text-white">
                     Tomato • Maharashtra
                   </p>
+                  <p className="mt-0.5 text-xs text-[#cce6d0]">
+                    Direct from local farms to hotels, restaurants &amp; dealers
+                  </p>
                 </div>
 
-                <div className="rounded-full bg-[#e7f5e9] px-3 py-1.5 text-xs font-bold text-[#176b3a]">
-                  94% match
+                <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+                  <BadgeCheck className="h-3.5 w-3.5 text-[#86efac]" />
+                  <span>94% Best Match</span>
                 </div>
               </div>
 
-              <div className="space-y-3">
+              {/* 3-Step Visual Farm-to-Buyer Flow */}
+              <div className="space-y-0">
                 <SupplyCard
+                  step="Step 1"
                   icon={<Leaf className="h-4 w-4" />}
-                  label="Farmer supply"
+                  label="Farmers (Farm Harvest)"
                   value="500 kg"
+                  subtext="Fresh crop ready"
                   detail="Solapur"
+                  motionClass="kn-step-1"
                 />
 
-                <div className="ml-7 h-5 border-l border-dashed border-[#aac4ad]" />
+                <div className="relative ml-7 flex h-5 items-center border-l border-dashed border-white/40 pl-3.5">
+                  <span className="kn-flow-dot-1 absolute -left-[4.5px] h-2 w-2 rounded-full bg-red-500 ring-2 ring-red-300/50 shadow-[0_0_10px_rgba(239,68,68,0.95)]" />
+                  <span className="kn-flow-label-1 text-[11px] font-medium text-[#cce6d0]">
+                    Collected together
+                  </span>
+                </div>
 
                 <SupplyCard
+                  step="Step 2"
                   icon={<Boxes className="h-4 w-4" />}
-                  label="FPO aggregation"
+                  label="Collection Hub (FPO)"
                   value="1,000 kg"
-                  detail="3 farmer sources"
+                  subtext="3 local farms combined"
+                  detail="Quality checked"
                   highlighted
+                  showPin={false}
+                  motionClass="kn-step-2"
                 />
 
-                <div className="ml-7 h-5 border-l border-dashed border-[#aac4ad]" />
+                <div className="relative ml-7 flex h-5 items-center border-l border-dashed border-white/40 pl-3.5">
+                  <span className="kn-flow-dot-2 absolute -left-[4.5px] h-2 w-2 rounded-full bg-red-500 ring-2 ring-red-300/50 shadow-[0_0_10px_rgba(239,68,68,0.95)]" />
+                  <span className="kn-flow-label-2 text-[11px] font-medium text-[#cce6d0]">
+                    Matched to bulk buyer
+                  </span>
+                </div>
 
                 <SupplyCard
+                  step="Step 3"
                   icon={<Users className="h-4 w-4" />}
-                  label="Buyer requirement"
+                  label="Hotels, Restaurants & Dealers"
                   value="1,000 kg"
+                  subtext="Bulk order confirmed"
                   detail="Pune"
+                  motionClass="kn-step-3"
                 />
               </div>
 
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-[#f4f8f3] p-4">
-                  <div className="flex items-center gap-2 text-[#758176]">
-                    <TrendingUp className="h-4 w-4" />
-                    <span className="text-xs font-semibold">Demand</span>
+              {/* Visual Demand & Delivery Cards */}
+              <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* Market Demand Card */}
+                <div className="kn-inner-card kn-step-4 rounded-2xl border-2 border-[#e6efe7] bg-white p-3.5 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-[#526356]">
+                      <TrendingUp className="h-4 w-4 text-[#176b3a]" />
+                      <span className="text-xs font-semibold">Market Demand</span>
+                    </div>
+                    <span className="rounded-full bg-[#eaf5ec] px-2 py-0.5 text-[10px] font-bold text-[#176b3a]">
+                      Rising
+                    </span>
                   </div>
-                  <p className="mt-2 text-lg font-bold text-[#1c3021]">
-                    +18%
-                  </p>
-                  <p className="text-[11px] text-[#819083]">7-day forecast</p>
+
+                  <div className="mt-1.5 flex items-end justify-between gap-2">
+                    <div>
+                      <p className="text-xl font-bold tracking-tight text-[#17221a]">
+                        +18%
+                      </p>
+                      <p className="text-[11px] font-medium text-[#6b7b6e]">
+                        More buyers next 7 days
+                      </p>
+                    </div>
+
+                    {/* Mini Visual Trend Bars */}
+                    <div className="flex h-7 items-end gap-1" aria-hidden="true">
+                      <span className="kn-demand-bar kn-demand-bar-1 h-2.5 w-1.5 rounded-full bg-[#cce6d0]" />
+                      <span className="kn-demand-bar kn-demand-bar-2 h-3.5 w-1.5 rounded-full bg-[#a7d7b0]" />
+                      <span className="kn-demand-bar kn-demand-bar-3 h-4.5 w-1.5 rounded-full bg-[#6dc080]" />
+                      <span className="kn-demand-bar kn-demand-bar-4 h-5.5 w-1.5 rounded-full bg-[#3a9d5c]" />
+                      <span className="kn-demand-bar kn-demand-bar-5 h-7 w-1.5 rounded-full bg-[#176b3a]" />
+                    </div>
+                  </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#f4f8f3] p-4">
-                  <div className="flex items-center gap-2 text-[#758176]">
-                    <Route className="h-4 w-4" />
-                    <span className="text-xs font-semibold">Route</span>
+                {/* Direct Pickup & Route Card */}
+                <div className="kn-inner-card kn-step-5 rounded-2xl border-2 border-[#e6efe7] bg-white p-3.5 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-[#526356]">
+                      <Truck className="h-4 w-4 text-[#176b3a]" />
+                      <span className="text-xs font-semibold">Direct Pickup</span>
+                    </div>
+                    <span className="rounded-full bg-[#eaf5ec] px-2 py-0.5 text-[10px] font-bold text-[#176b3a]">
+                      On Time
+                    </span>
                   </div>
-                  <p className="mt-2 text-lg font-bold text-[#1c3021]">
-                    Optimized
+
+                  <p className="mt-1.5 text-base font-bold tracking-tight text-[#17221a]">
+                    Solapur → Pune
                   </p>
-                  <p className="text-[11px] text-[#819083]">Pickup sequence</p>
+
+                  {/* Animated Visual Route Line with Moving Truck */}
+                  <div className="relative mt-2 flex h-3.5 items-center">
+                    <span className="z-10 h-2 w-2 shrink-0 rounded-full bg-[#176b3a]" />
+                    <div className="relative h-0.5 flex-1 overflow-hidden rounded-full bg-[#dce7dc]">
+                      <div className="kn-route-fill h-full rounded-full bg-[#176b3a]" />
+                    </div>
+                    <span className="kn-pune-dot z-10 h-2 w-2 shrink-0 rounded-full bg-[#176b3a]" />
+                    <div className="kn-truck-move absolute top-1/2 z-20 -translate-y-1/2 rounded-full bg-white p-0.5 shadow-xs">
+                      <Truck className="h-3 w-3 text-[#176b3a]" />
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[11px] font-medium text-[#6b7b6e]">
+                    Best route • No extra stops
+                  </p>
                 </div>
+              </div>
+
+              {/* Simple Trust Footer */}
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-[11px] font-medium text-[#e4f3e7]">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#86efac]" />
+                  Fair price for farmers
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#86efac]" />
+                  Direct to hotels &amp; dealers
+                </span>
               </div>
             </div>
 
-            <div className="absolute -right-4 -top-5 hidden rounded-2xl border border-[#d8e5d7] bg-white px-4 py-3 shadow-xl sm:block">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e7f5e9]">
-                  <BarChart3 className="h-4 w-4 text-[#176b3a]" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#89958a]">
-                    Forecast
-                  </p>
-                  <p className="text-sm font-bold text-[#1d2c21]">
-                    7 days ahead
-                  </p>
-                </div>
-              </div>
+            <div className="kn-pill-top absolute -right-2.5 -top-3.5 hidden items-center gap-2 rounded-full border border-[#d8e5d7] bg-white px-3.5 py-1.5 shadow-lg shadow-[#173c25]/15 sm:inline-flex">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#eaf5ec] text-[#176b3a]">
+                <BarChart3 className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-xs font-semibold text-[#17221a]">
+                Next 7 Days • +18% Demand
+              </span>
             </div>
 
-            <div className="absolute -bottom-5 -left-4 hidden rounded-2xl border border-[#d8e5d7] bg-white px-4 py-3 shadow-xl sm:block">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e7f5e9]">
-                  <Truck className="h-4 w-4 text-[#176b3a]" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#89958a]">
-                    Logistics
-                  </p>
-                  <p className="text-sm font-bold text-[#1d2c21]">
-                    Route optimized
-                  </p>
-                </div>
-              </div>
+            <div className="kn-pill-bottom absolute -bottom-3.5 -left-2.5 hidden items-center gap-2 rounded-full border border-[#d8e5d7] bg-white px-3.5 py-1.5 shadow-lg shadow-[#173c25]/15 sm:inline-flex">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#eaf5ec] text-[#176b3a]">
+                <Truck className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-xs font-semibold text-[#17221a]">
+                Direct Pickup Ready
+              </span>
             </div>
           </div>
         </div>
@@ -344,35 +424,7 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-            <ProcessCard
-              number="01"
-              icon={<TrendingUp className="h-5 w-5" />}
-              title="Predict"
-              description="Estimate near-term demand using historical and sample market data."
-            />
-
-            <ProcessCard
-              number="02"
-              icon={<Boxes className="h-5 w-5" />}
-              title="Aggregate"
-              description="Pool fragmented farmer supply through FPOs for larger requirements."
-            />
-
-            <ProcessCard
-              number="03"
-              icon={<Sparkles className="h-5 w-5" />}
-              title="Match"
-              description="Find explainable matches using price, distance, quantity, quality and delivery."
-            />
-
-            <ProcessCard
-              number="04"
-              icon={<Route className="h-5 w-5" />}
-              title="Optimize"
-              description="Plan pickup sequences and reduce unnecessary logistics movement."
-            />
-          </div>
+          <ProcessCoverflowCarousel />
         </div>
       </section>
 
@@ -412,43 +464,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="rounded-4xl border border-[#d5e2d5] bg-white p-6 shadow-xl shadow-[#23442b]/5 sm:p-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#879488]">
-                  Demand forecast
-                </p>
-                <h3 className="mt-1 text-xl font-bold text-[#1d2c21]">
-                  Tomato · Next 7 days
-                </h3>
-              </div>
-
-              <div className="rounded-xl bg-[#e8f5e9] px-3 py-2 text-xs font-bold text-[#176b3a]">
-                Prototype estimate
-              </div>
-            </div>
-
-            <div className="mt-8 flex h-52 items-end gap-3">
-              {[42, 54, 48, 67, 61, 78, 88].map((height, index) => (
-                <div key={index} className="flex flex-1 flex-col items-center gap-2">
-                  <div className="flex h-44 w-full items-end rounded-xl bg-[#f0f5ef]">
-                    <div
-                      className="w-full rounded-xl bg-[#3d915d] transition-all"
-                      style={{ height: `${height}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] font-semibold text-[#89958a]">
-                    D{index + 1}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <Metric label="Expected demand" value="1,240 kg" />
-              <Metric label="Trend" value="+18.4%" />
-            </div>
-          </div>
+          <AgriculturalIntelligenceDashboard />
         </div>
       </section>
 
@@ -699,39 +715,181 @@ export default function Home() {
 }
 
 function SupplyCard({
+  step,
   icon,
   label,
   value,
+  subtext,
   detail,
   highlighted = false,
+  showPin = true,
+  motionClass = "",
 }: {
+  step: string;
   icon: React.ReactNode;
   label: string;
   value: string;
+  subtext: string;
   detail: string;
   highlighted?: boolean;
+  showPin?: boolean;
+  motionClass?: string;
 }) {
   return (
     <div
-      className={`flex items-center gap-3 rounded-2xl border p-4 ${highlighted
-          ? "border-[#b8d9bd] bg-[#f0f8f1]"
-          : "border-[#e2eae1] bg-[#fafcf9]"
-        }`}
+      className={`kn-inner-card ${motionClass} flex items-center gap-3 rounded-2xl border-2 px-3.5 py-3 shadow-sm ${
+        highlighted
+          ? "border-[#bfe0c4] bg-white"
+          : "border-[#e6efe7] bg-white"
+      }`}
     >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e7f5e9] text-[#176b3a]">
+      <div
+        className={`flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl ${
+          highlighted
+            ? "bg-[#176b3a] text-white"
+            : "bg-[#eaf5ec] text-[#176b3a]"
+        }`}
+      >
         {icon}
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-[#788579]">{label}</p>
-        <p className="mt-0.5 font-bold text-[#1d2c21]">{value}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-md bg-[#eaf5ec] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#176b3a]">
+            {step}
+          </span>
+          <p className="text-xs font-semibold text-[#526356]">{label}</p>
+        </div>
+        <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+          <p className="text-[17px] font-bold tracking-tight text-[#17221a]">
+            {value}
+          </p>
+          <span className="text-[11px] font-medium text-[#6b7b6e]">
+            • {subtext}
+          </span>
+        </div>
       </div>
 
-      <div className="text-right">
-        <p className="flex items-center gap-1 text-xs font-semibold text-[#748176]">
-          <MapPin className="h-3 w-3" />
-          {detail}
+      <div className="shrink-0 text-right">
+        <p className="inline-flex items-center gap-1 rounded-full bg-[#f4f8f3] px-2.5 py-0.5 text-[11px] font-semibold text-[#2d4934]">
+          {showPin ? (
+            <MapPin className="h-3.5 w-3.5 text-[#176b3a]" />
+          ) : (
+            <ShieldCheck className="h-3.5 w-3.5 text-[#176b3a]" />
+          )}
+          <span>{detail}</span>
         </p>
+      </div>
+    </div>
+  );
+}
+
+const PROCESS_STEPS = [
+  {
+    number: "01",
+    icon: <TrendingUp className="h-5 w-5" />,
+    title: "Predict",
+    description:
+      "Estimate near-term demand using historical and sample market data.",
+  },
+  {
+    number: "02",
+    icon: <Boxes className="h-5 w-5" />,
+    title: "Aggregate",
+    description:
+      "Pool fragmented farmer supply through FPOs for larger requirements.",
+  },
+  {
+    number: "03",
+    icon: <Sparkles className="h-5 w-5" />,
+    title: "Match",
+    description:
+      "Find explainable matches using price, distance, quantity, quality and delivery.",
+  },
+  {
+    number: "04",
+    icon: <Route className="h-5 w-5" />,
+    title: "Optimize",
+    description:
+      "Plan pickup sequences and reduce unnecessary logistics movement.",
+  },
+];
+
+function ProcessCoverflowCarousel() {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncMotion = () => setReducedMotion(mediaQuery.matches);
+    const rafId = window.requestAnimationFrame(syncMotion);
+    mediaQuery.addEventListener("change", syncMotion);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      mediaQuery.removeEventListener("change", syncMotion);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion || isPaused) return;
+
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % PROCESS_STEPS.length);
+    }, 1550);
+
+    return () => window.clearInterval(timer);
+  }, [reducedMotion, isPaused]);
+
+  if (reducedMotion) {
+    return (
+      <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+        {PROCESS_STEPS.map((step) => (
+          <ProcessCard
+            key={step.number}
+            number={step.number}
+            icon={step.icon}
+            title={step.title}
+            description={step.description}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="region"
+      aria-label="How it works feature carousel"
+      className="relative mt-10 w-full overflow-hidden py-6"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
+      <div className="kn-cf-stage relative mx-auto h-[290px] w-full max-w-5xl sm:h-[310px] lg:h-[325px]">
+        <div className="kn-cf-active-glow" aria-hidden="true" />
+
+        {PROCESS_STEPS.map((step, index) => {
+          const slot =
+            (((index - activeIndex) % PROCESS_STEPS.length) +
+              PROCESS_STEPS.length) %
+            PROCESS_STEPS.length;
+
+          return (
+            <article
+              key={step.number}
+              data-slot={slot}
+              className="kn-cf-slot w-[245px] sm:w-[270px] lg:w-[300px]"
+            >
+              <ProcessCard
+                number={step.number}
+                icon={step.icon}
+                title={step.title}
+                description={step.description}
+              />
+            </article>
+          );
+        })}
       </div>
     </div>
   );
@@ -748,18 +906,58 @@ function ProcessCard({
   title: string;
   description: string;
 }) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (
+      window.innerWidth < 768 ||
+      !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    ) {
+      return;
+    }
+    const card = cardRef.current;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    card.style.setProperty("--rx", `${(-ny * 7).toFixed(2)}deg`);
+    card.style.setProperty("--ry", `${(nx * 7).toFixed(2)}deg`);
+    card.style.setProperty("--lift", "-5px");
+    card.style.setProperty("--scale", "1.02");
+  };
+
+  const handleMouseLeave = () => {
+    const card = cardRef.current;
+    if (!card) return;
+    card.style.setProperty("--rx", "0deg");
+    card.style.setProperty("--ry", "0deg");
+    card.style.setProperty("--lift", "0px");
+    card.style.setProperty("--scale", "1");
+  };
+
   return (
-    <div className="group rounded-2xl border border-[#dce7dc] bg-[#f9fbf8] p-6 transition duration-300 hover:-translate-y-1 hover:border-[#b9d4bc] hover:bg-white hover:shadow-xl hover:shadow-[#23442b]/5">
-      <div className="flex items-center justify-between">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e7f5e9] text-[#176b3a]">
+    <div
+      ref={cardRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className="kn-cf-card rounded-2xl p-6"
+    >
+      <div className="kn-cf-sweep" aria-hidden="true" />
+
+      <div className="relative z-10 flex items-center justify-between">
+        <div className="kn-cf-icon flex h-11 w-11 items-center justify-center rounded-xl bg-[#e7f5e9] text-[#176b3a] shadow-xs">
           {icon}
         </div>
-        <span className="text-xs font-bold text-[#a2afa3]">{number}</span>
+        <span className="text-xs font-bold text-[#bce1c3]">{number}</span>
       </div>
 
-      <h3 className="mt-6 text-lg font-bold text-[#1d2c21]">{title}</h3>
+      <h3 className="relative z-10 mt-6 text-lg font-bold text-white">
+        {title}
+      </h3>
 
-      <p className="mt-2 text-sm leading-6 text-[#718071]">{description}</p>
+      <p className="relative z-10 mt-2 text-sm leading-6 text-[#e4f3e7]">
+        {description}
+      </p>
     </div>
   );
 }
@@ -789,11 +987,571 @@ function FeatureRow({
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+const FORECAST_DAYS = ["D1", "D2", "D3", "D4", "D5", "D6", "D7"] as const;
+
+const FORECAST_SCENARIOS = [
+  {
+    demandKg: [130, 160, 145, 195, 175, 210, 225],
+    supplyKg: [115, 148, 148, 176, 175, 198, 218],
+    expectedTotalKg: 1240,
+    trendPct: 18.4,
+  },
+  {
+    demandKg: [138, 166, 152, 202, 184, 218, 230],
+    supplyKg: [122, 164, 150, 185, 184, 206, 222],
+    expectedTotalKg: 1290,
+    trendPct: 21.2,
+  },
+] as const;
+
+type ChartPoint = { x: number; y: number };
+
+function buildSmoothCurvePath(points: ChartPoint[]): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+
+  let path = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+    path += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(
+      2
+    )} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+  return path;
+}
+
+function buildAreaPath(points: ChartPoint[], baselineY: number): string {
+  if (points.length === 0) return "";
+  const curve = buildSmoothCurvePath(points);
+  const last = points[points.length - 1];
+  const first = points[0];
+  return `${curve} L ${last.x.toFixed(2)} ${baselineY.toFixed(
+    2
+  )} L ${first.x.toFixed(2)} ${baselineY.toFixed(2)} Z`;
+}
+
+function AgriculturalIntelligenceDashboard() {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [hasEntered, setHasEntered] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [scenarioIdx, setScenarioIdx] = useState(0);
+  const [activeDay, setActiveDay] = useState(3);
+
+  const [displayDemand, setDisplayDemand] = useState<number[]>(() => [
+    ...FORECAST_SCENARIOS[0].demandKg,
+  ]);
+  const [displaySupply, setDisplaySupply] = useState<number[]>(() => [
+    ...FORECAST_SCENARIOS[0].supplyKg,
+  ]);
+  const [displayTotalKg, setDisplayTotalKg] = useState<number>(
+    FORECAST_SCENARIOS[0].expectedTotalKg
+  );
+  const [displayTrendPct, setDisplayTrendPct] = useState<number>(
+    FORECAST_SCENARIOS[0].trendPct
+  );
+
+  const prevValuesRef = useRef({
+    demand: [...FORECAST_SCENARIOS[0].demandKg] as number[],
+    supply: [...FORECAST_SCENARIOS[0].supplyKg] as number[],
+    totalKg: 0,
+    trendPct: 0,
+  });
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncMotion = () => setReducedMotion(mediaQuery.matches);
+    const rafId = window.requestAnimationFrame(syncMotion);
+    mediaQuery.addEventListener("change", syncMotion);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      mediaQuery.removeEventListener("change", syncMotion);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      const rafId = window.requestAnimationFrame(() => setHasEntered(true));
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setHasEntered(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.18 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Controlled KPI & chart value interpolation
+  useEffect(() => {
+    if (!hasEntered) return;
+
+    const target = FORECAST_SCENARIOS[scenarioIdx];
+    if (reducedMotion) {
+      const rafId = window.requestAnimationFrame(() => {
+        setDisplayDemand([...target.demandKg]);
+        setDisplaySupply([...target.supplyKg]);
+        setDisplayTotalKg(target.expectedTotalKg);
+        setDisplayTrendPct(target.trendPct);
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    const from = {
+      demand: [...prevValuesRef.current.demand],
+      supply: [...prevValuesRef.current.supply],
+      totalKg: prevValuesRef.current.totalKg,
+      trendPct: prevValuesRef.current.trendPct,
+    };
+
+    const duration = 1050;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+
+      const nextDemand = target.demandKg.map(
+        (val, i) => from.demand[i] + (val - from.demand[i]) * eased
+      );
+      const nextSupply = target.supplyKg.map(
+        (val, i) => from.supply[i] + (val - from.supply[i]) * eased
+      );
+      const nextTotal =
+        from.totalKg + (target.expectedTotalKg - from.totalKg) * eased;
+      const nextTrend =
+        from.trendPct + (target.trendPct - from.trendPct) * eased;
+
+      setDisplayDemand(nextDemand);
+      setDisplaySupply(nextSupply);
+      setDisplayTotalKg(nextTotal);
+      setDisplayTrendPct(nextTrend);
+
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        prevValuesRef.current = {
+          demand: [...target.demandKg],
+          supply: [...target.supplyKg],
+          totalKg: target.expectedTotalKg,
+          trendPct: target.trendPct,
+        };
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [hasEntered, scenarioIdx, reducedMotion]);
+
+  // Controlled day spotlight & gentle scenario transitions after entrance
+  useEffect(() => {
+    if (!hasEntered || reducedMotion) return;
+
+    const dayTimer = window.setInterval(() => {
+      setActiveDay((prev) => (prev + 1) % FORECAST_DAYS.length);
+    }, 1350);
+
+    const scenarioTimer = window.setInterval(() => {
+      setScenarioIdx((prev) => (prev + 1) % FORECAST_SCENARIOS.length);
+    }, 5400);
+
+    return () => {
+      window.clearInterval(dayTimer);
+      window.clearInterval(scenarioTimer);
+    };
+  }, [hasEntered, reducedMotion]);
+
+  // Main chart coordinates (viewBox 440x168)
+  const chartW = 440;
+  const chartH = 168;
+  const padL = 22;
+  const padR = 22;
+  const padT = 26;
+  const baseY = 142;
+  const minVal = 95;
+  const maxVal = 245;
+
+  const demandPoints: ChartPoint[] = displayDemand.map((val, idx) => {
+    const x =
+      padL + (idx / (FORECAST_DAYS.length - 1)) * (chartW - padL - padR);
+    const norm = (val - minVal) / (maxVal - minVal);
+    const y = baseY - norm * (baseY - padT);
+    return { x, y };
+  });
+
+  const demandLinePath = buildSmoothCurvePath(demandPoints);
+  const demandAreaPath = buildAreaPath(demandPoints, baseY);
+  const activePoint = demandPoints[activeDay];
+  const activeDemandVal = Math.round(displayDemand[activeDay]);
+
+  // Supply vs Demand comparison coordinates (viewBox 440x76)
+  const compW = 440;
+  const compBaseY = 64;
+  const compTopY = 12;
+  const compMin = 100;
+  const compMax = 240;
+
+  const toCompPoint = (val: number, idx: number): ChartPoint => {
+    const x =
+      padL + (idx / (FORECAST_DAYS.length - 1)) * (compW - padL - padR);
+    const norm = (val - compMin) / (compMax - compMin);
+    const y = compBaseY - norm * (compBaseY - compTopY);
+    return { x, y };
+  };
+
+  const compDemandPts = displayDemand.map(toCompPoint);
+  const compSupplyPts = displaySupply.map(toCompPoint);
+  const compDemandPath = buildSmoothCurvePath(compDemandPts);
+  const compSupplyPath = buildSmoothCurvePath(compSupplyPts);
+
+  const alignedDays = FORECAST_DAYS.map((_, idx) => ({
+    idx,
+    diff: Math.abs(displayDemand[idx] - displaySupply[idx]),
+    point: {
+      x: compSupplyPts[idx].x,
+      y: (compSupplyPts[idx].y + compDemandPts[idx].y) / 2,
+    },
+  })).filter((item) => item.diff <= 5);
+
+  const tooltipX = Math.max(46, Math.min(chartW - 46, activePoint.x));
+  const tooltipY = Math.max(16, activePoint.y - 18);
+
   return (
-    <div className="rounded-2xl bg-[#f4f8f3] p-4">
+    <div ref={panelRef} className="relative w-full min-w-0">
+      <div className="kn-dash-ambient" aria-hidden="true" />
+
+      <div
+        data-visible={hasEntered ? "true" : "false"}
+        className="kn-dash-panel overflow-hidden rounded-4xl border border-[#d5e2d5] bg-white p-5 shadow-xl shadow-[#23442b]/8 sm:p-7"
+      >
+        {/* Preserved Dashboard Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#879488]">
+              Demand forecast
+            </p>
+            <h3 className="mt-1 text-xl font-bold text-[#1d2c21]">
+              Tomato · Next 7 days
+            </h3>
+          </div>
+
+          <div className="inline-flex items-center gap-2 rounded-xl bg-[#e8f5e9] px-3 py-2 text-xs font-bold text-[#176b3a]">
+            <span className="h-2 w-2 rounded-full bg-[#176b3a] opacity-80" />
+            <span>Prototype estimate</span>
+          </div>
+        </div>
+
+        {/* Main Visualization: Live Demand Forecast Curve + Coordinated Bars */}
+        <div className="mt-6 rounded-2xl border border-[#e7f0e7] bg-[#f9fbf8] p-3 sm:p-4">
+          <svg
+            viewBox={`0 0 ${chartW} ${chartH}`}
+            className="h-44 w-full overflow-visible sm:h-48"
+            role="img"
+            aria-label="7-day tomato demand forecast line and bar chart"
+          >
+            <defs>
+              <linearGradient id="knDemandAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#176b3a" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#176b3a" stopOpacity="0.01" />
+              </linearGradient>
+              <linearGradient id="knBarGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#3d915d" stopOpacity="0.34" />
+                <stop offset="100%" stopColor="#3d915d" stopOpacity="0.08" />
+              </linearGradient>
+              <linearGradient id="knBarActiveGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#176b3a" stopOpacity="0.52" />
+                <stop offset="100%" stopColor="#3d915d" stopOpacity="0.14" />
+              </linearGradient>
+            </defs>
+
+            {/* Subtle Horizontal Grid Lines */}
+            <g className="kn-dash-grid">
+              {[0.25, 0.5, 0.75, 1].map((step) => {
+                const gy = padT + (baseY - padT) * step;
+                return (
+                  <line
+                    key={step}
+                    x1={padL - 8}
+                    y1={gy}
+                    x2={chartW - padR + 8}
+                    y2={gy}
+                    stroke="#dce7dc"
+                    strokeDasharray="3 4"
+                    strokeWidth="1"
+                  />
+                );
+              })}
+            </g>
+
+            {/* Coordinated Background Forecast Bars */}
+            {demandPoints.map((pt, idx) => {
+              const isActive = idx === activeDay;
+              const barH = hasEntered ? Math.max(8, baseY - pt.y) : 0;
+              const barY = baseY - barH;
+              return (
+                <rect
+                  key={FORECAST_DAYS[idx]}
+                  x={pt.x - 10}
+                  y={barY}
+                  width={20}
+                  height={barH}
+                  rx={5}
+                  fill={isActive ? "url(#knBarActiveGrad)" : "url(#knBarGrad)"}
+                  style={{
+                    transition:
+                      "y 650ms cubic-bezier(0.22, 1, 0.36, 1), height 650ms cubic-bezier(0.22, 1, 0.36, 1)",
+                    transitionDelay: `${idx * 45}ms`,
+                  }}
+                />
+              );
+            })}
+
+            {/* Soft Green Area Under Curve */}
+            <path
+              d={demandAreaPath}
+              fill="url(#knDemandAreaGrad)"
+              className="kn-dash-area"
+            />
+
+            {/* Progressive Emerald Demand Line */}
+            <path
+              d={demandLinePath}
+              fill="none"
+              stroke="#176b3a"
+              strokeWidth="2.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="kn-dash-line"
+            />
+
+            {/* Data Points */}
+            {demandPoints.map((pt, idx) => {
+              const isActive = idx === activeDay;
+              return (
+                <g
+                  key={FORECAST_DAYS[idx]}
+                  className="kn-dash-point"
+                  style={
+                    {
+                      "--pt-delay": `${0.75 + idx * 0.11}s`,
+                    } as React.CSSProperties
+                  }
+                >
+                  {isActive && (
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={10}
+                      fill="#176b3a"
+                      className="kn-dash-active-ring"
+                    />
+                  )}
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={isActive ? 4.8 : 3.5}
+                    fill={isActive ? "#176b3a" : "#ffffff"}
+                    stroke="#176b3a"
+                    strokeWidth={isActive ? 2.2 : 2}
+                    style={{ transition: "r 280ms ease, fill 280ms ease" }}
+                  />
+                </g>
+              );
+            })}
+
+            {/* Active Day Readout Pill */}
+            <g
+              style={{
+                transform: `translate(${tooltipX}px, ${tooltipY}px)`,
+                transition: "transform 450ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+            >
+              <rect
+                x={-38}
+                y={-12}
+                width={76}
+                height={20}
+                rx={10}
+                fill="#176b3a"
+              />
+              <text
+                x={0}
+                y={1.5}
+                textAnchor="middle"
+                fill="#ffffff"
+                fontSize="10"
+                fontWeight="700"
+              >
+                {FORECAST_DAYS[activeDay]} · {activeDemandVal} kg
+              </text>
+            </g>
+
+            {/* D1 - D7 X-Axis Labels */}
+            {demandPoints.map((pt, idx) => {
+              const isActive = idx === activeDay;
+              return (
+                <text
+                  key={FORECAST_DAYS[idx]}
+                  x={pt.x}
+                  y={160}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight={isActive ? "700" : "600"}
+                  fill={isActive ? "#176b3a" : "#89958a"}
+                  style={{ transition: "fill 250ms ease" }}
+                >
+                  {FORECAST_DAYS[idx]}
+                </text>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Secondary Visualization: Farmer Supply vs. Buyer Demand */}
+        <div className="mt-4 rounded-2xl border border-[#e3ede3] bg-[#f4f8f3] p-3.5 sm:p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+              <span className="inline-flex items-center gap-1.5 text-[#1d2c21]">
+                <span className="h-2 w-2 rounded-full bg-[#176b3a]" />
+                Farmer supply
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#6b532e]">
+                <span className="h-2 w-2 rounded-full bg-[#d97706]" />
+                Buyer demand
+              </span>
+            </div>
+
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5e9] px-2.5 py-0.5 text-[10px] font-bold text-[#176b3a]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#176b3a]" />
+              {alignedDays.length > 0
+                ? `Aligned · ${alignedDays
+                    .map((d) => FORECAST_DAYS[d.idx])
+                    .join(" & ")}`
+                : "Matching curve"}
+            </span>
+          </div>
+
+          <svg
+            viewBox={`0 0 ${compW} 76`}
+            className="h-16 w-full overflow-visible"
+            role="img"
+            aria-label="Farmer supply versus buyer demand comparison chart"
+          >
+            <line
+              x1={padL - 8}
+              y1={38}
+              x2={compW - padR + 8}
+              y2={38}
+              stroke="#dce7dc"
+              strokeDasharray="3 4"
+              strokeWidth="1"
+            />
+
+            {/* Muted Amber Buyer Demand Line */}
+            <path
+              d={compDemandPath}
+              fill="none"
+              stroke="#d97706"
+              strokeOpacity="0.82"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="kn-dash-comp-line"
+              style={{ "--comp-delay": "1.35s" } as React.CSSProperties}
+            />
+
+            {/* Emerald Green Farmer Supply Line */}
+            <path
+              d={compSupplyPath}
+              fill="none"
+              stroke="#176b3a"
+              strokeWidth="2.25"
+              strokeLinecap="round"
+              className="kn-dash-comp-line"
+              style={{ "--comp-delay": "1.55s" } as React.CSSProperties}
+            />
+
+            {/* Supply-Demand Alignment Highlight Markers */}
+            {alignedDays.map((item) => (
+              <g key={item.idx}>
+                <circle
+                  cx={item.point.x}
+                  cy={item.point.y}
+                  r={7}
+                  fill="#22c55e"
+                  fillOpacity="0.22"
+                  className="kn-dash-match-ring"
+                />
+                <circle
+                  cx={item.point.x}
+                  cy={item.point.y}
+                  r={3.2}
+                  fill="#176b3a"
+                  stroke="#ffffff"
+                  strokeWidth="1.5"
+                />
+              </g>
+            ))}
+          </svg>
+        </div>
+
+        {/* Preserved KPI Statistics with Rolling Animation */}
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <Metric
+            label="Expected demand"
+            value={`${Math.round(displayTotalKg).toLocaleString("en-US")} kg`}
+          />
+          <Metric
+            label="Trend"
+            value={`+${displayTrendPct.toFixed(1)}%`}
+            highlight
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Metric({
+  label,
+  value,
+  highlight = false,
+}: {
+  label: string;
+  value: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#e3ede3] bg-[#f4f8f3] p-4">
       <p className="text-xs font-semibold text-[#839084]">{label}</p>
-      <p className="mt-1 text-lg font-bold text-[#1d2c21]">{value}</p>
+      <p
+        className={`mt-1 text-lg font-bold tabular-nums ${
+          highlight ? "text-[#176b3a]" : "text-[#1d2c21]"
+        }`}
+      >
+        {value}
+      </p>
     </div>
   );
 }
