@@ -33,32 +33,6 @@ public class SupplyListing {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-// Commented by agent, reason: Replaced Double quantity/expectedPrice and single availableDate with BigDecimal quantityAvailable/quantityReserved, expectedPricePerUnit, currency, harvest/availability window, version, and timestamps
-//     @Column(nullable = false)
-//     private Double quantity;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(nullable = false, length = 20)
-//     private QuantityUnit unit;
-// 
-//     @Column(nullable = false)
-//     private Double expectedPrice;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(nullable = false, length = 20)
-//     private QualityGrade quality;
-// 
-//     @Column(length = 500)
-//     private String location;
-// 
-//     @Column(nullable = false)
-//     private LocalDate availableDate;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(nullable = false, length = 30)
-//     private SupplyStatus status = SupplyStatus.AVAILABLE;
-// End commented by agent
-
     @Column(name = "quantity_available", nullable = false, precision = 14, scale = 3)
     private BigDecimal quantityAvailable;
 
@@ -148,56 +122,6 @@ public class SupplyListing {
     public void setProduct(Product product) {
         this.product = product;
     }
-
-// Commented by agent, reason: Replaced Double quantity/expectedPrice and availableDate getters/setters with BigDecimal and availability window
-//     public Double getQuantity() {
-//         return quantity;
-//     }
-// 
-//     public void setQuantity(Double quantity) {
-//         this.quantity = quantity;
-//     }
-// 
-//     public QuantityUnit getUnit() {
-//         return unit;
-//     }
-// 
-//     public void setUnit(QuantityUnit unit) {
-//         this.unit = unit;
-//     }
-// 
-//     public Double getExpectedPrice() {
-//         return expectedPrice;
-//     }
-// 
-//     public void setExpectedPrice(Double expectedPrice) {
-//         this.expectedPrice = expectedPrice;
-//     }
-// 
-//     public QualityGrade getQuality() {
-//         return quality;
-//     }
-// 
-//     public void setQuality(QualityGrade quality) {
-//         this.quality = quality;
-//     }
-// 
-//     public String getLocation() {
-//         return location;
-//     }
-// 
-//     public void setLocation(String location) {
-//         this.location = location;
-//     }
-// 
-//     public LocalDate getAvailableDate() {
-//         return availableDate;
-//     }
-// 
-//     public void setAvailableDate(LocalDate availableDate) {
-//         this.availableDate = availableDate;
-//     }
-// End commented by agent
 
     public BigDecimal getQuantityAvailable() {
         return quantityAvailable;

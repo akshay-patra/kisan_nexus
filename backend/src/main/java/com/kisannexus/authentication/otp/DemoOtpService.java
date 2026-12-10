@@ -4,13 +4,8 @@ import com.kisannexus.common.util.MobileNumberNormalizer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-// Commented by agent, reason: Switched OTP expiration/verification timestamps to UTC Instant
-// import java.time.LocalDateTime;
-// End commented by agent
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-// import java.util.Random;
 
 @Service
 public class DemoOtpService implements OtpService {
@@ -40,14 +35,6 @@ public class DemoOtpService implements OtpService {
 
         OtpVerification verification = new OtpVerification();
 
-// Commented by agent, reason: Normalized OTP destination and switched expiresAt to Instant
-//         verification.setDestination(destination);
-//         verification.setPurpose(purpose);
-//         verification.setOtpHash(passwordEncoder.encode(otp));
-//         verification.setExpiresAt(
-//                 LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES)
-//         );
-// End commented by agent
         verification.setDestination(normalizedDestination);
         verification.setPurpose(purpose);
         verification.setOtpHash(passwordEncoder.encode(otp));
@@ -78,9 +65,6 @@ public class DemoOtpService implements OtpService {
         OtpVerification verification =
                 otpRepository
                         .findTopByDestinationAndPurposeAndUsedFalseOrderByCreatedAtDesc(
-// Commented by agent, reason: Use normalized destination (E.164 for mobile, lowercase for email)
-//                                 destination,
-// End commented by agent
                                 normalizedDestination,
                                 purpose
                         )
@@ -94,11 +78,6 @@ public class DemoOtpService implements OtpService {
             return false;
         }
 
-// Commented by agent, reason: Switched expiry comparison to Instant.now()
-//         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
-//             return false;
-//         }
-// End commented by agent
         if (verification.getExpiresAt().isBefore(Instant.now())) {
             return false;
         }
@@ -116,15 +95,8 @@ public class DemoOtpService implements OtpService {
                 verification.getOtpHash()
         );
 
-        // if (valid) {
-        //     verification.setUsed(true);
-        // }
-
         if (valid) {
             verification.setUsed(true);
-// Commented by agent, reason: Switched verifiedAt to Instant.now()
-//             verification.setVerifiedAt(LocalDateTime.now());
-// End commented by agent
             verification.setVerifiedAt(Instant.now());
         }
 
@@ -141,15 +113,7 @@ public class DemoOtpService implements OtpService {
 
         sendOtp(destination, purpose);
     }
-
-    // private String generateDemoOtp() {
-
-    //     return String.format(
-    //             "%06d",
-    //             new Random().nextInt(1_000_000)
-    //     );
-    // }
-
+    
     private String generateDemoOtp() {
         return "123456";
     }

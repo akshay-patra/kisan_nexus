@@ -1,13 +1,6 @@
 package com.kisannexus.authentication.otp;
 
 import jakarta.persistence.*;
-
-// Commented by agent, reason: Switched OTP timestamps to UTC Instant and added lookup composite index
-// import java.time.LocalDateTime;
-// 
-// @Entity
-// @Table(name = "otp_verifications")
-// End commented by agent
 import java.time.Instant;
 
 @Entity
@@ -36,23 +29,6 @@ public class OtpVerification {
     @Column(nullable = false, length = 255)
     private String otpHash;
 
-// Commented by agent, reason: Replaced LocalDateTime fields with UTC Instant for timezone-aware TIMESTAMPTZ
-//     @Column(nullable = false)
-//     private LocalDateTime expiresAt;
-// 
-//     @Column(nullable = false)
-//     private Integer attempts = 0;
-// 
-//     @Column(nullable = false)
-//     private Boolean used = false;
-// 
-//     @Column
-//     private LocalDateTime verifiedAt;
-// 
-//     @Column(nullable = false, updatable = false)
-//     private LocalDateTime createdAt;
-// End commented by agent
-
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -73,9 +49,6 @@ public class OtpVerification {
 
     @PrePersist
     protected void onCreate() {
-// Commented by agent, reason: Switched createdAt to Instant
-//         createdAt = LocalDateTime.now();
-// End commented by agent
         createdAt = Instant.now();
 
         if (attempts == null) {
@@ -114,44 +87,6 @@ public class OtpVerification {
     public void setOtpHash(String otpHash) {
         this.otpHash = otpHash;
     }
-
-// Commented by agent, reason: Replaced LocalDateTime getters/setters with Instant
-//     public LocalDateTime getExpiresAt() {
-//         return expiresAt;
-//     }
-// 
-//     public void setExpiresAt(LocalDateTime expiresAt) {
-//         this.expiresAt = expiresAt;
-//     }
-// 
-//     public Integer getAttempts() {
-//         return attempts;
-//     }
-// 
-//     public void setAttempts(Integer attempts) {
-//         this.attempts = attempts;
-//     }
-// 
-//     public Boolean getUsed() {
-//         return used;
-//     }
-// 
-//     public void setUsed(Boolean used) {
-//         this.used = used;
-//     }
-// 
-//     public LocalDateTime getVerifiedAt() {
-//         return verifiedAt;
-//     }
-// 
-//     public void setVerifiedAt(LocalDateTime verifiedAt) {
-//         this.verifiedAt = verifiedAt;
-//     }
-// 
-//     public LocalDateTime getCreatedAt() {
-//         return createdAt;
-//     }
-// End commented by agent
 
     public Instant getExpiresAt() {
         return expiresAt;

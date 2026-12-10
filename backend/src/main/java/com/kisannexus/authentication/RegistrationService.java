@@ -36,18 +36,6 @@ public class RegistrationService {
     private final OtpRepository otpRepository;
     private final PasswordEncoder passwordEncoder;
 
-// Commented by agent, reason: Extended constructor to inject RoleAccountRepository and role-profile repositories for atomic registration
-//     public RegistrationService(
-//             UserRepository userRepository,
-//             OtpRepository otpRepository,
-//             PasswordEncoder passwordEncoder
-//     ) {
-//         this.userRepository = userRepository;
-//         this.otpRepository = otpRepository;
-//         this.passwordEncoder = passwordEncoder;
-//     }
-// End commented by agent
-
     public RegistrationService(
             UserRepository userRepository,
             RoleAccountRepository roleAccountRepository,
@@ -67,72 +55,6 @@ public class RegistrationService {
         this.otpRepository = otpRepository;
         this.passwordEncoder = passwordEncoder;
     }
-
-// Commented by agent, reason: Replaced single-role User creation with mobile-centred single identity + explicit RoleAccount + atomic role-profile creation
-//     @Transactional
-//     public User register(RegisterRequest request) {
-// 
-//         // 1. Prevent duplicate mobile numbers
-//         if (userRepository.existsByMobileNumber(request.getMobileNumber())) {
-//             throw new IllegalArgumentException(
-//                     "Mobile number is already registered"
-//             );
-//         }
-// 
-//         // 2. Prevent duplicate email addresses
-//         if (request.getEmail() != null
-//                 && !request.getEmail().isBlank()
-//                 && userRepository.existsByEmail(request.getEmail())) {
-// 
-//             throw new IllegalArgumentException(
-//                     "Email is already registered"
-//             );
-//         }
-// 
-//         // 3. Public registration must never create ADMIN users
-//         if (request.getRole() == UserRole.ADMIN) {
-//             throw new IllegalArgumentException(
-//                     "ADMIN registration is not allowed"
-//             );
-//         }
-// 
-//         // 4. Confirm mobile OTP was successfully verified
-//         OtpVerification verifiedOtp =
-//                 otpRepository
-//                         .findTopByDestinationAndPurposeAndUsedTrueAndVerifiedAtIsNotNullOrderByCreatedAtDesc(
-//                                 request.getMobileNumber(),
-//                                 OtpPurpose.MOBILE_REGISTRATION
-//                         )
-//                         .orElse(null);
-// 
-//         if (verifiedOtp == null) {
-//             throw new IllegalArgumentException(
-//                     "Mobile number has not been verified"
-//             );
-//         }
-// 
-//         // 5. Create User
-//         User user = new User();
-// 
-//         user.setFullName(request.getFullName());
-//         user.setMobileNumber(request.getMobileNumber());
-//         user.setEmail(request.getEmail());
-//         user.setLocation(request.getLocation());
-//         user.setRole(request.getRole());
-// 
-//         // 6. NEVER store the raw password
-//         user.setPasswordHash(
-//                 passwordEncoder.encode(request.getPassword())
-//         );
-// 
-//         // 7. Registration defaults
-//         user.setActive(true);
-//         user.setMobileVerified(true);
-//         user.setEmailVerified(false);
-// 
-//         return userRepository.save(user);
-//     }
-// End commented by agent
 
     @Transactional
     public RegistrationResponse register(RegisterRequest request) {

@@ -1,9 +1,5 @@
 package com.kisannexus.farmers;
 
-// Commented by agent, reason: Farmer profile now links to RoleAccount instead of User directly, and uses BigDecimal/enums/Instant
-// import com.kisannexus.users.User;
-// import jakarta.persistence.*;
-// End commented by agent
 import com.kisannexus.common.enums.FarmingType;
 import com.kisannexus.common.enums.VerificationStatus;
 import com.kisannexus.users.RoleAccount;
@@ -24,18 +20,6 @@ public class Farmer {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-// Commented by agent, reason: Replaced direct user FK and Double farmSizeAcres with roleAccount FK, BigDecimal farmSize, farmSizeUnit, farmingType, verificationStatus, and timestamps
-//     @OneToOne(optional = false)
-//     @JoinColumn(name = "user_id", nullable = false, unique = true)
-//     private User user;
-// 
-//     @Column
-//     private Double farmSizeAcres;
-// 
-//     @Column(length = 500)
-//     private String farmLocation;
-// End commented by agent
 
     @OneToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "role_account_id", nullable = false, unique = true)
@@ -88,24 +72,6 @@ public class Farmer {
     public Long getId() {
         return id;
     }
-
-// Commented by agent, reason: Replaced User getter/setter and Double farmSizeAcres with RoleAccount and BigDecimal farmSize
-//     public User getUser() {
-//         return user;
-//     }
-// 
-//     public void setUser(User user) {
-//         this.user = user;
-//     }
-// 
-//     public Double getFarmSizeAcres() {
-//         return farmSizeAcres;
-//     }
-// 
-//     public void setFarmSizeAcres(Double farmSizeAcres) {
-//         this.farmSizeAcres = farmSizeAcres;
-//     }
-// End commented by agent
 
     public RoleAccount getRoleAccount() {
         return roleAccount;

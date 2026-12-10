@@ -33,25 +33,6 @@ public class Aggregation {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-// Commented by agent, reason: Replaced Double totalQuantity with BigDecimal targetQuantity and committedQuantity; added aggregationStatus, destination, deliveryWindow, version, and timestamps
-//     @Column(nullable = false)
-//     private Double totalQuantity;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(nullable = false, length = 20)
-//     private QuantityUnit unit;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(length = 20)
-//     private QualityGrade qualityGrade;
-// 
-//     @Column(nullable = false, length = 500)
-//     private String location;
-// 
-//     @Column(nullable = false)
-//     private LocalDate aggregationDate;
-// End commented by agent
-
     @Column(name = "target_quantity", nullable = false, precision = 14, scale = 3)
     private BigDecimal targetQuantity;
 
@@ -132,16 +113,6 @@ public class Aggregation {
     public void setProduct(Product product) {
         this.product = product;
     }
-
-// Commented by agent, reason: Replaced Double totalQuantity getters/setters with targetQuantity, committedQuantity, status, destination, and deliveryWindow
-//     public Double getTotalQuantity() {
-//         return totalQuantity;
-//     }
-// 
-//     public void setTotalQuantity(Double totalQuantity) {
-//         this.totalQuantity = totalQuantity;
-//     }
-// End commented by agent
 
     public BigDecimal getTargetQuantity() {
         return targetQuantity;

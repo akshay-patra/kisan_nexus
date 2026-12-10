@@ -17,6 +17,11 @@ public final class UnitConverter {
             QuantityUnit.TON, new BigDecimal("1000")
     );
 
+    private static final Map<QuantityUnit, BigDecimal> COUNT_TO_PIECE = Map.of(
+            QuantityUnit.PIECE, BigDecimal.ONE,
+            QuantityUnit.DOZEN, new BigDecimal("12")
+    );
+
     private UnitConverter() {
     }
 
@@ -30,7 +35,9 @@ public final class UnitConverter {
         if (from == to) {
             return true;
         }
-        return WEIGHT_TO_KG.containsKey(from) && WEIGHT_TO_KG.containsKey(to);
+        
+        return (WEIGHT_TO_KG.containsKey(from) && WEIGHT_TO_KG.containsKey(to))
+                || (COUNT_TO_PIECE.containsKey(from) && COUNT_TO_PIECE.containsKey(to));
     }
 
     /**
@@ -46,7 +53,8 @@ public final class UnitConverter {
         if (from == to) {
             return quantity.setScale(3, RoundingMode.HALF_UP);
         }
-        BigDecimal inKg = quantity.multiply(WEIGHT_TO_KG.get(from));
-        return inKg.divide(WEIGHT_TO_KG.get(to), 3, RoundingMode.HALF_UP);
+        Map<QuantityUnit, BigDecimal> family = WEIGHT_TO_KG.containsKey(from) ? WEIGHT_TO_KG : COUNT_TO_PIECE;
+        BigDecimal inBase = quantity.multiply(family.get(from));
+        return inBase.divide(family.get(to), 3, RoundingMode.HALF_UP);
     }
 }

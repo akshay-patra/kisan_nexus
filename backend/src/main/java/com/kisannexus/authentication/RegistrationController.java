@@ -3,7 +3,6 @@ package com.kisannexus.authentication;
 import com.kisannexus.authentication.dto.AddRoleRequest;
 import com.kisannexus.authentication.dto.RegisterRequest;
 import com.kisannexus.authentication.dto.RegistrationResponse;
-// Commented by agent, reason: RegistrationService now returns RegistrationResponse directly for multi-role creation
 // import com.kisannexus.users.User;
 // End commented by agent
 import jakarta.validation.Valid;
@@ -24,19 +23,6 @@ public class RegistrationController {
     @PostMapping("/register")
     public ResponseEntity<RegistrationResponse> register(
             @Valid @RequestBody RegisterRequest request) {
-
-// Commented by agent, reason: Delegated full RegistrationResponse construction to RegistrationService
-//         User user = registrationService.register(request);
-// 
-//         RegistrationResponse response = new RegistrationResponse(
-//                 user.getId(),
-//                 user.getFullName(),
-//                 user.getMobileNumber(),
-//                 user.getEmail(),
-//                 user.getRole(),
-//                 "Registration successful"
-//         );
-// End commented by agent
 
         RegistrationResponse response = registrationService.register(request);
 

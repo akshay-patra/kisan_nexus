@@ -97,14 +97,6 @@ class DemoOtpServiceTest {
 
         OtpVerification verification = otpRepository
                 .findTopByDestinationAndPurposeAndUsedFalseOrderByCreatedAtDesc(
-// Commented by agent, reason: Normalize mobile destination to E.164 and use Instant for expiry
-//                         mobileNumber,
-//                         OtpPurpose.MOBILE_REGISTRATION)
-//                 .orElseThrow();
-// 
-//         verification.setExpiresAt(
-//                 java.time.LocalDateTime.now().minusMinutes(1));
-// End commented by agent
                         MobileNumberNormalizer.normalizeToE164(mobileNumber),
                         OtpPurpose.MOBILE_REGISTRATION)
                 .orElseThrow();
@@ -161,9 +153,6 @@ class DemoOtpServiceTest {
         OtpVerification verification =
                 otpRepository
                         .findTopByDestinationAndPurposeAndUsedFalseOrderByCreatedAtDesc(
-// Commented by agent, reason: Normalize mobile destination to E.164 for lookup
-//                                 mobileNumber,
-// End commented by agent
                                 MobileNumberNormalizer.normalizeToE164(mobileNumber),
                                 OtpPurpose.MOBILE_REGISTRATION
                         )

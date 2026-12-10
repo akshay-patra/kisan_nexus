@@ -16,22 +16,6 @@ public class RegistrationResponse {
     public RegistrationResponse() {
     }
 
-// Commented by agent, reason: Extended RegistrationResponse with roleAccountId and profileId while preserving constructor signature compatibility
-//     public RegistrationResponse(Long id,
-//                                 String fullName,
-//                                 String mobileNumber,
-//                                 String email,
-//                                 UserRole role,
-//                                 String message) {
-//         this.id = id;
-//         this.fullName = fullName;
-//         this.mobileNumber = mobileNumber;
-//         this.email = email;
-//         this.role = role;
-//         this.message = message;
-//     }
-// End commented by agent
-
     public RegistrationResponse(Long id,
                                 Long roleAccountId,
                                 Long profileId,

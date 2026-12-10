@@ -1,20 +1,5 @@
 package com.kisannexus.fpos;
 
-// Commented by agent, reason: FpoMember now links Fpo to RoleAccount with membershipRole, membershipStatus, joinedAt, and leftAt instead of Farmer only
-// import com.kisannexus.farmers.Farmer;
-// import jakarta.persistence.*;
-// 
-// @Entity
-// @Table(
-//     name = "fpo_members",
-//     uniqueConstraints = {
-//         @UniqueConstraint(
-//             name = "uk_fpo_farmer",
-//             columnNames = {"fpo_id", "farmer_id"}
-//         )
-//     }
-// )
-// End commented by agent
 import com.kisannexus.common.enums.FpoMembershipRole;
 import com.kisannexus.common.enums.MembershipStatus;
 import com.kisannexus.users.RoleAccount;
@@ -45,15 +30,6 @@ public class FpoMember {
     @ManyToOne(optional = false)
     @JoinColumn(name = "fpo_id", nullable = false)
     private Fpo fpo;
-
-// Commented by agent, reason: Replaced farmer FK and boolean active with roleAccount FK, membershipRole, membershipStatus, joinedAt, and leftAt
-//     @ManyToOne(optional = false)
-//     @JoinColumn(name = "farmer_id", nullable = false)
-//     private Farmer farmer;
-// 
-//     @Column(nullable = false)
-//     private Boolean active = true;
-// End commented by agent
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "role_account_id", nullable = false)
@@ -100,24 +76,6 @@ public class FpoMember {
     public void setFpo(Fpo fpo) {
         this.fpo = fpo;
     }
-
-// Commented by agent, reason: Replaced Farmer and active getters/setters with RoleAccount, membershipRole, membershipStatus, joinedAt, and leftAt
-//     public Farmer getFarmer() {
-//         return farmer;
-//     }
-// 
-//     public void setFarmer(Farmer farmer) {
-//         this.farmer = farmer;
-//     }
-// 
-//     public Boolean getActive() {
-//         return active;
-//     }
-// 
-//     public void setActive(Boolean active) {
-//         this.active = active;
-//     }
-// End commented by agent
 
     public RoleAccount getRoleAccount() {
         return roleAccount;
