@@ -2,10 +2,24 @@ package com.kisannexus.authentication.otp;
 
 import jakarta.persistence.*;
 
-import java.time.LocalDateTime;
+// Commented by agent, reason: Switched OTP timestamps to UTC Instant and added lookup composite index
+// import java.time.LocalDateTime;
+// 
+// @Entity
+// @Table(name = "otp_verifications")
+// End commented by agent
+import java.time.Instant;
 
 @Entity
-@Table(name = "otp_verifications")
+@Table(
+    name = "otp_verifications",
+    indexes = {
+        @Index(
+            name = "idx_otp_dest_purpose_used_created",
+            columnList = "destination, purpose, used, created_at"
+        )
+    }
+)
 public class OtpVerification {
 
     @Id
@@ -22,8 +36,25 @@ public class OtpVerification {
     @Column(nullable = false, length = 255)
     private String otpHash;
 
-    @Column(nullable = false)
-    private LocalDateTime expiresAt;
+// Commented by agent, reason: Replaced LocalDateTime fields with UTC Instant for timezone-aware TIMESTAMPTZ
+//     @Column(nullable = false)
+//     private LocalDateTime expiresAt;
+// 
+//     @Column(nullable = false)
+//     private Integer attempts = 0;
+// 
+//     @Column(nullable = false)
+//     private Boolean used = false;
+// 
+//     @Column
+//     private LocalDateTime verifiedAt;
+// 
+//     @Column(nullable = false, updatable = false)
+//     private LocalDateTime createdAt;
+// End commented by agent
+
+    @Column(name = "expires_at", nullable = false)
+    private Instant expiresAt;
 
     @Column(nullable = false)
     private Integer attempts = 0;
@@ -31,18 +62,21 @@ public class OtpVerification {
     @Column(nullable = false)
     private Boolean used = false;
 
-    @Column
-    private LocalDateTime verifiedAt;
+    @Column(name = "verified_at")
+    private Instant verifiedAt;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
     public OtpVerification() {
     }
 
     @PrePersist
     protected void onCreate() {
-        createdAt = LocalDateTime.now();
+// Commented by agent, reason: Switched createdAt to Instant
+//         createdAt = LocalDateTime.now();
+// End commented by agent
+        createdAt = Instant.now();
 
         if (attempts == null) {
             attempts = 0;
@@ -81,11 +115,49 @@ public class OtpVerification {
         this.otpHash = otpHash;
     }
 
-    public LocalDateTime getExpiresAt() {
+// Commented by agent, reason: Replaced LocalDateTime getters/setters with Instant
+//     public LocalDateTime getExpiresAt() {
+//         return expiresAt;
+//     }
+// 
+//     public void setExpiresAt(LocalDateTime expiresAt) {
+//         this.expiresAt = expiresAt;
+//     }
+// 
+//     public Integer getAttempts() {
+//         return attempts;
+//     }
+// 
+//     public void setAttempts(Integer attempts) {
+//         this.attempts = attempts;
+//     }
+// 
+//     public Boolean getUsed() {
+//         return used;
+//     }
+// 
+//     public void setUsed(Boolean used) {
+//         this.used = used;
+//     }
+// 
+//     public LocalDateTime getVerifiedAt() {
+//         return verifiedAt;
+//     }
+// 
+//     public void setVerifiedAt(LocalDateTime verifiedAt) {
+//         this.verifiedAt = verifiedAt;
+//     }
+// 
+//     public LocalDateTime getCreatedAt() {
+//         return createdAt;
+//     }
+// End commented by agent
+
+    public Instant getExpiresAt() {
         return expiresAt;
     }
 
-    public void setExpiresAt(LocalDateTime expiresAt) {
+    public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
     }
 
@@ -105,15 +177,15 @@ public class OtpVerification {
         this.used = used;
     }
 
-    public LocalDateTime getVerifiedAt() {
+    public Instant getVerifiedAt() {
         return verifiedAt;
     }
 
-    public void setVerifiedAt(LocalDateTime verifiedAt) {
+    public void setVerifiedAt(Instant verifiedAt) {
         this.verifiedAt = verifiedAt;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 }

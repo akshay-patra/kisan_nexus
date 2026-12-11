@@ -1,7 +1,12 @@
 package com.kisannexus.authentication;
 
+import com.kisannexus.common.enums.IdentityStatus;
+import com.kisannexus.common.enums.RoleStatus;
 import com.kisannexus.common.enums.UserRole;
 import com.kisannexus.common.i18n.LanguageSupport;
+import com.kisannexus.common.util.MobileNumberNormalizer;
+import com.kisannexus.users.RoleAccount;
+import com.kisannexus.users.RoleAccountRepository;
 import com.kisannexus.users.User;
 import com.kisannexus.users.UserRepository;
 import jakarta.servlet.http.Cookie;
@@ -37,6 +42,9 @@ class LanguagePreferenceIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private RoleAccountRepository roleAccountRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     private MockMvc mockMvc;
@@ -47,23 +55,31 @@ class LanguagePreferenceIntegrationTest {
                 .webAppContextSetup(this.context)
                 .apply(springSecurity())
                 .build();
+        roleAccountRepository.deleteAll();
         userRepository.deleteAll();
     }
 
     private User createUser(String mobile, String email, String preferredLanguage, boolean explicit) {
+        String normalizedMobile = MobileNumberNormalizer.normalizeToE164(mobile);
         User user = new User();
         user.setFullName("Test User");
-        user.setMobileNumber(mobile);
-        user.setEmail(email);
-        user.setLocation("Pune, Maharashtra");
-        user.setRole(UserRole.FARMER);
+        user.setMobileNumber(normalizedMobile);
         user.setPasswordHash(passwordEncoder.encode("SecretPass123"));
-        user.setActive(true);
+        user.setIdentityStatus(IdentityStatus.ACTIVE);
         user.setMobileVerified(true);
-        user.setEmailVerified(false);
         user.setPreferredLanguage(preferredLanguage);
         user.setLanguagePreferenceExplicit(explicit);
-        return userRepository.save(user);
+        user = userRepository.save(user);
+
+        RoleAccount roleAccount = new RoleAccount();
+        roleAccount.setUser(user);
+        roleAccount.setRole(UserRole.FARMER);
+        roleAccount.setRoleStatus(RoleStatus.ACTIVE);
+        roleAccount.setEmail(email);
+        roleAccount.setEmailVerified(false);
+        roleAccount.setProfileCompleted(true);
+        roleAccountRepository.save(roleAccount);
+        return user;
     }
 
     private Cookie extractSessionCookie(MvcResult result) {
@@ -96,7 +112,7 @@ class LanguagePreferenceIntegrationTest {
         assertNotNull(localeCookie);
         assertEquals("hi", localeCookie.getValue());
 
-        User updated = userRepository.findByMobileNumber("9111111111").orElseThrow();
+        User updated = userRepository.findByMobileNumber("+919111111111").orElseThrow();
         assertEquals("hi", updated.getPreferredLanguage());
         assertTrue(updated.getLanguagePreferenceExplicit());
     }
@@ -192,7 +208,7 @@ class LanguagePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.preferredLanguage").value("mr"))
                 .andExpect(jsonPath("$.updated").value(true));
 
-        User persisted = userRepository.findByMobileNumber("9444444444").orElseThrow();
+        User persisted = userRepository.findByMobileNumber("+919444444444").orElseThrow();
         assertEquals("mr", persisted.getPreferredLanguage());
     }
 
@@ -229,7 +245,7 @@ class LanguagePreferenceIntegrationTest {
                 "Logout must never delete or reset NEXT_LOCALE"
         );
 
-        User persisted = userRepository.findByMobileNumber("9555555555").orElseThrow();
+        User persisted = userRepository.findByMobileNumber("+919555555555").orElseThrow();
         assertEquals("hi", persisted.getPreferredLanguage(), "DB preferredLanguage must be preserved after logout");
     }
 

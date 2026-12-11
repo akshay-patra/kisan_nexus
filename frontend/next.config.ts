@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
         source: "/api/user/:path*",
         destination: `${apiOrigin}/api/user/:path*`,
       },
+      {
+        source: "/api/farmer/:path*",
+        destination: `${apiOrigin}/api/farmer/:path*`,
+      },
+      {
+        source: "/api/notifications/:path*",
+        destination: `${apiOrigin}/api/notifications/:path*`,
+      },
     ];
   },
 };

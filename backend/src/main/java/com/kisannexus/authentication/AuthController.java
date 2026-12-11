@@ -2,8 +2,12 @@ package com.kisannexus.authentication;
 
 import com.kisannexus.authentication.dto.AuthUserResponse;
 import com.kisannexus.authentication.dto.LoginRequest;
+import com.kisannexus.authentication.dto.LoginResponse;
+import com.kisannexus.authentication.dto.SelectRoleRequest;
+import com.kisannexus.common.enums.UserRole;
 import com.kisannexus.common.i18n.LanguageSupport;
 import com.kisannexus.security.SessionTokenService;
+import com.kisannexus.users.RoleAccount;
 import com.kisannexus.users.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,7 +37,10 @@ public class AuthController {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
-        User user = authService.authenticate(request);
+        AuthService.AuthenticatedUser authenticated = authService.authenticateWithRole(request);
+        User user = authenticated.user();
+        RoleAccount primaryRole = authenticated.primaryRole();
+        UserRole effectiveRole = primaryRole != null ? primaryRole.getRole() : UserRole.FARMER;
 
         String browserLocaleCookie = LanguageSupport.extractValidLocaleCookie(httpRequest);
         if (browserLocaleCookie == null) {
@@ -43,7 +50,7 @@ public class AuthController {
         String resolvedLanguage = authService.resolveAndSynchronizeLanguageOnLogin(user, browserLocaleCookie);
         boolean secure = LanguageSupport.isHttpsRequest(httpRequest);
 
-        String token = sessionTokenService.createToken(user.getId(), user.getRole());
+        String token = sessionTokenService.createToken(user.getId(), effectiveRole);
         httpResponse.addHeader(
                 HttpHeaders.SET_COOKIE,
                 LanguageSupport.buildSessionCookie(token, secure).toString()
@@ -53,7 +60,23 @@ public class AuthController {
                 LanguageSupport.buildLocaleCookie(resolvedLanguage, secure).toString()
         );
 
-        return ResponseEntity.ok(authService.toAuthUserResponse(user));
+        return ResponseEntity.ok(authService.toAuthUserResponse(user, primaryRole));
+    }
+
+    @PostMapping("/select-role")
+    public ResponseEntity<LoginResponse.RoleAccountSummary> selectRole(
+            @Valid @RequestBody SelectRoleRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        LoginResponse.RoleAccountSummary summary = authService.verifyAndSelectRole(request);
+        boolean secure = LanguageSupport.isHttpsRequest(httpRequest);
+        String token = sessionTokenService.createToken(request.getUserId(), summary.role());
+        httpResponse.addHeader(
+                HttpHeaders.SET_COOKIE,
+                LanguageSupport.buildSessionCookie(token, secure).toString()
+        );
+        return ResponseEntity.ok(summary);
     }
 
     @PostMapping("/logout")

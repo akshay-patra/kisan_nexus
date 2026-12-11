@@ -31,32 +31,48 @@ export default function Home() {
   const t = useTranslations("home");
   const tCommon = useTranslations("common");
 
+  useEffect(() => {
+    if (window.location.hash) {
+      return;
+    }
+    const navEntry = performance.getEntriesByType(
+      "navigation"
+    )[0] as PerformanceNavigationTiming | undefined;
+    if (navEntry?.type === "back_forward") {
+      return;
+    }
+    if (window.scrollY > 0) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, []);
+
   return (
-    <main className="min-h-screen bg-[#f7faf5] text-[#17221a]">
+    <main className="min-h-screen overflow-x-clip bg-[#f7faf5] text-[#17221a]">
       {/* NAVBAR */}
       <header className="sticky top-0 z-50 border-b border-[#dce7dc]/80 bg-[#f7faf5]/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
-          <Link href="/" className="group flex items-center gap-3 transition-opacity hover:opacity-95">
+        <div className="mx-auto flex min-h-18 max-w-7xl items-center justify-between gap-4 px-5 py-2 sm:px-8 lg:px-10">
+          <Link href="/" className="group flex shrink-0 items-center gap-3 transition-opacity hover:opacity-95">
             <Image
               src="/kisan_nexus_web_logo.png"
               alt={tCommon("logoAlt")}
-              width={160}
-              height={48}
-              className="h-11 w-auto rounded-xl object-contain shadow-xs transition-transform duration-300 group-hover:scale-105"
+              width={44}
+              height={44}
+              priority
+              className="h-11 w-11 shrink-0 rounded-xl object-contain shadow-xs transition-transform duration-300 group-hover:scale-105"
             />
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
-                <span className="text-xl font-extrabold tracking-tight text-[#17221a]">
+                <span className="whitespace-nowrap text-xl font-extrabold tracking-tight text-[#17221a]">
                   {tCommon("brandFirst")} <span className="text-[#176b3a]">{tCommon("brandSecond")}</span>
                 </span>
               </div>
-              <span className="hidden text-[11px] font-medium tracking-wide text-[#59735d] sm:block">
+              <span className="hidden whitespace-nowrap text-[11px] font-medium tracking-wide text-[#59735d] sm:block">
                 {tCommon("taglineHyphen")}
               </span>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-4 md:flex lg:gap-8">
+          <nav className="hidden items-center gap-5 lg:flex lg:gap-8">
             <a href="#how-it-works" className="nav-link whitespace-nowrap">
               {t("nav.howItWorks")}
             </a>
@@ -71,7 +87,7 @@ export default function Home() {
             </a>
           </nav>
 
-          <div className="hidden shrink-0 items-center gap-2 md:flex lg:gap-3">
+          <div className="hidden shrink-0 items-center gap-2 lg:flex lg:gap-3">
             <LanguageSwitcher variant="light" />
 
             <a
@@ -92,7 +108,7 @@ export default function Home() {
           <button
             type="button"
             aria-label={mobileMenuOpen ? tCommon("navigation.collapseNav") : tCommon("navigation.expandNav")}
-            className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-all duration-200 md:hidden ${mobileMenuOpen
+            className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-all duration-200 lg:hidden ${mobileMenuOpen
                 ? "border border-[#176b3a]/30 bg-[#eaf2e9] text-[#176b3a] shadow-xs ring-2 ring-[#176b3a]/20"
                 : "border border-[#dce7dc] bg-white/90 text-[#24502f] hover:bg-[#eaf2e9] hover:border-[#c5d8c5]"
               }`}
@@ -117,7 +133,7 @@ export default function Home() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-[#dce7dc] bg-[#f7faf5]/95 px-5 py-5 backdrop-blur-md md:hidden">
+          <div className="border-t border-[#dce7dc] bg-[#f7faf5]/95 px-5 py-5 backdrop-blur-md lg:hidden">
             <div className="flex flex-col gap-2">
               <a
                 href="#how-it-works"
@@ -175,10 +191,10 @@ export default function Home() {
       </header>
 
       {/* HERO */}
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-x-clip">
         <div className="absolute left-1/2 top-0 -z-10 h-150 w-225 -translate-x-1/2 rounded-full bg-[#dff0df] opacity-60 blur-3xl" />
 
-        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:px-10 lg:pb-28 lg:pt-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-14 pt-8 sm:px-8 sm:pb-16 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:px-10 lg:pb-16 lg:pt-12">
           <div>
             <div className="kn-hero-badge mb-6 inline-flex items-center gap-2 rounded-full border border-[#cfe2d0] bg-white/70 px-3.5 py-2 text-xs font-semibold text-[#176b3a] shadow-sm">
               <Sparkles className="h-3.5 w-3.5" />
@@ -420,7 +436,7 @@ export default function Home() {
       {/* PRODUCT FLOW */}
       <section
         id="how-it-works"
-        className="border-y border-[#dfe9df] bg-white"
+        className="scroll-mt-18 border-y border-[#dfe9df] bg-white"
       >
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-10">
           <div className="max-w-2xl">
@@ -438,7 +454,7 @@ export default function Home() {
       </section>
 
       {/* TECHNOLOGY */}
-      <section id="technology" className="bg-[#f7faf5]">
+      <section id="technology" className="scroll-mt-18 bg-[#f7faf5]">
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:px-10 lg:py-28">
           <div>
             <p className="section-eyebrow">{t("technology.eyebrow")}</p>
@@ -477,7 +493,7 @@ export default function Home() {
       </section>
 
       {/* IMPACT */}
-      <section id="impact" className="bg-[#173c25] text-white">
+      <section id="impact" className="scroll-mt-18 bg-[#173c25] text-white">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-10 lg:py-24">
           <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
             <div>
@@ -506,7 +522,7 @@ export default function Home() {
       </section>
 
       {/* ROLES */}
-      <section id="roles" className="bg-white">
+      <section id="roles" className="scroll-mt-18 bg-white">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-10 lg:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <p className="section-eyebrow">{t("rolesSection.eyebrow")}</p>

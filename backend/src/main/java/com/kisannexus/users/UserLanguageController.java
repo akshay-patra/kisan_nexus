@@ -1,6 +1,7 @@
 package com.kisannexus.users;
 
 import com.kisannexus.authentication.AuthenticationFailedException;
+import com.kisannexus.common.enums.IdentityStatus;
 import com.kisannexus.common.i18n.LanguageSupport;
 import com.kisannexus.users.dto.UserLanguageRequest;
 import com.kisannexus.users.dto.UserLanguageResponse;
@@ -69,7 +70,7 @@ public class UserLanguageController {
         }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AuthenticationFailedException("Not authenticated"));
-        if (!Boolean.TRUE.equals(user.getActive())) {
+        if (user.getIdentityStatus() != IdentityStatus.ACTIVE) {
             throw new AuthenticationFailedException("Account is inactive");
         }
         return user;

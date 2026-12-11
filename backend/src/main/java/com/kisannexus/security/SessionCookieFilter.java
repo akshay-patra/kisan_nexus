@@ -1,5 +1,6 @@
 package com.kisannexus.security;
 
+import com.kisannexus.common.enums.IdentityStatus;
 import com.kisannexus.common.i18n.LanguageSupport;
 import com.kisannexus.users.User;
 import com.kisannexus.users.UserRepository;
@@ -38,14 +39,14 @@ public class SessionCookieFilter extends OncePerRequestFilter {
             String token = LanguageSupport.extractCookieValue(request, LanguageSupport.SESSION_COOKIE_NAME);
             SessionTokenService.SessionClaims claims = sessionTokenService.parseAndValidate(token);
 
-            if (claims != null) {
+            if (claims != null && claims.role() != null) {
                 User user = userRepository.findById(claims.userId()).orElse(null);
-                if (user != null && Boolean.TRUE.equals(user.getActive())) {
+                if (user != null && user.getIdentityStatus() == IdentityStatus.ACTIVE) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     user.getId(),
                                     null,
-                                    List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
+                                    List.of(new SimpleGrantedAuthority("ROLE_" + claims.role().name()))
                             );
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authentication);

@@ -37,9 +37,12 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/auth/otp/**",
                     "/api/auth/register",
+                    "/api/auth/users/*/roles",
                     "/api/auth/login",
-                    "/api/auth/logout"
+                    "/api/auth/logout",
+                    "/api/auth/select-role"
                 ).permitAll()
+                .requestMatchers("/api/farmer/**").hasRole("FARMER")
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex
@@ -47,6 +50,11 @@ public class SecurityConfig {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                     response.getWriter().write("{\"message\":\"Unauthorized\"}");
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.getWriter().write("{\"message\":\"Forbidden\"}");
                 })
             )
             .addFilterBefore(sessionCookieFilter, UsernamePasswordAuthenticationFilter.class)

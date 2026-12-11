@@ -3,57 +3,35 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  ArrowRight,
   Bell,
   ChevronDown,
-  LayoutDashboard,
+  HelpCircle,
+  Lock,
   LogOut,
   Menu,
   PanelLeftClose,
-  Package,
-  PlusCircle,
+  PanelLeftOpen,
   Settings,
-  ShoppingBag,
-  Sparkles,
   UserCircle,
-  Users,
 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { FarmerBreadcrumbs } from "@/components/farmer/FarmerUi";
 import { useI18n, useTranslations } from "@/i18n/I18nProvider";
-
-const navigation = [
-  {
-    key: "nav.overview",
-    href: "/farmer/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    key: "nav.mySupply",
-    href: "/farmer/supply",
-    icon: Package,
-  },
-  {
-    key: "nav.addSupply",
-    href: "/farmer/supply/add",
-    icon: PlusCircle,
-  },
-  {
-    key: "nav.matches",
-    href: "/farmer/matches",
-    icon: Sparkles,
-  },
-  {
-    key: "nav.orders",
-    href: "/farmer/orders",
-    icon: ShoppingBag,
-  },
-  {
-    key: "nav.profile",
-    href: "/farmer/profile",
-    icon: UserCircle,
-  },
-];
+import {
+  FARMER_NAV_GROUPS,
+  isFarmerNavItemActive,
+  resolveActiveNavMatch,
+} from "@/lib/farmerNavigation";
+import {
+  fetchNotifications,
+  formatShortDate,
+  markAllNotificationsRead,
+  markNotificationRead,
+  type NotificationItem,
+} from "@/lib/farmerPortalApi";
 
 export default function FarmerLayout({
   children,
@@ -63,123 +41,414 @@ export default function FarmerLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { authUser, logout } = useI18n();
-  const displayName = authUser?.fullName || "Ramesh Patil";
-  const t = useTranslations("farmer.layout");
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const headerControlsRef = useRef<HTMLDivElement | null>(null);
+
+  const { authUser, locale, logout } = useI18n();
+  const tPortal = useTranslations("farmer.portal");
   const tCommon = useTranslations("common");
 
+  const [notificationState, setNotificationState] = useState<{
+    ownerId: number | null;
+    items: NotificationItem[];
+    unreadCount: number;
+    loading: boolean;
+  }>({
+    ownerId: null,
+    items: [],
+    unreadCount: 0,
+    loading: false,
+  });
+
+  const displayName = authUser?.fullName || tCommon("roles.farmer");
+  const profileSecondaryText =
+    authUser?.mobileNumber || authUser?.email || tCommon("roles.farmer");
+
+  const notifications =
+    authUser?.id && notificationState.ownerId === authUser.id
+      ? notificationState.items
+      : [];
+  const unreadCount =
+    authUser?.id && notificationState.ownerId === authUser.id
+      ? notificationState.unreadCount
+      : 0;
+  const notificationsLoading = Boolean(authUser?.id && notificationState.loading);
+
+  useEffect(() => {
+    const activeUserId = authUser?.id ?? null;
+    if (!activeUserId) return;
+
+    let cancelled = false;
+    void Promise.resolve().then(async () => {
+      if (cancelled) return;
+      setNotificationState((prev) => ({
+        ownerId: activeUserId,
+        items: prev.ownerId === activeUserId ? prev.items : [],
+        unreadCount: prev.ownerId === activeUserId ? prev.unreadCount : 0,
+        loading: true,
+      }));
+      try {
+        const res = await fetchNotifications();
+        if (cancelled) return;
+        setNotificationState({
+          ownerId: activeUserId,
+          items: res.items ?? [],
+          unreadCount: res.unreadCount ?? 0,
+          loading: false,
+        });
+      } catch {
+        if (cancelled) return;
+        setNotificationState({
+          ownerId: activeUserId,
+          items: [],
+          unreadCount: 0,
+          loading: false,
+        });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser?.id]);
+
+  const handleMarkNotificationRead = async (item: NotificationItem) => {
+    if (item.readAt) return;
+    try {
+      const updated = await markNotificationRead(item.id);
+      setNotificationState((prev) => ({
+        ...prev,
+        items: prev.items.map((n) => (n.id === updated.id ? updated : n)),
+        unreadCount: Math.max(0, prev.unreadCount - 1),
+      }));
+    } catch {
+      // ignore error silently
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllNotificationsRead();
+      const nowIso = new Date().toISOString();
+      setNotificationState((prev) => ({
+        ...prev,
+        items: prev.items.map((n) => (n.readAt ? n : { ...n, readAt: nowIso })),
+        unreadCount: 0,
+      }));
+    } catch {
+      // ignore
+    }
+  };
+
+  const activeMatch = resolveActiveNavMatch(pathname);
+
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        headerControlsRef.current &&
+        !headerControlsRef.current.contains(event.target as Node)
+      ) {
+        setNotificationsOpen(false);
+        setProfileMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+        setNotificationsOpen(false);
+        setProfileMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const toggleGroup = (groupId: string, currentlyExpanded: boolean) => {
+    setGroupOverrides((prev) => ({
+      ...prev,
+      [groupId]: !currentlyExpanded,
+    }));
+  };
+
   const handleLogout = async () => {
+    setNotificationState({
+      ownerId: null,
+      items: [],
+      unreadCount: 0,
+      loading: false,
+    });
     await logout();
     setMobileMenuOpen(false);
+    setProfileMenuOpen(false);
+    setNotificationsOpen(false);
     router.push("/login");
   };
 
-  return (
-    <div className="min-h-screen bg-[#F7FAF5] text-slate-900">
+  const breadcrumbItems = [
+    {
+      label: tPortal("breadcrumbHome"),
+      href: "/farmer/dashboard",
+    },
+    ...(activeMatch.group
+      ? [{ label: tPortal(activeMatch.group.labelKey) }]
+      : []),
+    ...(activeMatch.item
+      ? [{ label: tPortal(activeMatch.item.labelKey) }]
+      : []),
+  ];
 
-      {/* Overlay for mobile */}
+  return (
+    <div className="min-h-svh min-h-screen overflow-x-clip bg-[#F6F8F5] text-[#1E2933]">
+      {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-[#174B35]/40 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
-      {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-300 lg:translate-x-0 ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`}>
-
-        {/* Logo / Brand Header */}
-        <div className="flex h-24 items-center justify-between border-b border-slate-100 px-5">
-          <Link href="/" className="flex items-center">
-            <Image 
-              src="/kisan_nexus_sidebar_image.png" 
-              alt={tCommon("logoAlt")} 
+      {/* Portal Sidebar */}
+      <aside
+        id="farmer-sidebar"
+        aria-label={tPortal("portalName")}
+        className={`fixed inset-y-0 left-0 z-50 flex h-svh flex-col border-r border-[#E5EAE5] bg-white shadow-[4px_0_24px_-12px_rgba(23,75,53,0.14)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:translate-x-0 lg:shadow-none ${
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+        } ${desktopCollapsed ? "w-[264px] lg:w-[76px]" : "w-[264px]"}`}
+      >
+        {/* Sidebar Brand & Collapse Controls */}
+        <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-[#E5EAE5] px-4 py-2.5 sm:min-h-[68px]">
+          <Link
+            href="/farmer/dashboard"
+            onClick={() => setMobileMenuOpen(false)}
+            className={`flex items-center overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
+              desktopCollapsed ? "lg:hidden" : ""
+            }`}
+          >
+            <Image
+              src="/kisan_nexus_sidebar_image.png"
+              alt={tCommon("logoAlt")}
               width={561}
               height={260}
               priority
-              className="h-auto w-auto max-h-19 max-w-46.25 object-contain transition-transform hover:scale-[1.02]" 
+              className="h-11 w-auto max-w-40 object-contain transition-transform duration-200 hover:scale-[1.02] sm:h-12"
             />
           </Link>
-          <button 
-            type="button"
-            className="group rounded-xl p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 active:scale-95 transition-all duration-200 lg:hidden"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-label={tCommon("navigation.closeSidebarPanel")}
-            title={tCommon("navigation.closeSidebarTitle")}
-          >
-            <PanelLeftClose className="h-5 w-5 transition-transform duration-200 group-hover:-translate-x-0.5" />
-          </button>
-        </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-6">
-
-          <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            {tCommon("navigation.workspace")}
-          </p>
-
-          {navigation.map((item) => {
-            const Icon = item.icon;
-
-            const active =
-              pathname === item.href ||
-              (item.href === "/farmer/supply" &&
-                pathname.startsWith("/farmer/supply/") &&
-                pathname !== "/farmer/supply/add");
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${
-                  active
-                    ? "bg-emerald-50 text-emerald-800"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                }`}
-              >
-                <Icon className="h-4.5 w-4.5" />
-                {t(item.key)}
-              </Link>
-            );
-          })}
-
-          <div className="my-6 border-t border-slate-100" />
-
-          <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            {tCommon("navigation.support")}
-          </p>
-
-          <Link
-            href="/"
-            className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
-          >
-            <Users className="h-4.5 w-4.5" />
-            {tCommon("navigation.home")}
-          </Link>
+          {desktopCollapsed && (
+            <Link
+              href="/farmer/dashboard"
+              title={tPortal("portalName")}
+              className="hidden h-10 w-10 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] lg:mx-auto lg:flex"
+            >
+              <Image
+                src="/kisan_nexus_web_logo.png"
+                alt={tCommon("logoAlt")}
+                width={36}
+                height={36}
+                className="h-9 w-9 object-contain"
+              />
+            </Link>
+          )}
 
           <button
             type="button"
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label={tCommon("navigation.closeSidebarPanel")}
+            title={tCommon("navigation.closeSidebarTitle")}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] transition-colors hover:bg-[#EAF7EF] hover:text-[#174B35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] lg:hidden"
           >
-            <Settings className="h-4.5 w-4.5" />
-            {tCommon("navigation.settings")}
+            <PanelLeftClose className="h-5 w-5" />
           </button>
+
+          {!desktopCollapsed && (
+            <button
+              type="button"
+              onClick={() => setDesktopCollapsed(true)}
+              aria-label={tPortal("collapseSidebar")}
+              title={tPortal("collapseSidebar")}
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#EAF7EF] hover:text-[#174B35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] lg:flex"
+            >
+              <PanelLeftClose className="h-4.5 w-4.5" />
+            </button>
+          )}
+        </div>
+
+        {desktopCollapsed && (
+          <div className="hidden justify-center border-b border-[#E5EAE5] py-2 lg:flex">
+            <button
+              type="button"
+              onClick={() => setDesktopCollapsed(false)}
+              aria-label={tPortal("expandSidebar")}
+              title={tPortal("expandSidebar")}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-[#EAF7EF] hover:text-[#174B35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653]"
+            >
+              <PanelLeftOpen className="h-4.5 w-4.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Collapsible 9-Group Navigation */}
+        <nav
+          aria-label={tPortal("portalName")}
+          className="kn-farmer-nav-scroll flex-1 space-y-2 overflow-y-auto px-3 py-3.5"
+        >
+          {FARMER_NAV_GROUPS.map((group) => {
+            const isActiveGroup = activeMatch.group?.id === group.id;
+            const defaultExpanded =
+              group.id === "overview" || isActiveGroup;
+            const isExpanded = desktopCollapsed
+              ? false
+              : (groupOverrides[group.id] ?? defaultExpanded);
+
+            if (desktopCollapsed) {
+              return (
+                <div
+                  key={group.id}
+                  className="hidden flex-col items-center gap-1 border-b border-[#E5EAE5]/70 pb-2 last:border-b-0 lg:flex"
+                >
+                  {group.items.map((item) => {
+                    const Icon = item.action === "logout" ? LogOut : item.icon;
+                    const active = isFarmerNavItemActive(pathname, item.href);
+
+                    if (item.action === "logout") {
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={handleLogout}
+                          title={tPortal(item.labelKey)}
+                          aria-label={tPortal(item.labelKey)}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                        >
+                          <Icon className="h-[18px] w-[18px]" />
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href ?? "/farmer/dashboard"}
+                        title={tPortal(item.labelKey)}
+                        aria-label={tPortal(item.labelKey)}
+                        aria-current={active ? "page" : undefined}
+                        className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
+                          active
+                            ? "bg-[#EAF7EF] text-[#174B35] ring-1 ring-[#168653]/25"
+                            : "text-[#64748B] hover:bg-[#F6F8F5] hover:text-[#174B35]"
+                        }`}
+                      >
+                        <Icon className="h-[18px] w-[18px]" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              );
+            }
+
+            return (
+              <div key={group.id} className="space-y-1">
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleGroup(group.id, isExpanded)}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-[0.07em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
+                    isActiveGroup
+                      ? "text-[#174B35]"
+                      : "text-[#64748B] hover:bg-[#F6F8F5] hover:text-[#1E2933]"
+                  }`}
+                >
+                  <span className="truncate">{tPortal(group.labelKey)}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                      isExpanded ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {isExpanded && (
+                  <div className="space-y-0.5 pl-0.5">
+                    {group.items.map((item) => {
+                      const Icon = item.action === "logout" ? LogOut : item.icon;
+                      const active = isFarmerNavItemActive(pathname, item.href);
+
+                      if (item.action === "logout") {
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={handleLogout}
+                            className="group flex min-h-9.5 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-[13px] font-medium text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                          >
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className="truncate">{tPortal(item.labelKey)}</span>
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <Link
+                          key={item.id}
+                          href={item.href ?? "/farmer/dashboard"}
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`group relative flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 py-1.5 text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
+                            active
+                              ? "bg-[#EAF7EF] font-semibold text-[#174B35] shadow-[inset_0_0_0_1px_rgba(22,134,83,0.18)]"
+                              : "font-medium text-[#1E2933]/85 hover:bg-[#F6F8F5] hover:text-[#174B35]"
+                          }`}
+                        >
+                          {active && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-1 h-4.5 w-1 rounded-full bg-[#168653]"
+                            />
+                          )}
+                          <Icon
+                            className={`h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105 ${
+                              active
+                                ? "text-[#168653]"
+                                : "text-[#64748B] group-hover:text-[#168653]"
+                            }`}
+                          />
+                          <span className="truncate">{tPortal(item.labelKey)}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
-        {/* Farmer Profile */}
-        <div className="border-t border-slate-100 p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100">
-              <UserCircle className="h-6 w-6 text-emerald-700" />
+        {/* Bottom Farmer Identity Footer */}
+        <div
+          className={`shrink-0 border-t border-[#E5EAE5] p-3 ${
+            desktopCollapsed ? "lg:hidden" : ""
+          }`}
+        >
+          <div className="flex items-center gap-2.5 rounded-xl border border-[#E5EAE5] bg-[#F6F8F5] p-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EAF7EF] text-[#168653] ring-1 ring-[#168653]/15">
+              <UserCircle className="h-5 w-5" />
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-900">
+              <p className="truncate text-xs font-semibold text-[#1E2933]">
                 {displayName}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="truncate text-[11px] text-[#64748B]">
                 {tCommon("roles.farmer")}
               </p>
             </div>
@@ -189,80 +458,303 @@ export default function FarmerLayout({
               onClick={handleLogout}
               title={tCommon("navigation.logout")}
               aria-label={tCommon("navigation.logout")}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
-              <LogOut className="h-4 w-4 text-slate-400 hover:text-red-600" />
+              <LogOut className="h-4 w-4" />
             </button>
-
           </div>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex min-h-screen flex-col lg:pl-64">
-
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-16 sm:h-20 items-center justify-between border-b border-slate-200 bg-white/95 px-4 sm:px-8 backdrop-blur">
-
-          {/* Left: 3-line menu option, then logo, then our name kisan nexus */}
-          <div className="flex items-center gap-3">
+      {/* Main Content Wrapper */}
+      <div
+        className={`flex min-h-svh min-h-screen min-w-0 flex-col transition-[padding-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          desktopCollapsed ? "lg:pl-[76px]" : "lg:pl-[264px]"
+        }`}
+      >
+        {/* Top Global Header */}
+        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-[#E5EAE5] bg-white/95 px-3 py-2 backdrop-blur-md sm:min-h-[68px] sm:px-6 sm:py-2.5 lg:px-8">
+          {/* Left: mobile drawer button + brand + Farmer Portal identification */}
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg p-2 -ml-1 text-slate-700 hover:bg-slate-100 lg:hidden"
+              onClick={() => {
+                setMobileMenuOpen(true);
+                setNotificationsOpen(false);
+                setProfileMenuOpen(false);
+              }}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="farmer-sidebar"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#1E2933] transition-colors hover:bg-[#EAF7EF] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] lg:hidden"
               aria-label={tCommon("navigation.openNavMenu")}
             >
-              <Menu className="h-6 w-6" />
+              <Menu className="h-5 w-5" />
             </button>
 
-            {/* Branding: logo + name + role dashboard (uniform across desktop and responsive) */}
-            <Link href="/" className="flex items-center gap-2.5">
-              <Image 
-                src="/kisan_nexus_web_logo.png" 
-                alt={tCommon("logoAlt")} 
-                width={36}
-                height={36}
-                style={{ width: "auto" }}
-                className="h-9 w-9 rounded-lg object-cover shadow-xs" 
+            <Link
+              href="/farmer/dashboard"
+              className="flex min-w-0 items-center gap-2.5 rounded-xl py-0.5 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653]"
+            >
+              <Image
+                src="/kisan_nexus_web_logo.png"
+                alt={tCommon("logoAlt")}
+                width={40}
+                height={40}
+                className="h-9 w-9 shrink-0 rounded-lg object-contain shadow-xs sm:h-10 sm:w-10"
               />
-              <div>
-                <p className="text-base font-bold leading-none text-slate-900">
+              <div className="hidden min-w-0 min-[370px]:block">
+                <p className="truncate text-sm font-bold leading-snug text-[#1E2933] sm:text-base">
                   {tCommon("brandName")}
                 </p>
-                <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
-                  {t("dashboardTitle")}
+                <p className="mt-0.5 truncate text-[10px] font-semibold uppercase leading-normal tracking-wider text-[#168653]">
+                  {tPortal("portalName")}
                 </p>
               </div>
             </Link>
           </div>
 
-          {/* Right: language switcher, notification option, desktop profile */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <LanguageSwitcher variant="light" />
-            <button
-              type="button"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 transition"
-              aria-label={tCommon("navigation.notifications")}
-            >
-              <Bell className="h-5 w-5" />
-              <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-emerald-500" />
-            </button>
+          {/* Right: Language switcher, notifications, profile menu */}
+          <div
+            ref={headerControlsRef}
+            className="relative flex shrink-0 items-center gap-1.5 sm:gap-2.5"
+          >
+            <LanguageSwitcher
+              variant="light"
+              className="[&_select]:h-9 [&_select]:min-w-[82px] sm:[&_select]:min-w-[96px] [&_select]:border-[#E5EAE5] [&_select]:text-[#174B35] [&_select]:hover:bg-[#EAF7EF]/60 [&_select]:focus-visible:ring-[#168653]/50"
+            />
 
-            <div className="hidden items-center gap-2 sm:flex">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100">
-                <UserCircle className="h-5 w-5 text-emerald-700" />
-              </div>
+            {/* Notifications Menu */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotificationsOpen((prev) => !prev);
+                  setProfileMenuOpen(false);
+                }}
+                aria-expanded={notificationsOpen}
+                aria-haspopup="dialog"
+                aria-label={tCommon("navigation.notifications")}
+                className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] sm:h-10 sm:w-10 ${
+                  notificationsOpen
+                    ? "border-[#168653]/40 bg-[#EAF7EF] text-[#174B35]"
+                    : "border-[#E5EAE5] bg-white text-[#64748B] hover:border-[#168653]/30 hover:bg-[#F6F8F5] hover:text-[#174B35]"
+                }`}
+              >
+                <Bell className="h-[18px] w-[18px]" />
+                {unreadCount > 0 && (
+                  <span
+                    aria-label={String(unreadCount)}
+                    className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#168653] px-1 text-[10px] font-bold text-white"
+                  >
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                )}
+              </button>
 
-              <div>
-                <p className="text-sm font-semibold">{displayName}</p>
-                <p className="text-xs text-slate-500">{tCommon("roles.farmer")}</p>
-              </div>
+              {notificationsOpen && (
+                <div
+                  role="dialog"
+                  aria-label={tCommon("navigation.notifications")}
+                  className="kn-dropdown-in fixed left-3 right-3 top-16 z-50 rounded-2xl border border-[#E5EAE5] bg-white p-4 shadow-[0_18px_40px_-14px_rgba(23,75,53,0.22)] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80"
+                >
+                  <div className="flex items-center justify-between border-b border-[#E5EAE5] pb-3">
+                    <p className="text-sm font-semibold text-[#1E2933]">
+                      {tCommon("navigation.notifications")}
+                    </p>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkAllRead()}
+                        className="text-xs font-semibold text-[#168653] hover:underline"
+                      >
+                        {tPortal("markAllRead")}
+                      </button>
+                    )}
+                  </div>
 
-              <ChevronDown className="h-4 w-4 text-slate-400" />
+                  {notificationsLoading ? (
+                    <div className="space-y-2 py-4">
+                      <div className="h-12 animate-pulse rounded-xl bg-[#F6F8F5]" />
+                      <div className="h-12 animate-pulse rounded-xl bg-[#F6F8F5]" />
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <div className="py-5 text-center">
+                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#EAF7EF] text-[#168653]">
+                        <Bell className="h-4 w-4" />
+                      </div>
+                      <p className="mt-3 text-sm font-semibold text-[#1E2933]">
+                        {tCommon("navigation.noNotificationsTitle")}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+                        {tCommon("navigation.noNotificationsSubtitle")}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-2 max-h-68 space-y-2 overflow-y-auto pr-1">
+                      {notifications.slice(0, 6).map((item) => {
+                        const isUnread = !item.readAt;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => void handleMarkNotificationRead(item)}
+                            className={`w-full rounded-xl border p-2.5 text-left transition-colors ${
+                              isUnread
+                                ? "border-[#168653]/25 bg-[#EAF7EF]/60 hover:bg-[#EAF7EF]"
+                                : "border-[#E5EAE5] bg-[#F6F8F5]/70 hover:bg-[#F6F8F5]"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-semibold text-[#1E2933]">
+                                {item.title}
+                              </p>
+                              {isUnread && (
+                                <span
+                                  aria-hidden="true"
+                                  className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#168653]"
+                                />
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs text-[#64748B]">{item.body}</p>
+                            <p className="mt-1 text-[11px] text-[#64748B]">
+                              {formatShortDate(item.createdAt, locale)}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="border-t border-[#E5EAE5] pt-2.5">
+                    <Link
+                      href="/farmer/notifications"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#168653] transition-colors hover:bg-[#EAF7EF]"
+                    >
+                      <span>{tPortal("openNotificationsCenter")}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Profile Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen((prev) => !prev);
+                  setNotificationsOpen(false);
+                }}
+                aria-expanded={profileMenuOpen}
+                aria-haspopup="menu"
+                aria-label={tCommon("navigation.accountMenu")}
+                className={`flex h-9 items-center gap-2 rounded-xl border px-1.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] sm:h-10 sm:px-2.5 ${
+                  profileMenuOpen
+                    ? "border-[#168653]/35 bg-[#EAF7EF] text-[#174B35]"
+                    : "border-transparent hover:border-[#E5EAE5] hover:bg-[#F6F8F5]"
+                }`}
+              >
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EAF7EF] text-[#168653] ring-1 ring-[#168653]/20 sm:h-8 sm:w-8">
+                  <UserCircle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                </div>
+
+                <div className="hidden text-left md:block">
+                  <p className="max-w-32 truncate text-sm font-semibold leading-tight text-[#1E2933]">
+                    {displayName}
+                  </p>
+                  <p className="text-[11px] leading-tight text-[#64748B]">
+                    {tCommon("roles.farmer")}
+                  </p>
+                </div>
+
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`hidden h-4 w-4 text-[#64748B] transition-transform duration-150 sm:block ${
+                    profileMenuOpen ? "rotate-180 text-[#174B35]" : ""
+                  }`}
+                />
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={tCommon("navigation.accountMenu")}
+                  className="kn-dropdown-in absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[#E5EAE5] bg-white p-2 shadow-[0_18px_40px_-14px_rgba(23,75,53,0.22)]"
+                >
+                  <div className="border-b border-[#E5EAE5] px-3 py-2.5">
+                    <p className="truncate text-sm font-semibold text-[#1E2933]">
+                      {displayName}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                      {profileSecondaryText}
+                    </p>
+                  </div>
+
+                  <div className="space-y-0.5 py-1.5">
+                    <Link
+                      role="menuitem"
+                      href="/farmer/profile"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-medium text-[#1E2933] transition-colors hover:bg-[#EAF7EF]/70 hover:text-[#174B35]"
+                    >
+                      <UserCircle className="h-4 w-4 text-[#168653]" />
+                      {tPortal("items.farmerProfile")}
+                    </Link>
+                    <Link
+                      role="menuitem"
+                      href="/farmer/settings"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-medium text-[#1E2933] transition-colors hover:bg-[#EAF7EF]/70 hover:text-[#174B35]"
+                    >
+                      <Settings className="h-4 w-4 text-[#168653]" />
+                      {tPortal("items.settings")}
+                    </Link>
+                    <Link
+                      role="menuitem"
+                      href="/farmer/security"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-medium text-[#1E2933] transition-colors hover:bg-[#EAF7EF]/70 hover:text-[#174B35]"
+                    >
+                      <Lock className="h-4 w-4 text-[#168653]" />
+                      {tPortal("items.security")}
+                    </Link>
+                    <Link
+                      role="menuitem"
+                      href="/farmer/support"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-medium text-[#1E2933] transition-colors hover:bg-[#EAF7EF]/70 hover:text-[#174B35]"
+                    >
+                      <HelpCircle className="h-4 w-4 text-[#168653]" />
+                      {tPortal("items.helpSupport")}
+                    </Link>
+                  </div>
+
+                  <div className="border-t border-[#E5EAE5] pt-1.5">
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={handleLogout}
+                      className="flex min-h-9.5 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      {tPortal("items.logout")}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
-        <main className="min-w-0 flex-1">{children}</main>
+        {/* Global Portal Breadcrumb Bar */}
+        <div className="border-b border-[#E5EAE5]/75 bg-white/60 px-4 py-2.5 sm:px-6 lg:px-8">
+          <FarmerBreadcrumbs items={breadcrumbItems} />
+        </div>
+
+        {/* Main Scrollable Content Area */}
+        <main className="flex min-w-0 flex-1 flex-col bg-[#F6F8F5]">{children}</main>
       </div>
     </div>
   );

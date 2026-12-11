@@ -6,5 +6,9 @@ public enum OtpPurpose {
 
     EMAIL_VERIFICATION,
 
-    FORGOT_PASSWORD
+    FORGOT_PASSWORD,
+
+    LOGIN,
+
+    ADD_ROLE
 }

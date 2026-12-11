@@ -41,6 +41,7 @@ interface I18nContextValue {
   locale: Locale;
   setLocale: (next: Locale) => void;
   authUser: AuthUser | null;
+  authLoading: boolean;
   isAuthenticated: boolean;
   languageSyncStatus: "idle" | "syncing" | "synced" | "error";
   syncAfterLogin: (user: AuthUser) => void;
@@ -121,6 +122,7 @@ export function I18nProvider({
   const safeInitialLocale = normalizeLocale(initialLocale);
   const [locale, setLocaleState] = useState<Locale>(safeInitialLocale);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [languageSyncStatus, setLanguageSyncStatus] = useState<
     "idle" | "syncing" | "synced" | "error"
   >("idle");
@@ -249,6 +251,10 @@ export function I18nProvider({
         }
       } catch {
         // Backend offline or unauthenticated; keep browser NEXT_LOCALE preference untouched.
+      } finally {
+        if (active) {
+          setAuthLoading(false);
+        }
       }
     }
 
@@ -497,6 +503,7 @@ export function I18nProvider({
       locale,
       setLocale,
       authUser,
+      authLoading,
       isAuthenticated: authUser !== null,
       languageSyncStatus,
       syncAfterLogin,
@@ -516,6 +523,7 @@ export function I18nProvider({
       locale,
       setLocale,
       authUser,
+      authLoading,
       languageSyncStatus,
       syncAfterLogin,
       logout,
