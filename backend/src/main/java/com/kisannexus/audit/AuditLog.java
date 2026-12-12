@@ -2,7 +2,6 @@ package com.kisannexus.audit;
 
 import com.kisannexus.users.User;
 import jakarta.persistence.*;
-
 import java.time.Instant;
 
 /**

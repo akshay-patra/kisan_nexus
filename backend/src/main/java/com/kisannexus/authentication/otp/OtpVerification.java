@@ -10,6 +10,10 @@ import java.time.Instant;
         @Index(
             name = "idx_otp_dest_purpose_used_created",
             columnList = "destination, purpose, used, created_at"
+        ),
+        @Index(
+            name = "idx_otp_dest_purpose_verified_consumed",
+            columnList = "destination, purpose, used, verified_at, consumed_at"
         )
     }
 )
@@ -40,6 +44,9 @@ public class OtpVerification {
 
     @Column(name = "verified_at")
     private Instant verifiedAt;
+
+    @Column(name = "consumed_at")
+    private Instant consumedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -118,6 +125,14 @@ public class OtpVerification {
 
     public void setVerifiedAt(Instant verifiedAt) {
         this.verifiedAt = verifiedAt;
+    }
+
+    public Instant getConsumedAt() {
+        return consumedAt;
+    }
+
+    public void setConsumedAt(Instant consumedAt) {
+        this.consumedAt = consumedAt;
     }
 
     public Instant getCreatedAt() {

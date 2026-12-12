@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "outDir": ".test-dist",
+    "rootDir": ".",
+    "incremental": false
+  },
+  "include": [
+    "tests/**/*.ts",
+    "src/lib/api/**/*.ts",
+    "src/lib/auth/authApi.ts",
+    "src/lib/auth/authRoutes.ts",
+    "src/lib/auth/tokenStore.ts",
+    "src/types/**/*.ts"
+  ]
+}

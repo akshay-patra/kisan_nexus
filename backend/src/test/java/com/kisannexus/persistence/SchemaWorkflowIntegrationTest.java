@@ -27,14 +27,24 @@ import com.kisannexus.products.ProductRepository;
 import com.kisannexus.supply.SupplyListing;
 import com.kisannexus.supply.SupplyRepository;
 import com.kisannexus.supply.SupplyReservationService;
+import com.kisannexus.authorization.RolePermissionRegistry;
+import com.kisannexus.security.AuthenticatedPrincipal;
+import com.kisannexus.security.JwtTokenType;
 import com.kisannexus.users.RoleAccountRepository;
 import com.kisannexus.users.UserRepository;
+
 import org.junit.jupiter.api.Test;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.util.Set;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -59,6 +69,18 @@ class SchemaWorkflowIntegrationTest {
     @Autowired private FpoMemberRepository fpoMemberRepository;
     @Autowired private OtpRepository otpRepository;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private RolePermissionRegistry rolePermissionRegistry;
+
+    private void authenticateAs(Long userId, Long roleAccountId, UserRole role) {
+        Set<String> authorities = rolePermissionRegistry.resolveAuthorities(role.name());
+        AuthenticatedPrincipal principal = new AuthenticatedPrincipal(
+                userId, roleAccountId, role.name(), JwtTokenType.ACCESS, authorities
+        );
+        var granted = authorities.stream().map(SimpleGrantedAuthority::new).toList();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, granted)
+        );
+    }
     @Autowired private ProductRepository productRepository;
     @Autowired private SupplyRepository supplyRepository;
     @Autowired private SupplyReservationService supplyReservationService;
@@ -68,10 +90,10 @@ class SchemaWorkflowIntegrationTest {
     @Autowired private OrderStatusHistoryRepository orderStatusHistoryRepository;
     @Autowired private OrderItemRepository orderItemRepository;
 
-    private void seedVerifiedMobileOtp(String normalizedMobile) {
+    private void seedVerifiedEmailOtp(String email) {
         OtpVerification otp = new OtpVerification();
-        otp.setDestination(normalizedMobile);
-        otp.setPurpose(OtpPurpose.MOBILE_REGISTRATION);
+        otp.setDestination(email.trim().toLowerCase());
+        otp.setPurpose(OtpPurpose.EMAIL_VERIFICATION);
         otp.setOtpHash(passwordEncoder.encode("123456"));
         otp.setExpiresAt(Instant.now().plus(5, ChronoUnit.MINUTES));
         otp.setAttempts(1);
@@ -84,33 +106,37 @@ class SchemaWorkflowIntegrationTest {
     void multiRoleIdentitySharesSingleUserAndEnforcesRolePickerAndEmailUniqueness() {
         String rawMobile = "9820011223";
         String e164 = "+919820011223";
-        seedVerifiedMobileOtp(e164);
+        String sharedEmail = "kartik.multi@example.com";
+        seedVerifiedEmailOtp(sharedEmail);
 
-        // Register FARMER with null email
+        // Register FARMER with mandatory identity email
         RegisterRequest farmerReq = new RegisterRequest();
         farmerReq.setFullName("Kartik Farmer");
         farmerReq.setMobileNumber(rawMobile);
+        farmerReq.setEmail(sharedEmail);
         farmerReq.setPassword("SecurePass123");
         farmerReq.setLocation("Nashik");
         farmerReq.setRole(UserRole.FARMER);
 
         RegistrationResponse farmerRes = registrationService.register(farmerReq);
         assertEquals(e164, farmerRes.getMobileNumber());
-        assertNull(farmerRes.getEmail());
+        assertEquals(sharedEmail, farmerRes.getEmail());
 
-        // Single active role login proceeds directly without role picker
+        // Single active role login proceeds directly without role picker (even with mobileVerified = false)
         LoginRequest loginReq = new LoginRequest();
-        loginReq.setMobileNumber(rawMobile);
+        loginReq.setIdentifier(rawMobile);
         loginReq.setPassword("SecurePass123");
         LoginResponse singleRoleLogin = authService.login(loginReq);
         assertFalse(singleRoleLogin.isRequiresRoleSelection());
+        assertNotNull(singleRoleLogin.getAccessToken());
         assertEquals(UserRole.FARMER, singleRoleLogin.getSelectedRole().role());
 
-        // Register BUYER on the same mobile identity with a distinct email
+        // Register BUYER on the same mobile identity using the SAME identity email
+        seedVerifiedEmailOtp(sharedEmail);
         RegisterRequest buyerReq = new RegisterRequest();
         buyerReq.setFullName("Kartik Farmer");
         buyerReq.setMobileNumber(e164);
-        buyerReq.setEmail("kartik.buyer@example.com");
+        buyerReq.setEmail(sharedEmail);
         buyerReq.setPassword("SecurePass123");
         buyerReq.setLocation("Pune");
         buyerReq.setRole(UserRole.BUYER);
@@ -123,34 +149,39 @@ class SchemaWorkflowIntegrationTest {
         assertTrue(buyerRepository.findByRoleAccountId(buyerRes.getRoleAccountId()).isPresent());
 
         // Duplicate same role under same identity must fail
+        seedVerifiedEmailOtp(sharedEmail);
         assertThrows(IllegalArgumentException.class, () -> registrationService.register(farmerReq));
 
         // Multi-role login shows only FARMER and BUYER (never uncreated FPO)
         LoginResponse multiRoleLogin = authService.login(loginReq);
         assertTrue(multiRoleLogin.isRequiresRoleSelection());
+        assertNull(multiRoleLogin.getAccessToken());
+        assertNotNull(multiRoleLogin.getPreAuthToken());
         assertEquals(2, multiRoleLogin.getAvailableRoles().size());
 
-        // Client cannot select unowned FPO role
+        // Client cannot select an unowned FPO roleAccountId even with a valid PRE_AUTH principal
+        AuthenticatedPrincipal preAuthPrincipal = new AuthenticatedPrincipal(
+                farmerRes.getId(), null, null, JwtTokenType.PRE_AUTH, Set.of("PRE_AUTH"));
         SelectRoleRequest invalidSelect = new SelectRoleRequest();
-        invalidSelect.setUserId(farmerRes.getId());
-        invalidSelect.setRole(UserRole.FPO);
-        assertThrows(IllegalArgumentException.class, () -> authService.verifyAndSelectRole(invalidSelect));
+        invalidSelect.setRoleAccountId(999999L);
+        assertThrows(AccessDeniedException.class, () -> authService.selectRole(preAuthPrincipal, invalidSelect));
 
-        // Another user with NULL email is allowed, while duplicate non-null email is rejected
-        seedVerifiedMobileOtp("+919820011224");
-        RegisterRequest otherNullEmail = new RegisterRequest();
-        otherNullEmail.setFullName("Priya Buyer");
-        otherNullEmail.setMobileNumber("9820011224");
-        otherNullEmail.setPassword("SecurePass123");
-        otherNullEmail.setLocation("Nagpur");
-        otherNullEmail.setRole(UserRole.BUYER);
-        assertDoesNotThrow(() -> registrationService.register(otherNullEmail));
+        // Another user with distinct email succeeds, while duplicate email across users is rejected
+        seedVerifiedEmailOtp("priya.buyer@example.com");
+        RegisterRequest otherUser = new RegisterRequest();
+        otherUser.setFullName("Priya Buyer");
+        otherUser.setMobileNumber("9820011224");
+        otherUser.setEmail("priya.buyer@example.com");
+        otherUser.setPassword("SecurePass123");
+        otherUser.setLocation("Nagpur");
+        otherUser.setRole(UserRole.BUYER);
+        assertDoesNotThrow(() -> registrationService.register(otherUser));
 
-        seedVerifiedMobileOtp("+919820011225");
+        seedVerifiedEmailOtp("KARTIK.MULTI@example.com");
         RegisterRequest dupEmail = new RegisterRequest();
         dupEmail.setFullName("Duplicate Email");
         dupEmail.setMobileNumber("9820011225");
-        dupEmail.setEmail("KARTIK.BUYER@example.com");
+        dupEmail.setEmail("KARTIK.MULTI@example.com");
         dupEmail.setPassword("SecurePass123");
         dupEmail.setRole(UserRole.FARMER);
         assertThrows(IllegalArgumentException.class, () -> registrationService.register(dupEmail));
@@ -159,12 +190,14 @@ class SchemaWorkflowIntegrationTest {
     @Test
     void fpoRegistrationCreatesOrganizationAndAdminMembershipOrRollsBackAtomically() {
         String mobile = "+919820022334";
-        seedVerifiedMobileOtp(mobile);
+        String email = "fpo.admin@example.com";
+        seedVerifiedEmailOtp(email);
 
-        // Missing FPO name must roll back User and RoleAccount creation
+        // Missing FPO name must roll back User, RoleAccount, and OTP consumption
         RegisterRequest badFpo = new RegisterRequest();
         badFpo.setFullName("FPO Admin");
         badFpo.setMobileNumber(mobile);
+        badFpo.setEmail(email);
         badFpo.setPassword("SecurePass123");
         badFpo.setRole(UserRole.FPO);
 
@@ -186,10 +219,12 @@ class SchemaWorkflowIntegrationTest {
     @Test
     void concurrentSupplyReservationsPreventOverAllocation() throws Exception {
         String farmerMobile = "+919820033445";
-        seedVerifiedMobileOtp(farmerMobile);
+        String farmerEmail = "race.farmer@example.com";
+        seedVerifiedEmailOtp(farmerEmail);
         RegisterRequest farmerReq = new RegisterRequest();
         farmerReq.setFullName("Race Farmer");
         farmerReq.setMobileNumber(farmerMobile);
+        farmerReq.setEmail(farmerEmail);
         farmerReq.setPassword("SecurePass123");
         farmerReq.setRole(UserRole.FARMER);
         RegistrationResponse farmerRes = registrationService.register(farmerReq);
@@ -222,11 +257,14 @@ class SchemaWorkflowIntegrationTest {
             futures.add(pool.submit(() -> {
                 ready.countDown();
                 start.await(5, TimeUnit.SECONDS);
+                authenticateAs(farmerRes.getId(), farmerRes.getRoleAccountId(), UserRole.BUYER);
                 try {
                     supplyReservationService.reserveSupply(listingId, new BigDecimal("70.000"), QuantityUnit.KG);
                     return true;
                 } catch (Exception ex) {
                     return false;
+                } finally {
+                    SecurityContextHolder.clearContext();
                 }
             }));
         }
@@ -250,27 +288,32 @@ class SchemaWorkflowIntegrationTest {
     @Test
     void aggregationReconcilesContributionsAndOrderPreservesSnapshotsAndStatusHistory() {
         // Farmer + FPO + Buyer setup
-        seedVerifiedMobileOtp("+919820044551");
+        seedVerifiedEmailOtp("agg.farmer@example.com");
         RegisterRequest farmerReq = new RegisterRequest();
         farmerReq.setFullName("Agg Farmer");
         farmerReq.setMobileNumber("+919820044551");
+        farmerReq.setEmail("agg.farmer@example.com");
         farmerReq.setPassword("SecurePass123");
         farmerReq.setRole(UserRole.FARMER);
-        Farmer farmer = farmerRepository.findById(registrationService.register(farmerReq).getProfileId()).orElseThrow();
+        RegistrationResponse farmerAggRes = registrationService.register(farmerReq);
+        Farmer farmer = farmerRepository.findById(farmerAggRes.getProfileId()).orElseThrow();
 
-        seedVerifiedMobileOtp("+919820044552");
+        seedVerifiedEmailOtp("agg.fpo@example.com");
         RegisterRequest fpoReq = new RegisterRequest();
         fpoReq.setFullName("Agg FPO");
         fpoReq.setMobileNumber("+919820044552");
+        fpoReq.setEmail("agg.fpo@example.com");
         fpoReq.setPassword("SecurePass123");
         fpoReq.setRole(UserRole.FPO);
         fpoReq.setFpoName("Solapur FPO");
-        Fpo fpo = fpoRepository.findById(registrationService.register(fpoReq).getProfileId()).orElseThrow();
+        RegistrationResponse fpoRegRes = registrationService.register(fpoReq);
+        Fpo fpo = fpoRepository.findById(fpoRegRes.getProfileId()).orElseThrow();
 
-        seedVerifiedMobileOtp("+919820044553");
+        seedVerifiedEmailOtp("order.buyer@example.com");
         RegisterRequest buyerReq = new RegisterRequest();
         buyerReq.setFullName("Order Buyer");
         buyerReq.setMobileNumber("+919820044553");
+        buyerReq.setEmail("order.buyer@example.com");
         buyerReq.setPassword("SecurePass123");
         buyerReq.setRole(UserRole.BUYER);
         RegistrationResponse buyerRes = registrationService.register(buyerReq);
@@ -303,57 +346,68 @@ class SchemaWorkflowIntegrationTest {
         agg.setAggregationDate(LocalDate.now());
         agg = aggregationRepository.save(agg);
 
-        aggregationService.addContribution(
-                agg.getId(),
-                lot1.getId(),
-                new BigDecimal("60.000"),
-                QuantityUnit.KG,
-                new BigDecimal("31.00")
-        );
+        try {
+            authenticateAs(fpoRegRes.getId(), fpoRegRes.getRoleAccountId(), UserRole.FPO);
+            aggregationService.addContribution(
+                    agg.getId(),
+                    lot1.getId(),
+                    new BigDecimal("60.000"),
+                    QuantityUnit.KG,
+                    new BigDecimal("31.00")
+            );
 
-        Aggregation updatedAgg = aggregationRepository.findById(agg.getId()).orElseThrow();
-        assertEquals(0, updatedAgg.getCommittedQuantity().compareTo(new BigDecimal("60.000")));
-        assertEquals(AggregationStatus.READY, updatedAgg.getAggregationStatus());
+            Aggregation updatedAgg = aggregationRepository.findById(agg.getId()).orElseThrow();
+            assertEquals(0, updatedAgg.getCommittedQuantity().compareTo(new BigDecimal("60.000")));
+            assertEquals(AggregationStatus.READY, updatedAgg.getAggregationStatus());
 
-        // Place direct order for remaining 40 KG
-        String originalProductName = onion.getName();
-        Order order = orderService.placeDirectSupplyOrder(
-                buyer.getId(),
-                null,
-                "Pune Market Yard",
-                new BigDecimal("50.00"),
-                List.of(new OrderService.SupplyLineRequest(
-                        lot1.getId(),
-                        new BigDecimal("40.000"),
-                        QuantityUnit.KG,
-                        new BigDecimal("32.50")
-                )),
-                buyerRes.getId()
-        );
+            // Place direct order for remaining 40 KG as authenticated buyer
+            authenticateAs(buyerRes.getId(), buyerRes.getRoleAccountId(), UserRole.BUYER);
+            String originalProductName = onion.getName();
+            Order order = orderService.placeDirectSupplyOrder(
+                    buyer.getId(),
+                    null,
+                    "Pune Market Yard",
+                    new BigDecimal("50.00"),
+                    List.of(new OrderService.SupplyLineRequest(
+                            lot1.getId(),
+                            new BigDecimal("40.000"),
+                            QuantityUnit.KG,
+                            new BigDecimal("32.50")
+                    )),
+                    buyerRes.getId()
+            );
 
-        assertEquals(0, order.getSubtotal().compareTo(new BigDecimal("1300.00")));
-        assertEquals(0, order.getTotalAmount().compareTo(new BigDecimal("1350.00")));
+            assertEquals(0, order.getSubtotal().compareTo(new BigDecimal("1300.00")));
+            assertEquals(0, order.getTotalAmount().compareTo(new BigDecimal("1350.00")));
 
-        // Editing product name must not overwrite historical order item snapshot
-        onion.setName("Renamed Onion " + System.nanoTime());
-        productRepository.save(onion);
+            // Editing product name must not overwrite historical order item snapshot
+            onion.setName("Renamed Onion " + System.nanoTime());
+            productRepository.save(onion);
 
-        List<OrderItem> savedItems = orderItemRepository.findByOrderId(order.getId());
-        assertEquals(1, savedItems.size());
-        assertEquals(originalProductName, savedItems.get(0).getProductNameSnapshot());
+            List<OrderItem> savedItems = orderItemRepository.findByOrderId(order.getId());
+            assertEquals(1, savedItems.size());
+            assertEquals(originalProductName, savedItems.get(0).getProductNameSnapshot());
 
-        // Transition status and verify append-only history
-        orderService.transitionStatus(order.getId(), OrderStatus.CONFIRMED, buyerRes.getId(), "Confirmed by buyer");
-        orderService.transitionStatus(order.getId(), OrderStatus.DISPATCHED, buyerRes.getId(), "Dispatched");
-        orderService.transitionStatus(order.getId(), OrderStatus.DELIVERED, buyerRes.getId(), "Delivered");
+            // Buyer cannot dispatch an order; fulfilling farmer performs lifecycle transitions
+            assertThrows(AccessDeniedException.class, () ->
+                    orderService.transitionStatus(order.getId(), OrderStatus.DISPATCHED, buyerRes.getId(), "Unauthorized"));
 
-        List<OrderStatusHistory> history = orderStatusHistoryRepository.findByOrderIdOrderByChangedAtAsc(order.getId());
-        assertEquals(4, history.size());
-        assertNull(history.get(0).getPreviousStatus());
-        assertEquals(OrderStatus.PENDING, history.get(0).getNewStatus());
-        assertEquals(OrderStatus.DELIVERED, history.get(3).getNewStatus());
+            authenticateAs(farmerAggRes.getId(), farmerAggRes.getRoleAccountId(), UserRole.FARMER);
+            orderService.transitionStatus(order.getId(), OrderStatus.CONFIRMED, farmerAggRes.getId(), "Confirmed by farmer");
+            orderService.transitionStatus(order.getId(), OrderStatus.DISPATCHED, farmerAggRes.getId(), "Dispatched");
+            orderService.transitionStatus(order.getId(), OrderStatus.DELIVERED, farmerAggRes.getId(), "Delivered");
 
-        assertThrows(IllegalStateException.class, () ->
-                orderService.transitionStatus(order.getId(), OrderStatus.CANCELLED, buyerRes.getId(), "Too late"));
+            List<OrderStatusHistory> history = orderStatusHistoryRepository.findByOrderIdOrderByChangedAtAsc(order.getId());
+            assertEquals(4, history.size());
+            assertNull(history.get(0).getPreviousStatus());
+            assertEquals(OrderStatus.PENDING, history.get(0).getNewStatus());
+            assertEquals(OrderStatus.DELIVERED, history.get(3).getNewStatus());
+
+            authenticateAs(buyerRes.getId(), buyerRes.getRoleAccountId(), UserRole.BUYER);
+            assertThrows(IllegalStateException.class, () ->
+                    orderService.transitionStatus(order.getId(), OrderStatus.CANCELLED, buyerRes.getId(), "Too late"));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }

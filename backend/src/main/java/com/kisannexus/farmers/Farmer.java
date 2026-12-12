@@ -3,6 +3,7 @@ package com.kisannexus.farmers;
 import com.kisannexus.common.enums.FarmingType;
 import com.kisannexus.common.enums.VerificationStatus;
 import com.kisannexus.users.RoleAccount;
+
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;

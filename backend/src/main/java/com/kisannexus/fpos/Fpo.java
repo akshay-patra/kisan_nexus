@@ -1,6 +1,7 @@
 package com.kisannexus.fpos;
 
 import com.kisannexus.common.enums.VerificationStatus;
+
 import jakarta.persistence.*;
 
 import java.time.Instant;

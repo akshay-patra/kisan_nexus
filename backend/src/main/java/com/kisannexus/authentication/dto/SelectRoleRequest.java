@@ -1,29 +1,17 @@
 package com.kisannexus.authentication.dto;
 
-import com.kisannexus.common.enums.UserRole;
 import jakarta.validation.constraints.NotNull;
 
 public class SelectRoleRequest {
 
-    @NotNull(message = "User ID is required")
-    private Long userId;
+    @NotNull(message = "Role account ID is required")
+    private Long roleAccountId;
 
-    @NotNull(message = "Role is required")
-    private UserRole role;
-
-    public Long getUserId() {
-        return userId;
+    public Long getRoleAccountId() {
+        return roleAccountId;
     }
 
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    public UserRole getRole() {
-        return role;
-    }
-
-    public void setRole(UserRole role) {
-        this.role = role;
+    public void setRoleAccountId(Long roleAccountId) {
+        this.roleAccountId = roleAccountId;
     }
 }

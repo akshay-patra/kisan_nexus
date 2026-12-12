@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { RequireAuth } from "@/components/auth/RequireAuth";
+import { useAuth } from "@/lib/auth/AuthContext";
 import {
   Bell,
   LayoutDashboard,
@@ -69,9 +71,22 @@ export default function FpoLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const displayName = user?.fullName || "FPO Account";
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    await logout();
+    router.replace("/login");
+  };
 
   return (
+    <RequireAuth allowedRoles={["FPO"]}>
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Overlay for mobile */}
       {mobileMenuOpen && (
@@ -145,24 +160,27 @@ export default function FpoLayout({
           </div>
         </nav>
 
-        {/* Organization & Logout */}
+        {/* Account & Logout */}
         <div className="border-t border-slate-200 p-4">
           <div className="mb-3 rounded-xl bg-slate-50 p-3">
             <p className="text-xs font-medium text-slate-500">
-              Organization
+              Active Account
             </p>
 
             <p className="mt-1 truncate text-sm font-semibold text-slate-900">
-              Kisan Samruddhi FPO
+              {displayName}
             </p>
+            <p className="text-xs text-slate-500">FPO</p>
           </div>
 
           <button
             type="button"
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+            disabled={loggingOut}
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
           >
             <LogOut className="h-5 w-5" />
-            Logout
+            {loggingOut ? "Logging out..." : "Logout"}
           </button>
         </div>
       </aside>
@@ -221,5 +239,6 @@ export default function FpoLayout({
         </main>
       </div>
     </div>
+    </RequireAuth>
   );
 }

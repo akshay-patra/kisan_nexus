@@ -3,11 +3,12 @@ package com.kisannexus.authentication;
 import com.kisannexus.authentication.dto.AddRoleRequest;
 import com.kisannexus.authentication.dto.RegisterRequest;
 import com.kisannexus.authentication.dto.RegistrationResponse;
-// import com.kisannexus.users.User;
-// End commented by agent
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -30,10 +31,10 @@ public class RegistrationController {
     }
 
     @PostMapping("/users/{userId}/roles")
+    @PreAuthorize("hasAuthority('admin:users:manage')")
     public ResponseEntity<RegistrationResponse> addRole(
             @PathVariable Long userId,
             @Valid @RequestBody AddRoleRequest request) {
-
         RegistrationResponse response = registrationService.addRole(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }

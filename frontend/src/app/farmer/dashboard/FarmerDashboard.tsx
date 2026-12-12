@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAuth } from "@/lib/auth/AuthContext";
 import {
   ArrowRight,
   CheckCircle2,
@@ -64,6 +65,9 @@ const supplies = [
 ];
 
 export default function FarmerDashboard() {
+  const { user } = useAuth();
+  const firstName = user?.fullName?.trim().split(/\s+/)[0] || "Farmer";
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
 
@@ -72,7 +76,7 @@ export default function FarmerDashboard() {
 
         <div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
-            Good morning, Ramesh 👋
+            Good morning, {firstName}
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">

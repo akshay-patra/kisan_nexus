@@ -1,6 +1,7 @@
 package com.kisannexus.authentication.otp.dto;
 
 import com.kisannexus.authentication.otp.OtpPurpose;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;

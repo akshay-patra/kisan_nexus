@@ -1,5 +1,10 @@
-import Login from './Login';
+import Login from "./Login";
 
-export default function Page() {
-  return <Login />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ reset?: string }>;
+}) {
+  const params = await searchParams;
+  return <Login initialResetSuccess={params?.reset === "success"} />;
 }

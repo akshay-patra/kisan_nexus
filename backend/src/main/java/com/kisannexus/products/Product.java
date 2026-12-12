@@ -2,6 +2,7 @@ package com.kisannexus.products;
 
 import com.kisannexus.common.enums.QualityGrade;
 import com.kisannexus.common.enums.QuantityUnit;
+
 import jakarta.persistence.*;
 
 import java.time.Instant;

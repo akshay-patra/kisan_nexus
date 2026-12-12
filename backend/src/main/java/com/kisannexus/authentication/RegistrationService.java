@@ -4,8 +4,7 @@ import com.kisannexus.authentication.dto.AddRoleRequest;
 import com.kisannexus.authentication.dto.RegisterRequest;
 import com.kisannexus.authentication.dto.RegistrationResponse;
 import com.kisannexus.authentication.otp.OtpPurpose;
-import com.kisannexus.authentication.otp.OtpRepository;
-import com.kisannexus.authentication.otp.OtpVerification;
+import com.kisannexus.authentication.otp.OtpService;
 import com.kisannexus.buyers.Buyer;
 import com.kisannexus.buyers.BuyerRepository;
 import com.kisannexus.common.enums.*;
@@ -16,10 +15,12 @@ import com.kisannexus.fpos.Fpo;
 import com.kisannexus.fpos.FpoMember;
 import com.kisannexus.fpos.FpoMemberRepository;
 import com.kisannexus.fpos.FpoRepository;
+import com.kisannexus.security.PasswordPolicyValidator;
 import com.kisannexus.users.RoleAccount;
 import com.kisannexus.users.RoleAccountRepository;
 import com.kisannexus.users.User;
 import com.kisannexus.users.UserRepository;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,8 +34,9 @@ public class RegistrationService {
     private final BuyerRepository buyerRepository;
     private final FpoRepository fpoRepository;
     private final FpoMemberRepository fpoMemberRepository;
-    private final OtpRepository otpRepository;
+    private final OtpService otpService;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordPolicyValidator passwordPolicyValidator;
 
     public RegistrationService(
             UserRepository userRepository,
@@ -43,17 +45,18 @@ public class RegistrationService {
             BuyerRepository buyerRepository,
             FpoRepository fpoRepository,
             FpoMemberRepository fpoMemberRepository,
-            OtpRepository otpRepository,
-            PasswordEncoder passwordEncoder
-    ) {
+            OtpService otpService,
+            PasswordEncoder passwordEncoder,
+            PasswordPolicyValidator passwordPolicyValidator) {
         this.userRepository = userRepository;
         this.roleAccountRepository = roleAccountRepository;
         this.farmerRepository = farmerRepository;
         this.buyerRepository = buyerRepository;
         this.fpoRepository = fpoRepository;
         this.fpoMemberRepository = fpoMemberRepository;
-        this.otpRepository = otpRepository;
+        this.otpService = otpService;
         this.passwordEncoder = passwordEncoder;
+        this.passwordPolicyValidator = passwordPolicyValidator;
     }
 
     @Transactional
@@ -61,26 +64,31 @@ public class RegistrationService {
         if (request.getRole() == UserRole.ADMIN) {
             throw new IllegalArgumentException("ADMIN registration is not allowed");
         }
+        passwordPolicyValidator.validate(request.getPassword());
 
         String normalizedMobile = MobileNumberNormalizer.normalizeToE164(request.getMobileNumber());
         String normalizedEmail = MobileNumberNormalizer.normalizeOptionalEmail(request.getEmail());
 
-        OtpVerification verifiedOtp = findVerifiedMobileOtp(normalizedMobile);
-        if (verifiedOtp == null) {
-            throw new IllegalArgumentException("Mobile number has not been verified");
-        }
-
-        if (normalizedEmail != null && roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new IllegalArgumentException("Email is already registered");
+        if (normalizedEmail == null) {
+            throw new IllegalArgumentException("Email is required");
         }
 
         User user = userRepository.findByMobileNumber(normalizedMobile).orElse(null);
         if (user == null) {
+            if (userRepository.existsByEmailIgnoreCase(normalizedEmail)
+                    || roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+                throw new IllegalArgumentException("Email is already registered");
+            }
+
+            otpService.consumeVerifiedOtp(normalizedEmail, OtpPurpose.EMAIL_VERIFICATION);
+
             user = new User();
             user.setFullName(request.getFullName().trim());
             user.setMobileNumber(normalizedMobile);
+            user.setEmail(normalizedEmail);
+            user.setEmailVerified(true);
             user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-            user.setMobileVerified(true);
+            user.setMobileVerified(false);
             user.setIdentityStatus(IdentityStatus.ACTIVE);
             user = userRepository.save(user);
         } else {
@@ -90,9 +98,28 @@ public class RegistrationService {
             if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
                 throw new IllegalArgumentException("Invalid credentials for existing mobile identity");
             }
+            if (roleAccountRepository.existsByUserIdAndRole(user.getId(), request.getRole())) {
+                throw new IllegalArgumentException(
+                        "Role " + request.getRole() + " is already created for this mobile identity");
+            }
+            if (user.getEmail() != null) {
+                if (!user.getEmail().equalsIgnoreCase(normalizedEmail)) {
+                    throw new IllegalArgumentException("Email does not match the registered identity email");
+                }
+                otpService.consumeVerifiedOtp(normalizedEmail, OtpPurpose.EMAIL_VERIFICATION);
+            } else {
+                if (userRepository.existsByEmailIgnoreCase(normalizedEmail)
+                        || roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+                    throw new IllegalArgumentException("Email is already registered");
+                }
+                otpService.consumeVerifiedOtp(normalizedEmail, OtpPurpose.EMAIL_VERIFICATION);
+                user.setEmail(normalizedEmail);
+                user.setEmailVerified(true);
+                user = userRepository.save(user);
+            }
         }
 
-        return createRoleAccountAndProfile(user, request.getRole(), normalizedEmail, request);
+        return createRoleAccountAndProfile(user, request.getRole(), null, request);
     }
 
     @Transactional
@@ -106,12 +133,15 @@ public class RegistrationService {
         if (user.getIdentityStatus() != IdentityStatus.ACTIVE) {
             throw new IllegalArgumentException("User identity is not active");
         }
-        if (!Boolean.TRUE.equals(user.getMobileVerified())) {
-            throw new IllegalArgumentException("Mobile number has not been verified");
+
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new IllegalArgumentException("Identity email has not been verified");
         }
 
         String normalizedEmail = MobileNumberNormalizer.normalizeOptionalEmail(request.getEmail());
-        if (normalizedEmail != null && roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+        if (normalizedEmail != null
+                && (userRepository.existsByEmailIgnoreCase(normalizedEmail)
+                        || roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail))) {
             throw new IllegalArgumentException("Email is already registered");
         }
 
@@ -135,8 +165,7 @@ public class RegistrationService {
             User user,
             UserRole role,
             String normalizedEmail,
-            RegisterRequest request
-    ) {
+            RegisterRequest request) {
         if (roleAccountRepository.existsByUserIdAndRole(user.getId(), role)) {
             throw new IllegalArgumentException("Role " + role + " is already created for this mobile identity");
         }
@@ -152,16 +181,16 @@ public class RegistrationService {
 
         Long profileId = createProfileForRole(user, roleAccount, request);
 
+        String responseEmail = roleAccount.getEmail() != null ? roleAccount.getEmail() : user.getEmail();
         return new RegistrationResponse(
                 user.getId(),
                 roleAccount.getId(),
                 profileId,
                 user.getFullName(),
                 user.getMobileNumber(),
-                roleAccount.getEmail(),
+                responseEmail,
                 roleAccount.getRole(),
-                "Registration successful"
-        );
+                "Registration successful");
     }
 
     private Long createProfileForRole(User user, RoleAccount roleAccount, RegisterRequest request) {
@@ -223,16 +252,4 @@ public class RegistrationService {
         };
     }
 
-    private OtpVerification findVerifiedMobileOtp(String normalizedMobile) {
-        return otpRepository
-                .findTopByDestinationAndPurposeAndUsedTrueAndVerifiedAtIsNotNullOrderByCreatedAtDesc(
-                        normalizedMobile,
-                        OtpPurpose.MOBILE_REGISTRATION
-                )
-                .or(() -> otpRepository.findTopByDestinationAndPurposeAndUsedTrueAndVerifiedAtIsNotNullOrderByCreatedAtDesc(
-                        normalizedMobile,
-                        OtpPurpose.ADD_ROLE
-                ))
-                .orElse(null);
-    }
 }

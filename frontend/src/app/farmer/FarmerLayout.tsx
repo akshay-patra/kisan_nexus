@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useState } from "react";
+import { RequireAuth } from "@/components/auth/RequireAuth";
+import { useAuth } from "@/lib/auth/AuthContext";
 import {
   Bell,
   ChevronDown,
@@ -59,9 +61,22 @@ export default function FarmerLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const displayName = user?.fullName || "Farmer";
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    await logout();
+    router.replace("/login");
+  };
 
   return (
+    <RequireAuth allowedRoles={["FARMER"]}>
     <div className="min-h-screen bg-[#F7FAF5] text-slate-900">
 
       {/* Overlay for mobile */}
@@ -164,14 +179,20 @@ export default function FarmerLayout({
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-900">
-                Ramesh Patil
+                {displayName}
               </p>
               <p className="text-xs text-slate-500">
                 Farmer
               </p>
             </div>
 
-            <button type="button" title="Logout">
+            <button
+              type="button"
+              title="Logout"
+              aria-label="Logout"
+              disabled={loggingOut}
+              onClick={handleLogout}
+            >
               <LogOut className="h-4 w-4 text-slate-400 hover:text-red-600" />
             </button>
 
@@ -234,7 +255,7 @@ export default function FarmerLayout({
               </div>
 
               <div>
-                <p className="text-sm font-semibold">Ramesh Patil</p>
+                <p className="text-sm font-semibold">{displayName}</p>
                 <p className="text-xs text-slate-500">Farmer</p>
               </div>
 
@@ -246,5 +267,6 @@ export default function FarmerLayout({
         <main className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
+    </RequireAuth>
   );
 }

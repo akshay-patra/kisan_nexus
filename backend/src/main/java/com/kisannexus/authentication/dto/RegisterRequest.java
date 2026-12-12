@@ -3,6 +3,7 @@ package com.kisannexus.authentication.dto;
 import com.kisannexus.common.enums.BuyerType;
 import com.kisannexus.common.enums.FarmingType;
 import com.kisannexus.common.enums.UserRole;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -16,22 +17,17 @@ public class RegisterRequest {
     @Size(max = 150, message = "Full name must not exceed 150 characters")
     private String fullName;
 
-// Commented by agent, reason: Widened mobileNumber max length to 20 for E.164 format
-//     @NotBlank(message = "Mobile number is required")
-//     @Size(max = 15, message = "Mobile number must not exceed 15 characters")
-//     private String mobileNumber;
-// End commented by agent
-
     @NotBlank(message = "Mobile number is required")
     @Size(max = 20, message = "Mobile number must not exceed 20 characters")
     private String mobileNumber;
 
+    @NotBlank(message = "Email is required")
     @Email(message = "Invalid email format")
     @Size(max = 255, message = "Email must not exceed 255 characters")
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, max = 100, message = "Password must be between 8 and 100 characters")
+    @Size(min = 12, max = 72, message = "Password must be between 12 and 72 characters")
     private String password;
 
     @Size(max = 500, message = "Location must not exceed 500 characters")

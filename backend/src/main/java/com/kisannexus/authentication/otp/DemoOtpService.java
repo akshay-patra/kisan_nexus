@@ -1,131 +1,28 @@
 package com.kisannexus.authentication.otp;
 
-import com.kisannexus.common.util.MobileNumberNormalizer;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 
+/**
+ * Demo OTP service strictly limited to explicitly enabled "dev" and "test" profiles.
+ * Reuses hardened validation, cooldown, atomic attempt tracking, and consumption logic.
+ */
 @Service
-public class DemoOtpService implements OtpService {
-
-    private static final int OTP_EXPIRY_MINUTES = 5;
-    private static final int MAX_ATTEMPTS = 5;
-    private final OtpRepository otpRepository;
-    private final PasswordEncoder passwordEncoder;
+@Profile({"dev", "test"})
+public class DemoOtpService extends AbstractHardenedOtpService {
 
     public DemoOtpService(
             OtpRepository otpRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            OtpSender otpSender,
+            EmailOtpProperties properties
     ) {
-        this.otpRepository = otpRepository;
-        this.passwordEncoder = passwordEncoder;
+        super(otpRepository, passwordEncoder, otpSender, properties);
     }
 
     @Override
-    @Transactional
-    public void sendOtp(
-            String destination,
-            OtpPurpose purpose
-    ) {
-
-        String normalizedDestination = normalizeDestination(destination, purpose);
-        String otp = generateDemoOtp();
-
-        OtpVerification verification = new OtpVerification();
-
-        verification.setDestination(normalizedDestination);
-        verification.setPurpose(purpose);
-        verification.setOtpHash(passwordEncoder.encode(otp));
-        verification.setExpiresAt(
-                Instant.now().plus(OTP_EXPIRY_MINUTES, ChronoUnit.MINUTES)
-        );
-        verification.setAttempts(0);
-        verification.setUsed(false);
-
-        otpRepository.save(verification);
-
-        System.out.println(
-                "[DEMO OTP] Destination: " + normalizedDestination
-                        + " | Purpose: " + purpose
-                        + " | OTP: " + otp
-        );
-    }
-
-    @Override
-    @Transactional
-    public boolean verifyOtp(
-            String destination,
-            String otp,
-            OtpPurpose purpose
-    ) {
-
-        String normalizedDestination = normalizeDestination(destination, purpose);
-        OtpVerification verification =
-                otpRepository
-                        .findTopByDestinationAndPurposeAndUsedFalseOrderByCreatedAtDesc(
-                                normalizedDestination,
-                                purpose
-                        )
-                        .orElse(null);
-
-        if (verification == null) {
-            return false;
-        }
-
-        if (verification.getUsed()) {
-            return false;
-        }
-
-        if (verification.getExpiresAt().isBefore(Instant.now())) {
-            return false;
-        }
-
-        if (verification.getAttempts() >= MAX_ATTEMPTS) {
-            return false;
-        }
-
-        verification.setAttempts(
-                verification.getAttempts() + 1
-        );
-
-        boolean valid = passwordEncoder.matches(
-                otp,
-                verification.getOtpHash()
-        );
-
-        if (valid) {
-            verification.setUsed(true);
-            verification.setVerifiedAt(Instant.now());
-        }
-
-        otpRepository.save(verification);
-
-        return valid;
-    }
-
-    @Override
-    public void resendOtp(
-            String destination,
-            OtpPurpose purpose
-    ) {
-
-        sendOtp(destination, purpose);
-    }
-    
-    private String generateDemoOtp() {
+    protected String generateOtpCode() {
         return "123456";
-    }
-
-    private String normalizeDestination(String destination, OtpPurpose purpose) {
-        if (purpose == OtpPurpose.EMAIL_VERIFICATION) {
-            String normalized = MobileNumberNormalizer.normalizeOptionalEmail(destination);
-            if (normalized == null) {
-                throw new IllegalArgumentException("Email destination is required");
-            }
-            return normalized;
-        }
-        return MobileNumberNormalizer.normalizeToE164(destination);
     }
 }

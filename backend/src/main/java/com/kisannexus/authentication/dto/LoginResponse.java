@@ -9,6 +9,11 @@ public class LoginResponse {
     private Long userId;
     private String fullName;
     private String mobileNumber;
+    private String email;
+    private String accessToken;
+    private String preAuthToken;
+    private String tokenType;
+    private Long expiresIn;
     private boolean requiresRoleSelection;
     private boolean requiresRoleCreation;
     private RoleAccountSummary selectedRole;
@@ -19,6 +24,11 @@ public class LoginResponse {
             Long userId,
             String fullName,
             String mobileNumber,
+            String email,
+            String accessToken,
+            String preAuthToken,
+            String tokenType,
+            Long expiresIn,
             boolean requiresRoleSelection,
             boolean requiresRoleCreation,
             RoleAccountSummary selectedRole,
@@ -28,6 +38,11 @@ public class LoginResponse {
         this.userId = userId;
         this.fullName = fullName;
         this.mobileNumber = mobileNumber;
+        this.email = email;
+        this.accessToken = accessToken;
+        this.preAuthToken = preAuthToken;
+        this.tokenType = tokenType;
+        this.expiresIn = expiresIn;
         this.requiresRoleSelection = requiresRoleSelection;
         this.requiresRoleCreation = requiresRoleCreation;
         this.selectedRole = selectedRole;
@@ -45,6 +60,26 @@ public class LoginResponse {
 
     public String getMobileNumber() {
         return mobileNumber;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getAccessToken() {
+        return accessToken;
+    }
+
+    public String getPreAuthToken() {
+        return preAuthToken;
+    }
+
+    public String getTokenType() {
+        return tokenType;
+    }
+
+    public Long getExpiresIn() {
+        return expiresIn;
     }
 
     public boolean isRequiresRoleSelection() {

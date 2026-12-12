@@ -2,7 +2,9 @@ package com.kisannexus.forecasting;
 
 import com.kisannexus.common.enums.QuantityUnit;
 import com.kisannexus.products.Product;
+
 import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
