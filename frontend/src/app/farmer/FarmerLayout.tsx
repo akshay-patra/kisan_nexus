@@ -364,15 +364,15 @@ export default function FarmerLayout({
             }
 
             return (
-              <div key={group.id} className="space-y-1">
+              <div key={group.id} className="space-y-1.5">
                 <button
                   type="button"
                   aria-expanded={isExpanded}
                   onClick={() => toggleGroup(group.id, isExpanded)}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-[0.07em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold uppercase tracking-[0.07em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
                     isActiveGroup
-                      ? "text-[#174B35]"
-                      : "text-[#64748B] hover:bg-[#F6F8F5] hover:text-[#1E2933]"
+                      ? "bg-[#103D30] text-white shadow-xs ring-1 ring-[#0A2920]"
+                      : "bg-[#1E2D27] text-[#E6F2EC] hover:bg-[#174B35] hover:text-white"
                   }`}
                 >
                   <span className="truncate">{tPortal(group.labelKey)}</span>
@@ -380,12 +380,12 @@ export default function FarmerLayout({
                     aria-hidden="true"
                     className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
                       isExpanded ? "rotate-180" : ""
-                    }`}
+                    } ${isActiveGroup ? "text-[#86EFAC]" : "text-[#A7C4B5]"}`}
                   />
                 </button>
 
                 {isExpanded && (
-                  <div className="space-y-0.5 pl-0.5">
+                  <div className="space-y-1 rounded-xl border border-[#C3E3D0] bg-[#E8F5ED] p-1.5 shadow-[inset_0_1px_2px_rgba(16,61,48,0.06)]">
                     {group.items.map((item) => {
                       const Icon = item.action === "logout" ? LogOut : item.icon;
                       const active = isFarmerNavItemActive(pathname, item.href);
@@ -396,7 +396,7 @@ export default function FarmerLayout({
                             key={item.id}
                             type="button"
                             onClick={handleLogout}
-                            className="group flex min-h-9.5 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-[13px] font-medium text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                            className="group flex min-h-9.5 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-rose-700 transition-colors hover:bg-rose-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                           >
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className="truncate">{tPortal(item.labelKey)}</span>
@@ -410,23 +410,17 @@ export default function FarmerLayout({
                           href={item.href ?? "/farmer/dashboard"}
                           aria-current={active ? "page" : undefined}
                           onClick={() => setMobileMenuOpen(false)}
-                          className={`group relative flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 py-1.5 text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
+                          className={`group relative flex min-h-9.5 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
                             active
-                              ? "bg-[#EAF7EF] font-semibold text-[#174B35] shadow-[inset_0_0_0_1px_rgba(22,134,83,0.18)]"
-                              : "font-medium text-[#1E2933]/85 hover:bg-[#F6F8F5] hover:text-[#174B35]"
+                              ? "bg-[#087C53] font-semibold text-white shadow-xs"
+                              : "font-medium text-[#17352A] hover:bg-white hover:text-[#103D30] hover:shadow-xs"
                           }`}
                         >
-                          {active && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute left-1 h-4.5 w-1 rounded-full bg-[#168653]"
-                            />
-                          )}
                           <Icon
                             className={`h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105 ${
                               active
-                                ? "text-[#168653]"
-                                : "text-[#64748B] group-hover:text-[#168653]"
+                                ? "text-white"
+                                : "text-[#087C53] group-hover:text-[#103D30]"
                             }`}
                           />
                           <span className="truncate">{tPortal(item.labelKey)}</span>

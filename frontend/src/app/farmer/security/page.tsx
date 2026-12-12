@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import SecurityModule from "./SecurityModule";
 
 export default function FarmerSecurityPage() {
-  return <PlannedModuleView moduleKey="security" stage={9} />;
+  return <SecurityModule />;
 }

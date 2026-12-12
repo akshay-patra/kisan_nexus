@@ -20,6 +20,7 @@ const FORWARDED_REQUEST_HEADERS = [
   "origin",
   "referer",
   "x-requested-with",
+  "x-correlation-id",
   "cookie",
   "x-forwarded-for",
   "x-forwarded-host",
@@ -31,6 +32,7 @@ const FORWARDED_RESPONSE_HEADERS = [
   "cache-control",
   "retry-after",
   "pragma",
+  "x-correlation-id",
 ];
 
 export function resolveBackendOrigin(explicitOrigin?: string): string {

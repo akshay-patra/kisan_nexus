@@ -1,10 +1,13 @@
 package com.kisannexus.buyers;
 
 import com.kisannexus.common.enums.BuyerType;
+import com.kisannexus.common.enums.QualityGrade;
+import com.kisannexus.common.enums.QuantityUnit;
 import com.kisannexus.common.enums.VerificationStatus;
 import com.kisannexus.users.RoleAccount;
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
@@ -44,6 +47,38 @@ public class Buyer {
     @Column(name = "verification_status", nullable = false, length = 20)
     private VerificationStatus verificationStatus = VerificationStatus.PENDING;
 
+    @Column(name = "business_description", length = 1000)
+    private String businessDescription;
+
+    @Column(name = "registered_location", length = 255)
+    private String registeredLocation;
+
+    @Column(name = "preferred_varieties", length = 300)
+    private String preferredVarieties;
+
+    @Column(name = "min_order_quantity", precision = 14, scale = 3)
+    private BigDecimal minOrderQuantity;
+
+    @Column(name = "max_order_quantity", precision = 14, scale = 3)
+    private BigDecimal maxOrderQuantity;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "quantity_unit", length = 20)
+    private QuantityUnit quantityUnit;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "expected_quality", length = 20)
+    private QualityGrade expectedQuality;
+
+    @Column(name = "purchasing_frequency", length = 60)
+    private String purchasingFrequency;
+
+    @Column(name = "delivery_preference", length = 40)
+    private String deliveryPreference;
+
+    @Column(name = "profile_public", nullable = false)
+    private Boolean profilePublic = Boolean.TRUE;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -60,6 +95,9 @@ public class Buyer {
         updatedAt = now;
         if (verificationStatus == null) {
             verificationStatus = VerificationStatus.PENDING;
+        }
+        if (profilePublic == null) {
+            profilePublic = Boolean.TRUE;
         }
     }
 
@@ -134,5 +172,85 @@ public class Buyer {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getBusinessDescription() {
+        return businessDescription;
+    }
+
+    public void setBusinessDescription(String businessDescription) {
+        this.businessDescription = businessDescription;
+    }
+
+    public String getRegisteredLocation() {
+        return registeredLocation;
+    }
+
+    public void setRegisteredLocation(String registeredLocation) {
+        this.registeredLocation = registeredLocation;
+    }
+
+    public String getPreferredVarieties() {
+        return preferredVarieties;
+    }
+
+    public void setPreferredVarieties(String preferredVarieties) {
+        this.preferredVarieties = preferredVarieties;
+    }
+
+    public BigDecimal getMinOrderQuantity() {
+        return minOrderQuantity;
+    }
+
+    public void setMinOrderQuantity(BigDecimal minOrderQuantity) {
+        this.minOrderQuantity = minOrderQuantity;
+    }
+
+    public BigDecimal getMaxOrderQuantity() {
+        return maxOrderQuantity;
+    }
+
+    public void setMaxOrderQuantity(BigDecimal maxOrderQuantity) {
+        this.maxOrderQuantity = maxOrderQuantity;
+    }
+
+    public QuantityUnit getQuantityUnit() {
+        return quantityUnit;
+    }
+
+    public void setQuantityUnit(QuantityUnit quantityUnit) {
+        this.quantityUnit = quantityUnit;
+    }
+
+    public QualityGrade getExpectedQuality() {
+        return expectedQuality;
+    }
+
+    public void setExpectedQuality(QualityGrade expectedQuality) {
+        this.expectedQuality = expectedQuality;
+    }
+
+    public String getPurchasingFrequency() {
+        return purchasingFrequency;
+    }
+
+    public void setPurchasingFrequency(String purchasingFrequency) {
+        this.purchasingFrequency = purchasingFrequency;
+    }
+
+    public String getDeliveryPreference() {
+        return deliveryPreference;
+    }
+
+    public void setDeliveryPreference(String deliveryPreference) {
+        this.deliveryPreference = deliveryPreference;
+    }
+
+    public Boolean getProfilePublic() {
+        return profilePublic;
+    }
+
+    public void setProfilePublic(Boolean profilePublic) {
+        this.profilePublic = profilePublic;
     }
 }

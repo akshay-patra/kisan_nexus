@@ -1,9 +1,13 @@
 package com.kisannexus.supply;
 
+import com.kisannexus.common.enums.InspectionStatus;
 import com.kisannexus.common.enums.QualityGrade;
 import com.kisannexus.common.enums.QuantityUnit;
+import com.kisannexus.common.enums.SupplyEvidenceStatus;
 import com.kisannexus.common.enums.SupplyStatus;
 import com.kisannexus.farmers.Farmer;
+import com.kisannexus.farmers.FarmerCrop;
+import com.kisannexus.farmers.FarmerFarm;
 import com.kisannexus.products.Product;
 
 import jakarta.persistence.*;
@@ -70,6 +74,40 @@ public class SupplyListing {
     @Column(nullable = false, length = 30)
     private SupplyStatus status = SupplyStatus.AVAILABLE;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "farm_id")
+    private FarmerFarm farm;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "crop_id")
+    private FarmerCrop crop;
+
+    @Column(name = "plot_reference", length = 100)
+    private String plotReference;
+
+    @Column(name = "crop_variety", length = 120)
+    private String cropVariety;
+
+    @Column(name = "packaging_details", length = 250)
+    private String packagingDetails;
+
+    @Column(name = "description", length = 1500)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "verification_status", nullable = false, length = 40)
+    private SupplyEvidenceStatus verificationStatus = SupplyEvidenceStatus.NOT_SUBMITTED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "inspection_status", nullable = false, length = 40)
+    private InspectionStatus inspectionStatus = InspectionStatus.NOT_INSPECTED;
+
+    @Column(name = "evidence_remarks", length = 500)
+    private String evidenceRemarks;
+
+    @Column(name = "verified_at")
+    private Instant verifiedAt;
+
     @Version
     @Column(nullable = false)
     private Long version = 0L;
@@ -96,6 +134,12 @@ public class SupplyListing {
         }
         if (status == null) {
             status = SupplyStatus.AVAILABLE;
+        }
+        if (verificationStatus == null) {
+            verificationStatus = SupplyEvidenceStatus.NOT_SUBMITTED;
+        }
+        if (inspectionStatus == null) {
+            inspectionStatus = InspectionStatus.NOT_INSPECTED;
         }
     }
 
@@ -229,4 +273,25 @@ public class SupplyListing {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public FarmerFarm getFarm() { return farm; }
+    public void setFarm(FarmerFarm farm) { this.farm = farm; }
+    public FarmerCrop getCrop() { return crop; }
+    public void setCrop(FarmerCrop crop) { this.crop = crop; }
+    public String getPlotReference() { return plotReference; }
+    public void setPlotReference(String plotReference) { this.plotReference = plotReference; }
+    public String getCropVariety() { return cropVariety; }
+    public void setCropVariety(String cropVariety) { this.cropVariety = cropVariety; }
+    public String getPackagingDetails() { return packagingDetails; }
+    public void setPackagingDetails(String packagingDetails) { this.packagingDetails = packagingDetails; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public SupplyEvidenceStatus getVerificationStatus() { return verificationStatus; }
+    public void setVerificationStatus(SupplyEvidenceStatus verificationStatus) { this.verificationStatus = verificationStatus; }
+    public InspectionStatus getInspectionStatus() { return inspectionStatus; }
+    public void setInspectionStatus(InspectionStatus inspectionStatus) { this.inspectionStatus = inspectionStatus; }
+    public String getEvidenceRemarks() { return evidenceRemarks; }
+    public void setEvidenceRemarks(String evidenceRemarks) { this.evidenceRemarks = evidenceRemarks; }
+    public Instant getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(Instant verifiedAt) { this.verifiedAt = verifiedAt; }
 }

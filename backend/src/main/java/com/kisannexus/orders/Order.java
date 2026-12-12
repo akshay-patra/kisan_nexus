@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -66,6 +67,24 @@ public class Order {
 
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
+
+    @Column(name = "source_offer_id")
+    private Long sourceOfferId;
+
+    @Column(name = "delivery_terms", length = 500)
+    private String deliveryTerms;
+
+    @Column(name = "payment_terms", length = 300)
+    private String paymentTerms;
+
+    @Column(name = "payment_status", length = 40)
+    private String paymentStatus = "PENDING";
+
+    @Column(name = "expected_pickup_or_delivery_date")
+    private LocalDate expectedPickupOrDeliveryDate;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -232,4 +251,17 @@ public class Order {
     public void setItems(List<OrderItem> items) {
         this.items = items;
     }
+
+    public Long getSourceOfferId() { return sourceOfferId; }
+    public void setSourceOfferId(Long sourceOfferId) { this.sourceOfferId = sourceOfferId; }
+    public String getDeliveryTerms() { return deliveryTerms; }
+    public void setDeliveryTerms(String deliveryTerms) { this.deliveryTerms = deliveryTerms; }
+    public String getPaymentTerms() { return paymentTerms; }
+    public void setPaymentTerms(String paymentTerms) { this.paymentTerms = paymentTerms; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+    public LocalDate getExpectedPickupOrDeliveryDate() { return expectedPickupOrDeliveryDate; }
+    public void setExpectedPickupOrDeliveryDate(LocalDate expectedPickupOrDeliveryDate) { this.expectedPickupOrDeliveryDate = expectedPickupOrDeliveryDate; }
+    public Instant getCompletedAt() { return completedAt; }
+    public void setCompletedAt(Instant completedAt) { this.completedAt = completedAt; }
 }

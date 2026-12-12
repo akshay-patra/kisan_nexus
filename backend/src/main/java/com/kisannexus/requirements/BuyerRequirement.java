@@ -64,6 +64,18 @@ public class BuyerRequirement {
     @Column(name = "delivery_window", length = 100)
     private String deliveryWindow;
 
+    @Column(name = "variety_preference", length = 120)
+    private String varietyPreference;
+
+    @Column(name = "packaging_requirements", length = 300)
+    private String packagingRequirements;
+
+    @Column(name = "delivery_or_pickup_mode", length = 40)
+    private String deliveryOrPickupMode;
+
+    @Column(name = "expires_at")
+    private LocalDate expiresAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private RequirementStatus status = RequirementStatus.OPEN;
@@ -201,5 +213,37 @@ public class BuyerRequirement {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getVarietyPreference() {
+        return varietyPreference;
+    }
+
+    public void setVarietyPreference(String varietyPreference) {
+        this.varietyPreference = varietyPreference;
+    }
+
+    public String getPackagingRequirements() {
+        return packagingRequirements;
+    }
+
+    public void setPackagingRequirements(String packagingRequirements) {
+        this.packagingRequirements = packagingRequirements;
+    }
+
+    public String getDeliveryOrPickupMode() {
+        return deliveryOrPickupMode;
+    }
+
+    public void setDeliveryOrPickupMode(String deliveryOrPickupMode) {
+        this.deliveryOrPickupMode = deliveryOrPickupMode;
+    }
+
+    public LocalDate getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(LocalDate expiresAt) {
+        this.expiresAt = expiresAt;
     }
 }

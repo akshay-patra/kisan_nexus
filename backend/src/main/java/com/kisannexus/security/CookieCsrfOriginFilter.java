@@ -36,6 +36,7 @@ public class CookieCsrfOriginFilter extends OncePerRequestFilter {
     ) {
         this.refreshProperties = refreshProperties;
         this.accessDeniedHandler = accessDeniedHandler;
+        
     }
 
     @Override

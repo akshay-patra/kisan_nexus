@@ -45,4 +45,13 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByStatus(OrderStatus status);
 
     Optional<Order> findByOrderNumber(String orderNumber);
+
+    @Query("""
+            SELECT DISTINCT o
+            FROM Order o
+            JOIN o.items oi
+            WHERE oi.supplyListing.farmer.id = :farmerId
+            ORDER BY o.placedAt DESC
+            """)
+    List<Order> findByFarmerIdOrderByPlacedAtDesc(@Param("farmerId") Long farmerId);
 }

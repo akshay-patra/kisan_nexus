@@ -171,6 +171,8 @@ public class FarmerPortalService {
                 case PARTIALLY_ALLOCATED -> partialStatusCount++;
                 case SOLD -> soldStatusCount++;
                 case CANCELLED -> cancelledStatusCount++;
+                case DRAFT, PENDING_VERIFICATION, PAUSED, REJECTED, EXPIRED -> {
+                }
             }
             if (ACTIVE_SUPPLY_STATUSES.contains(s.getStatus()) && !expired) {
                 activeListingsCount++;
@@ -202,16 +204,18 @@ public class FarmerPortalService {
                     confirmedOrderIds.add(o.getId());
                     pendingReceivables = pendingReceivables.add(oi.getLineTotal());
                 }
-                case AGGREGATING, DISPATCHED -> {
+                case AGGREGATING, DISPATCHED, PREPARING, READY_FOR_PICKUP,
+                     PICKUP_SCHEDULED, PICKED_UP, IN_TRANSIT,
+                     CANCELLATION_REQUESTED, DISPUTED, ON_HOLD -> {
                     inProgressOrderIds.add(o.getId());
                     pendingReceivables = pendingReceivables.add(oi.getLineTotal());
                 }
-                case DELIVERED -> {
+                case DELIVERED, COMPLETED -> {
                     deliveredOrderIds.add(o.getId());
                     realizedEarnings = realizedEarnings.add(oi.getLineTotal());
                     deliveredQtyKg = deliveredQtyKg.add(toKg(oi.getQuantity(), oi.getUnit()));
                 }
-                case CANCELLED -> cancelledOrderIds.add(o.getId());
+                case CANCELLED, DELIVERY_FAILED -> cancelledOrderIds.add(o.getId());
             }
         }
 

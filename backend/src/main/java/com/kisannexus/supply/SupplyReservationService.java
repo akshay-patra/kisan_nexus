@@ -30,7 +30,7 @@ public class SupplyReservationService {
      * Atomically reserves supply quantity using a pessimistic row lock and conditional update check.
      */
     @Transactional
-    @PreAuthorize("hasAnyAuthority('order:create', 'aggregation:manage', 'aggregation:contribute')")
+    @PreAuthorize("hasAnyAuthority('order:create', 'supply:update:own', 'aggregation:manage', 'aggregation:contribute')")
     public SupplyListing reserveSupply(Long supplyListingId, BigDecimal requestedQuantity, QuantityUnit requestedUnit) {
         if (requestedQuantity == null || requestedQuantity.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Requested reservation quantity must be positive");

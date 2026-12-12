@@ -46,6 +46,15 @@ public class Notification {
     @Column(name = "payload_json", columnDefinition = "TEXT")
     private String payloadJson;
 
+    @Column(name = "category", nullable = false, length = 40)
+    private String category = "SYSTEM";
+
+    @Column(name = "related_route", length = 255)
+    private String relatedRoute;
+
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
     @Column(name = "read_at")
     private Instant readAt;
 
@@ -148,4 +157,11 @@ public class Notification {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
+    public String getRelatedRoute() { return relatedRoute; }
+    public void setRelatedRoute(String relatedRoute) { this.relatedRoute = relatedRoute; }
+    public Instant getArchivedAt() { return archivedAt; }
+    public void setArchivedAt(Instant archivedAt) { this.archivedAt = archivedAt; }
 }

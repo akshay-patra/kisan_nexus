@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import GeneralSettingsModule from "./GeneralSettingsModule";
 
 export default function FarmerSettingsPage() {
-  return <PlannedModuleView moduleKey="settings" stage={9} />;
+  return <GeneralSettingsModule />;
 }

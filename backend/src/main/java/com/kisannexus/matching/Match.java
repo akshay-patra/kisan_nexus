@@ -2,6 +2,7 @@ package com.kisannexus.matching;
 
 import com.kisannexus.aggregation.Aggregation;
 import com.kisannexus.common.enums.MatchStatus;
+import com.kisannexus.common.enums.MatchTier;
 import com.kisannexus.common.enums.QuantityUnit;
 import com.kisannexus.requirements.BuyerRequirement;
 import com.kisannexus.supply.SupplyListing;
@@ -66,17 +67,40 @@ public class Match {
     @Column(length = 1000)
     private String explanation;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "match_tier", length = 30)
+    private MatchTier matchTier;
+
+    @Column(name = "missing_fields_json", columnDefinition = "TEXT")
+    private String missingFieldsJson;
+
+    @Column(name = "recommended_actions_json", columnDefinition = "TEXT")
+    private String recommendedActionsJson;
+
+    @Column(name = "criteria_weights_json", columnDefinition = "TEXT")
+    private String criteriaWeightsJson;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
     public Match() {
     }
 
     @PrePersist
     protected void onCreate() {
+        Instant now = Instant.now();
         if (generatedAt == null) {
-            generatedAt = Instant.now();
+            generatedAt = now;
         }
+        updatedAt = now;
         if (matchStatus == null) {
             matchStatus = MatchStatus.SUGGESTED;
         }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
     }
 
     public Long getId() {
@@ -169,5 +193,41 @@ public class Match {
 
     public void setExplanation(String explanation) {
         this.explanation = explanation;
+    }
+
+    public MatchTier getMatchTier() {
+        return matchTier;
+    }
+
+    public void setMatchTier(MatchTier matchTier) {
+        this.matchTier = matchTier;
+    }
+
+    public String getMissingFieldsJson() {
+        return missingFieldsJson;
+    }
+
+    public void setMissingFieldsJson(String missingFieldsJson) {
+        this.missingFieldsJson = missingFieldsJson;
+    }
+
+    public String getRecommendedActionsJson() {
+        return recommendedActionsJson;
+    }
+
+    public void setRecommendedActionsJson(String recommendedActionsJson) {
+        this.recommendedActionsJson = recommendedActionsJson;
+    }
+
+    public String getCriteriaWeightsJson() {
+        return criteriaWeightsJson;
+    }
+
+    public void setCriteriaWeightsJson(String criteriaWeightsJson) {
+        this.criteriaWeightsJson = criteriaWeightsJson;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
     }
 }

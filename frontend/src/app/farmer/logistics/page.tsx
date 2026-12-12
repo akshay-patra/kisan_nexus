@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import DeliveryTrackingModule from "./DeliveryTrackingModule";
 
-export default function FarmerLogisticsPage() {
-  return <PlannedModuleView moduleKey="deliveryTracking" stage={7} />;
+export default function FarmerDeliveryTrackingPage() {
+  return <DeliveryTrackingModule />;
 }

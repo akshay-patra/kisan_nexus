@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import MessagesModule from "./MessagesModule";
 
 export default function FarmerMessagesPage() {
-  return <PlannedModuleView moduleKey="messages" stage={9} />;
+  return <MessagesModule />;
 }

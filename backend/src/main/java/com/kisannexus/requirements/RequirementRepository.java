@@ -34,4 +34,15 @@ public interface RequirementRepository extends JpaRepository<BuyerRequirement, L
         ORDER BY r.requiredBy ASC, r.createdAt DESC
         """)
     List<BuyerRequirement> findOpenRequirementsWithProductAndBuyer(@Param("status") RequirementStatus status);
+
+    @Query("""
+        SELECT r
+        FROM BuyerRequirement r
+        JOIN FETCH r.product p
+        JOIN FETCH r.buyer b
+        JOIN FETCH b.roleAccount ra
+        JOIN FETCH ra.user u
+        ORDER BY r.requiredBy ASC, r.createdAt DESC
+        """)
+    List<BuyerRequirement> findAllWithProductAndBuyer();
 }

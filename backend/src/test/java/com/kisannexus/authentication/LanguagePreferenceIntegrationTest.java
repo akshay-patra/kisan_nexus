@@ -95,7 +95,7 @@ class LanguagePreferenceIntegrationTest {
 
     private String extractAccessToken(MvcResult result) throws Exception {
         JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        String token = root.path("accessToken").asText("");
+        String token = root.path("accessToken").asString("");
         assertFalse(token.isBlank(), "Expected accessToken in login response");
         return token;
     }

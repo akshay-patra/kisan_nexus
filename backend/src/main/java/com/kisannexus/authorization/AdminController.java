@@ -2,6 +2,9 @@ package com.kisannexus.authorization;
 
 import com.kisannexus.orders.OrderService;
 import com.kisannexus.security.AuthenticatedPrincipal;
+import com.kisannexus.supply.SupplyStage5Service;
+import com.kisannexus.supply.dto.SupplyStage5Dtos;
+import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -14,14 +17,21 @@ import java.util.List;
 public class AdminController {
 
     private final AdminService adminService;
+    private final SupplyStage5Service supplyStage5Service;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, SupplyStage5Service supplyStage5Service) {
         this.adminService = adminService;
+        this.supplyStage5Service = supplyStage5Service;
     }
 
     @GetMapping("/dashboard")
     public ResponseEntity<AdminService.AdminDashboardSummary> dashboard() {
         return ResponseEntity.ok(adminService.getDashboardSummary());
+    }
+
+    @GetMapping("/overview")
+    public ResponseEntity<AdminService.AdminPlatformOverview> overview() {
+        return ResponseEntity.ok(adminService.getPlatformOverview());
     }
 
     @GetMapping("/users")
@@ -62,5 +72,16 @@ public class AdminController {
     ) {
         adminService.moderateSupplyListing(listingId, request, principal);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/supply/{listingId}/verify")
+    public ResponseEntity<SupplyStage5Dtos.SupplyDetailDto> verifySupplyEvidence(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long listingId,
+            @Valid @RequestBody SupplyStage5Dtos.AdminVerificationDecisionRequest request
+    ) {
+        return ResponseEntity.ok(
+                supplyStage5Service.applyAdminVerificationDecision(principal, listingId, request)
+        );
     }
 }

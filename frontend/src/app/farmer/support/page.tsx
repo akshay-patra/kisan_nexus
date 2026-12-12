@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import SupportTicketsModule from "./SupportTicketsModule";
 
 export default function FarmerSupportPage() {
-  return <PlannedModuleView moduleKey="support" stage={9} />;
+  return <SupportTicketsModule />;
 }

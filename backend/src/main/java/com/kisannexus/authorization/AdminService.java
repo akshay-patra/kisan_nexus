@@ -3,12 +3,17 @@ package com.kisannexus.authorization;
 import com.kisannexus.audit.AuditLog;
 import com.kisannexus.audit.AuditLogRepository;
 import com.kisannexus.authentication.RefreshTokenRepository;
-import com.kisannexus.common.enums.IdentityStatus;
-import com.kisannexus.common.enums.RoleStatus;
-import com.kisannexus.common.enums.SupplyStatus;
-import com.kisannexus.common.enums.UserRole;
+import com.kisannexus.buyers.BuyerRepository;
+import com.kisannexus.common.enums.*;
+import com.kisannexus.communication.SupportTicketRepository;
+import com.kisannexus.farmers.FarmerRepository;
+import com.kisannexus.finance.FinancialDisputeRepository;
+import com.kisannexus.finance.PaymentRepository;
+import com.kisannexus.finance.SettlementRepository;
+import com.kisannexus.fpos.FpoRepository;
 import com.kisannexus.orders.OrderRepository;
 import com.kisannexus.orders.OrderService;
+import com.kisannexus.requirements.RequirementRepository;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import com.kisannexus.supply.SupplyListing;
 import com.kisannexus.supply.SupplyRepository;
@@ -34,6 +39,14 @@ public class AdminService {
     private final OrderService orderService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final AuditLogRepository auditLogRepository;
+    private final FarmerRepository farmerRepository;
+    private final BuyerRepository buyerRepository;
+    private final FpoRepository fpoRepository;
+    private final RequirementRepository requirementRepository;
+    private final PaymentRepository paymentRepository;
+    private final SettlementRepository settlementRepository;
+    private final SupportTicketRepository ticketRepository;
+    private final FinancialDisputeRepository disputeRepository;
 
     public AdminService(
             UserRepository userRepository,
@@ -42,7 +55,15 @@ public class AdminService {
             OrderRepository orderRepository,
             OrderService orderService,
             RefreshTokenRepository refreshTokenRepository,
-            AuditLogRepository auditLogRepository
+            AuditLogRepository auditLogRepository,
+            FarmerRepository farmerRepository,
+            BuyerRepository buyerRepository,
+            FpoRepository fpoRepository,
+            RequirementRepository requirementRepository,
+            PaymentRepository paymentRepository,
+            SettlementRepository settlementRepository,
+            SupportTicketRepository ticketRepository,
+            FinancialDisputeRepository disputeRepository
     ) {
         this.userRepository = userRepository;
         this.roleAccountRepository = roleAccountRepository;
@@ -51,6 +72,31 @@ public class AdminService {
         this.orderService = orderService;
         this.refreshTokenRepository = refreshTokenRepository;
         this.auditLogRepository = auditLogRepository;
+        this.farmerRepository = farmerRepository;
+        this.buyerRepository = buyerRepository;
+        this.fpoRepository = fpoRepository;
+        this.requirementRepository = requirementRepository;
+        this.paymentRepository = paymentRepository;
+        this.settlementRepository = settlementRepository;
+        this.ticketRepository = ticketRepository;
+        this.disputeRepository = disputeRepository;
+    }
+
+    public record AdminPlatformOverview(
+            long totalUsers,
+            long farmersCount,
+            long buyersCount,
+            long fposCount,
+            long activeSupplyListings,
+            long pendingSupplyVerification,
+            long buyerRequirementsCount,
+            long totalOrders,
+            long completedOrders,
+            long totalPayments,
+            long totalSettlements,
+            long openSupportTickets,
+            long openDisputesCount
+    ) {
     }
 
     public record AdminDashboardSummary(
@@ -84,6 +130,36 @@ public class AdminService {
     }
 
     public record ModerateSupplyRequest(SupplyStatus status, String reason) {
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('admin:dashboard:read')")
+    public AdminPlatformOverview getPlatformOverview() {
+        long activeSupply = supplyRepository.findAll().stream()
+                .filter(s -> s.getStatus() == SupplyStatus.AVAILABLE).count();
+        long pendingSupply = supplyRepository.findAll().stream()
+                .filter(s -> s.getStatus() == SupplyStatus.PENDING_VERIFICATION).count();
+        long completedOrders = orderRepository.findAll().stream()
+                .filter(o -> o.getStatus() == OrderStatus.COMPLETED || o.getStatus() == OrderStatus.DELIVERED).count();
+        long openTickets = ticketRepository.findAll().stream()
+                .filter(t -> t.getStatus() != SupportTicketStatus.CLOSED && t.getStatus() != SupportTicketStatus.RESOLVED).count();
+        long openDisputes = disputeRepository.findAll().stream()
+                .filter(d -> d.getStatus() != FinancialDisputeStatus.RESOLVED && d.getStatus() != FinancialDisputeStatus.CLOSED).count();
+        return new AdminPlatformOverview(
+                userRepository.count(),
+                farmerRepository.count(),
+                buyerRepository.count(),
+                fpoRepository.count(),
+                activeSupply,
+                pendingSupply,
+                requirementRepository.count(),
+                orderRepository.count(),
+                completedOrders,
+                paymentRepository.count(),
+                settlementRepository.count(),
+                openTickets,
+                openDisputes
+        );
     }
 
     @Transactional(readOnly = true)

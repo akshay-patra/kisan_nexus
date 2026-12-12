@@ -12,6 +12,7 @@ import com.kisannexus.users.User;
 import jakarta.persistence.*;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * Stores verification document references with explicit FKs per profile/organization type.
@@ -76,17 +77,53 @@ public class VerificationDocument {
     @Column(name = "uploaded_at", nullable = false, updatable = false)
     private Instant uploadedAt;
 
+    @Column(name = "document_name", length = 180)
+    private String documentName;
+
+    @Column(name = "document_category", length = 40)
+    private String documentCategory;
+
+    @Column(name = "original_file_name", length = 255)
+    private String originalFileName;
+
+    @Column(name = "content_type", length = 100)
+    private String contentType;
+
+    @Column(name = "file_size_bytes")
+    private Long fileSizeBytes;
+
+    @Column(name = "expiry_date")
+    private LocalDate expiryDate;
+
+    @Column(name = "farm_id")
+    private Long farmId;
+
+    @Column(name = "replaced_by_id")
+    private Long replacedById;
+
+    @Column(name = "updated_at")
+    private Instant updatedAt;
+
     public VerificationDocument() {
     }
 
     @PrePersist
     protected void onCreate() {
+        Instant now = Instant.now();
         if (uploadedAt == null) {
-            uploadedAt = Instant.now();
+            uploadedAt = now;
+        }
+        if (updatedAt == null) {
+            updatedAt = now;
         }
         if (reviewStatus == null) {
             reviewStatus = VerificationStatus.PENDING;
         }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = Instant.now();
     }
 
     public Long getId() {
@@ -183,5 +220,73 @@ public class VerificationDocument {
 
     public Instant getUploadedAt() {
         return uploadedAt;
+    }
+
+    public String getDocumentName() {
+        return documentName;
+    }
+
+    public void setDocumentName(String documentName) {
+        this.documentName = documentName;
+    }
+
+    public String getDocumentCategory() {
+        return documentCategory;
+    }
+
+    public void setDocumentCategory(String documentCategory) {
+        this.documentCategory = documentCategory;
+    }
+
+    public String getOriginalFileName() {
+        return originalFileName;
+    }
+
+    public void setOriginalFileName(String originalFileName) {
+        this.originalFileName = originalFileName;
+    }
+
+    public String getContentType() {
+        return contentType;
+    }
+
+    public void setContentType(String contentType) {
+        this.contentType = contentType;
+    }
+
+    public Long getFileSizeBytes() {
+        return fileSizeBytes;
+    }
+
+    public void setFileSizeBytes(Long fileSizeBytes) {
+        this.fileSizeBytes = fileSizeBytes;
+    }
+
+    public LocalDate getExpiryDate() {
+        return expiryDate;
+    }
+
+    public void setExpiryDate(LocalDate expiryDate) {
+        this.expiryDate = expiryDate;
+    }
+
+    public Long getFarmId() {
+        return farmId;
+    }
+
+    public void setFarmId(Long farmId) {
+        this.farmId = farmId;
+    }
+
+    public Long getReplacedById() {
+        return replacedById;
+    }
+
+    public void setReplacedById(Long replacedById) {
+        this.replacedById = replacedById;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
     }
 }

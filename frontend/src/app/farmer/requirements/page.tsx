@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import ExploreRequirementsModule from "./ExploreRequirementsModule";
 
 export default function FarmerRequirementsPage() {
-  return <PlannedModuleView moduleKey="requirements" stage={6} />;
+  return <ExploreRequirementsModule />;
 }

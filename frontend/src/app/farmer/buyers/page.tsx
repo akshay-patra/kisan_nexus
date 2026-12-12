@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import DiscoverBuyersModule from "./DiscoverBuyersModule";
 
 export default function FarmerBuyersPage() {
-  return <PlannedModuleView moduleKey="buyers" stage={6} />;
+  return <DiscoverBuyersModule />;
 }

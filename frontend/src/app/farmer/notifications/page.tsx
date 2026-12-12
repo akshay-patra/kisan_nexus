@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import NotificationsCenterModule from "./NotificationsCenterModule";
 
 export default function FarmerNotificationsPage() {
-  return <PlannedModuleView moduleKey="notifications" stage={9} />;
+  return <NotificationsCenterModule />;
 }

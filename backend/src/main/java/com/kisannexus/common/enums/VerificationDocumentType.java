@@ -4,9 +4,12 @@ public enum VerificationDocumentType {
     AADHAAR,
     PAN,
     LAND_RECORD,
+    FARM_DOCUMENT,
+    LEASE_AGREEMENT,
     FPO_REGISTRATION_CERT,
     GST_CERT,
     FSSAI_LICENSE,
     BANK_PROOF,
+    CERTIFICATE,
     OTHER
 }

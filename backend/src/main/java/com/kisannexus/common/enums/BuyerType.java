@@ -6,5 +6,9 @@ public enum BuyerType {
     BULK,
     PROCESSOR,
     EXPORTER,
-    INSTITUTIONAL
+    INSTITUTIONAL,
+    GROCERY,
+    RESTAURANT_HOTEL,
+    TRADER,
+    FPO_ORG
 }

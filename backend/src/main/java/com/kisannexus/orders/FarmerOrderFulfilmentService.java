@@ -1,0 +1,773 @@
+package com.kisannexus.orders;
+
+import com.kisannexus.audit.AuditLog;
+import com.kisannexus.audit.AuditLogRepository;
+import com.kisannexus.authorization.DomainIdentityResolver;
+import com.kisannexus.buyers.Buyer;
+import com.kisannexus.common.enums.*;
+import com.kisannexus.common.storage.PrivateStorageService;
+import com.kisannexus.farmers.Farmer;
+import com.kisannexus.farmers.dto.FarmerStage7Dtos.*;
+import com.kisannexus.logistics.Shipment;
+import com.kisannexus.logistics.ShipmentEvent;
+import com.kisannexus.logistics.ShipmentEventRepository;
+import com.kisannexus.logistics.ShipmentRepository;
+import com.kisannexus.notifications.Notification;
+import com.kisannexus.notifications.NotificationRepository;
+import com.kisannexus.security.AuthenticatedPrincipal;
+import com.kisannexus.users.User;
+import com.kisannexus.users.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.*;
+
+@Service
+public class FarmerOrderFulfilmentService {
+
+    private final DomainIdentityResolver domainIdentityResolver;
+    private final OrderRepository orderRepository;
+    private final OrderStatusHistoryRepository statusHistoryRepository;
+    private final OrderPreparationRepository preparationRepository;
+    private final ShipmentRepository shipmentRepository;
+    private final ShipmentEventRepository shipmentEventRepository;
+    private final OrderIssueRepository issueRepository;
+    private final OrderIssueEventRepository issueEventRepository;
+    private final OfferHistoryRepository offerHistoryRepository;
+    private final OrderStateTransitionService transitionService;
+    private final PrivateStorageService storageService;
+    private final NotificationRepository notificationRepository;
+    private final UserRepository userRepository;
+    private final AuditLogRepository auditLogRepository;
+
+    public FarmerOrderFulfilmentService(
+            DomainIdentityResolver domainIdentityResolver,
+            OrderRepository orderRepository,
+            OrderStatusHistoryRepository statusHistoryRepository,
+            OrderPreparationRepository preparationRepository,
+            ShipmentRepository shipmentRepository,
+            ShipmentEventRepository shipmentEventRepository,
+            OrderIssueRepository issueRepository,
+            OrderIssueEventRepository issueEventRepository,
+            OfferHistoryRepository offerHistoryRepository,
+            OrderStateTransitionService transitionService,
+            PrivateStorageService storageService,
+            NotificationRepository notificationRepository,
+            UserRepository userRepository,
+            AuditLogRepository auditLogRepository
+    ) {
+        this.domainIdentityResolver = domainIdentityResolver;
+        this.orderRepository = orderRepository;
+        this.statusHistoryRepository = statusHistoryRepository;
+        this.preparationRepository = preparationRepository;
+        this.shipmentRepository = shipmentRepository;
+        this.shipmentEventRepository = shipmentEventRepository;
+        this.issueRepository = issueRepository;
+        this.issueEventRepository = issueEventRepository;
+        this.offerHistoryRepository = offerHistoryRepository;
+        this.transitionService = transitionService;
+        this.storageService = storageService;
+        this.notificationRepository = notificationRepository;
+        this.userRepository = userRepository;
+        this.auditLogRepository = auditLogRepository;
+    }
+
+    // -------------------------------------------------------------------------
+    // Orders Overview & Detail (Shared Order Record for Farmer & Buyer)
+    // -------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('order:read:own')")
+    public OrdersDashboardResponse getFarmerOrdersDashboard(AuthenticatedPrincipal principal) {
+        Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
+        List<Order> orders = orderRepository.findDistinctByFarmerRoleAccountId(farmer.getRoleAccount().getId());
+        orders.sort(Comparator.comparing((Order o) -> o.getPlacedAt()).reversed());
+        return buildDashboard(orders);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('order:read:own')")
+    public OrdersDashboardResponse getBuyerOrdersDashboard(AuthenticatedPrincipal principal) {
+        Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
+        List<Order> orders = orderRepository.findByBuyerRoleAccountId(buyer.getRoleAccount().getId());
+        orders.sort(Comparator.comparing((Order o) -> o.getPlacedAt()).reversed());
+        return buildDashboard(orders);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('order:read:own')")
+    public OrderDetailDto getOrderDetailForFarmer(AuthenticatedPrincipal principal, Long orderId) {
+        Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
+        Order order = requireFarmerOrder(orderId, farmer);
+        return toOrderDetailDto(order);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('order:read:own')")
+    public OrderDetailDto getOrderDetailForBuyer(AuthenticatedPrincipal principal, Long orderId) {
+        Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
+        Order order = orderRepository.findByIdAndBuyerRoleAccountId(orderId, buyer.getRoleAccount().getId())
+                .orElseThrow(() -> new AccessDeniedException("Order is not accessible"));
+        return toOrderDetailDto(order);
+    }
+
+    // -------------------------------------------------------------------------
+    // Order Preparation (Farmer)
+    // -------------------------------------------------------------------------
+
+    @Transactional
+    @PreAuthorize("hasAuthority('order:status:farmer')")
+    public OrderDetailDto updateOrderPreparation(
+            AuthenticatedPrincipal principal,
+            Long orderId,
+            UpdatePreparationRequest request
+    ) {
+        Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
+        final Order initialOrder = requireFarmerOrder(orderId, farmer);
+        Order order = initialOrder;
+
+        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.COMPLETED) {
+            throw new IllegalStateException("Cannot update preparation for a cancelled or completed order");
+        }
+
+        BigDecimal confirmedQty = order.getItems().stream()
+                .map(item -> item.getQuantity())
+                .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
+        if (request.preparedQuantity().compareTo(confirmedQty) > 0) {
+            throw new IllegalArgumentException("Prepared quantity (" + request.preparedQuantity()
+                    + ") cannot exceed confirmed order quantity (" + confirmedQty + ")");
+        }
+
+        OrderPreparation prep = preparationRepository.findByOrderIdAndFarmerId(order.getId(), farmer.getId())
+                .orElseGet(() -> {
+                    OrderPreparation p = new OrderPreparation();
+                    p.setOrder(initialOrder);
+                    p.setFarmer(farmer);
+                    p.setUnit(initialOrder.getItems().get(0).getUnit());
+                    return p;
+                });
+
+        prep.setPreparedQuantity(request.preparedQuantity());
+        prep.setQualityGradeConfirmed(request.qualityGradeConfirmed());
+        prep.setPackagingNotes(trimToNull(request.packagingNotes()));
+        prep.setPreparationStatus(request.preparationStatus());
+        prep.setRemarks(trimToNull(request.remarks()));
+        if (request.preparationStatus() == PreparationStatus.READY && prep.getReadyAt() == null) {
+            prep.setReadyAt(Instant.now());
+        }
+        preparationRepository.save(prep);
+
+        User actor = userRepository.findById(principal.userId()).orElseThrow();
+        if (request.preparationStatus() == PreparationStatus.IN_PROGRESS && order.getStatus() == OrderStatus.CONFIRMED) {
+            transitionService.transition(order, OrderStatus.PREPARING, actor, UserRole.FARMER,
+                    "Produce preparation started (" + request.preparedQuantity() + " " + prep.getUnit() + ")");
+        } else if (request.preparationStatus() == PreparationStatus.READY
+                && (order.getStatus() == OrderStatus.CONFIRMED || order.getStatus() == OrderStatus.PREPARING)) {
+            if (order.getStatus() == OrderStatus.CONFIRMED) {
+                order = transitionService.transition(order, OrderStatus.PREPARING, actor, UserRole.FARMER, "Preparation started");
+            }
+            order = transitionService.transition(order, OrderStatus.READY_FOR_PICKUP, actor, UserRole.FARMER,
+                    "Order prepared and marked ready for pickup (" + request.preparedQuantity() + " " + prep.getUnit() + ")");
+        }
+
+        recordAudit(actor, "ORDER_PREPARATION_UPDATED", "ORDER", order.getId());
+        return toOrderDetailDto(order);
+    }
+
+    // -------------------------------------------------------------------------
+    // Pickup Scheduling & Delivery Tracking / Confirmation
+    // -------------------------------------------------------------------------
+
+    @Transactional
+    @PreAuthorize("hasAnyAuthority('order:status:farmer', 'order:create')")
+    public OrderDetailDto schedulePickup(
+            AuthenticatedPrincipal principal,
+            Long orderId,
+            SchedulePickupRequest request
+    ) {
+        User actor = userRepository.findById(principal.userId()).orElseThrow();
+        UserRole role = UserRole.valueOf(principal.activeRole());
+        final Order initialOrder = requireParticipantOrder(orderId, principal, role);
+        Order order = initialOrder;
+
+        if (order.getStatus() == OrderStatus.CANCELLED
+                || order.getStatus() == OrderStatus.COMPLETED
+                || order.getStatus() == OrderStatus.DELIVERED) {
+            throw new IllegalStateException("Cannot schedule pickup for order in status " + order.getStatus());
+        }
+
+        Shipment shipment = shipmentRepository.findByOrderId(order.getId()).stream().findFirst()
+                .orElseGet(() -> {
+                    Shipment s = new Shipment();
+                    s.setOrder(initialOrder);
+                    s.setOrigin("Farmer location");
+                    s.setDestination(initialOrder.getDeliveryAddressSnapshot());
+                    s.setTrackingReference("TRK-" + initialOrder.getOrderNumber());
+                    return s;
+                });
+
+        boolean isReschedule = shipment.getPlannedPickupAt() != null;
+        if (isReschedule) {
+            shipment.setRescheduleCount((shipment.getRescheduleCount() != null ? shipment.getRescheduleCount() : 0) + 1);
+        }
+        shipment.setPlannedPickupAt(request.plannedPickupAt());
+        shipment.setPickupWindow(request.pickupWindow().trim());
+        shipment.setCollectionCentre(trimToNull(request.collectionCentre()));
+        shipment.setPickupInstructions(trimToNull(request.pickupInstructions()));
+        shipment.setCarrierName(trimToNull(request.carrierName()));
+        shipment.setVehicleType(trimToNull(request.vehicleType()));
+        shipment.setVehicleNumber(trimToNull(request.vehicleNumber()));
+        shipment.setEstimatedDeliveryAt(request.estimatedDeliveryAt());
+        shipment.setShipmentStatus(ShipmentStatus.PICKUP_SCHEDULED);
+        shipment = shipmentRepository.save(shipment);
+
+        ShipmentEvent ev = new ShipmentEvent();
+        ev.setShipment(shipment);
+        ev.setEventType(ShipmentEventType.PICKUP_STARTED);
+        ev.setLocationText(shipment.getCollectionCentre() != null ? shipment.getCollectionCentre() : shipment.getOrigin());
+        ev.setDescription((isReschedule ? "Pickup rescheduled: " : "Pickup scheduled: ") + shipment.getPickupWindow());
+        ev.setCreatedByUser(actor);
+        shipmentEventRepository.save(ev);
+
+        if (role == UserRole.FARMER
+                && (order.getStatus() == OrderStatus.CONFIRMED
+                || order.getStatus() == OrderStatus.PREPARING
+                || order.getStatus() == OrderStatus.READY_FOR_PICKUP)) {
+            if (order.getStatus() == OrderStatus.CONFIRMED) {
+                order = transitionService.transition(order, OrderStatus.PREPARING, actor, UserRole.FARMER, "Preparing for pickup");
+            }
+            if (order.getStatus() == OrderStatus.PREPARING) {
+                order = transitionService.transition(order, OrderStatus.READY_FOR_PICKUP, actor, UserRole.FARMER, "Ready for pickup");
+            }
+            order = transitionService.transition(order, OrderStatus.PICKUP_SCHEDULED, actor, UserRole.FARMER,
+                    "Pickup scheduled for " + shipment.getPickupWindow());
+        } else {
+            notifyCounterparty(order, role, "PICKUP_SCHEDULED",
+                    "Pickup scheduled for " + order.getOrderNumber(),
+                    "Window: " + shipment.getPickupWindow());
+        }
+
+        recordAudit(actor, isReschedule ? "PICKUP_RESCHEDULED" : "PICKUP_SCHEDULED", "ORDER", order.getId());
+        return toOrderDetailDto(order);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAuthority('order:status:farmer')")
+    public OrderDetailDto recordDeliveryMilestone(
+            AuthenticatedPrincipal principal,
+            Long orderId,
+            DeliveryMilestoneRequest request,
+            MultipartFile proofFile
+    ) {
+        Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
+        Order order = requireFarmerOrder(orderId, farmer);
+        User actor = userRepository.findById(principal.userId()).orElseThrow();
+
+        Shipment shipment = shipmentRepository.findByOrderId(order.getId()).stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("Shipment record missing for order"));
+
+        Instant now = Instant.now();
+        if (proofFile != null && !proofFile.isEmpty()) {
+            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedImage(proofFile, "delivery-proofs");
+            shipment.setDeliveryProofStorageKey(stored.storageKey());
+            shipment.setDeliveryProofContentType(stored.contentType());
+        }
+
+        if (request.deliveryRemarks() != null && !request.deliveryRemarks().isBlank()) {
+            shipment.setDeliveryRemarks(request.deliveryRemarks().trim());
+        }
+
+        BigDecimal confirmedQty = order.getItems().stream()
+                .map(item -> item.getQuantity())
+                .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
+
+        if (request.deliveredQuantity() != null) {
+            if (request.deliveredQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Delivered quantity must be positive");
+            }
+            shipment.setDeliveredQuantity(request.deliveredQuantity());
+            shipment.setQuantityDiscrepancy(confirmedQty.subtract(request.deliveredQuantity()));
+        }
+
+        switch (request.eventType()) {
+            case PICKED_UP -> {
+                shipment.setActualPickupAt(now);
+                shipment.setShipmentStatus(ShipmentStatus.IN_TRANSIT);
+                if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED || order.getStatus() == OrderStatus.READY_FOR_PICKUP) {
+                    order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER,
+                            "Produce picked up");
+                }
+            }
+            case IN_TRANSIT, ARRIVED_HUB, OUT_FOR_DELIVERY -> {
+                shipment.setShipmentStatus(ShipmentStatus.IN_TRANSIT);
+                if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED) {
+                    order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER, "Picked up");
+                }
+                if (order.getStatus() == OrderStatus.PICKED_UP) {
+                    order = transitionService.transition(order, OrderStatus.IN_TRANSIT, actor, UserRole.FARMER,
+                            "Dispatched and in transit");
+                }
+            }
+            case DELIVERED -> {
+                shipment.setDeliveredAt(now);
+                shipment.setShipmentStatus(ShipmentStatus.DELIVERED);
+                if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED) {
+                    order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER, "Picked up");
+                }
+                if (order.getStatus() == OrderStatus.PICKED_UP) {
+                    order = transitionService.transition(order, OrderStatus.IN_TRANSIT, actor, UserRole.FARMER, "In transit");
+                }
+                if (order.getStatus() == OrderStatus.IN_TRANSIT || order.getStatus() == OrderStatus.DISPATCHED) {
+                    order = transitionService.transition(order, OrderStatus.DELIVERED, actor, UserRole.FARMER,
+                            "Delivered — awaiting buyer confirmation");
+                }
+            }
+            case DELAY_REPORTED -> shipment.setShipmentStatus(ShipmentStatus.DELAYED);
+            case CANCELLED -> shipment.setShipmentStatus(ShipmentStatus.CANCELLED);
+            case CREATED, PICKUP_STARTED -> {
+            }
+        }
+        shipment = shipmentRepository.save(shipment);
+
+        ShipmentEvent ev = new ShipmentEvent();
+        ev.setShipment(shipment);
+        ev.setEventType(request.eventType());
+        ev.setLocationText(trimToNull(request.locationText()) != null ? trimToNull(request.locationText()) : shipment.getOrigin());
+        ev.setDescription(trimToNull(request.description()) != null ? trimToNull(request.description()) : request.eventType().name());
+        ev.setCreatedByUser(actor);
+        shipmentEventRepository.save(ev);
+
+        recordAudit(actor, "DELIVERY_MILESTONE_" + request.eventType().name(), "ORDER", order.getId());
+        return toOrderDetailDto(order);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('BUYER')")
+    public OrderDetailDto buyerConfirmDeliveryReceipt(
+            AuthenticatedPrincipal principal,
+            Long orderId,
+            ConfirmDeliveryReceiptRequest request
+    ) {
+        Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
+        Order order = orderRepository.findByIdAndBuyerRoleAccountId(orderId, buyer.getRoleAccount().getId())
+                .orElseThrow(() -> new AccessDeniedException("Order is not accessible"));
+
+        if (order.getStatus() != OrderStatus.DELIVERED && order.getStatus() != OrderStatus.IN_TRANSIT) {
+            throw new IllegalStateException("Order must be IN_TRANSIT or DELIVERED before buyer confirmation");
+        }
+
+        User buyerUser = userRepository.findById(principal.userId()).orElseThrow();
+        Shipment shipment = shipmentRepository.findByOrderId(order.getId()).stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("Shipment record missing"));
+
+        BigDecimal confirmedQty = order.getItems().stream()
+                .map(item -> item.getQuantity())
+                .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
+        Instant now = Instant.now();
+
+        shipment.setDeliveredQuantity(request.deliveredQuantity());
+        shipment.setQuantityDiscrepancy(confirmedQty.subtract(request.deliveredQuantity()));
+        if (trimToNull(request.deliveryRemarks()) != null) {
+            shipment.setDeliveryRemarks(trimToNull(request.deliveryRemarks()));
+        }
+        shipment.setDeliveredAt(shipment.getDeliveredAt() != null ? shipment.getDeliveredAt() : now);
+        shipment.setShipmentStatus(ShipmentStatus.DELIVERED);
+        shipment.setReceiverConfirmedByUser(buyerUser);
+        shipment.setReceiverConfirmedAt(now);
+        shipmentRepository.save(shipment);
+
+        if (order.getStatus() == OrderStatus.IN_TRANSIT) {
+            order = transitionService.transition(order, OrderStatus.DELIVERED, buyerUser, UserRole.BUYER,
+                    "Delivered per buyer confirmation");
+        }
+        order = transitionService.transition(order, OrderStatus.COMPLETED, buyerUser, UserRole.BUYER,
+                "Buyer confirmed receipt of " + request.deliveredQuantity() + " " + order.getItems().get(0).getUnit());
+
+        recordAudit(buyerUser, "BUYER_CONFIRMED_RECEIPT", "ORDER", order.getId());
+        return toOrderDetailDto(order);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAnyAuthority('order:status:farmer', 'order:cancel:own')")
+    public OrderDetailDto transitionOrderStatus(
+            AuthenticatedPrincipal principal,
+            Long orderId,
+            OrderStatusUpdateRequest request
+    ) {
+        UserRole role = UserRole.valueOf(principal.activeRole());
+        Order order = requireParticipantOrder(orderId, principal, role);
+        User actor = userRepository.findById(principal.userId()).orElseThrow();
+        order = transitionService.transition(order, request.nextStatus(), actor, role, request.note());
+        return toOrderDetailDto(order);
+    }
+
+    // -------------------------------------------------------------------------
+    // Order Issues & Disputes
+    // -------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('order:read:own')")
+    public List<OrderIssueDto> listFarmerIssues(AuthenticatedPrincipal principal) {
+        Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
+        return issueRepository.findByFarmerIdWithDetails(farmer.getId()).stream()
+                .map(this::toIssueDto)
+                .toList();
+    }
+
+    @Transactional
+    @PreAuthorize("hasAuthority('order:read:own')")
+    public OrderIssueDto reportIssue(
+            AuthenticatedPrincipal principal,
+            Long orderId,
+            CreateOrderIssueRequest request,
+            MultipartFile evidenceFile
+    ) {
+        UserRole role = UserRole.valueOf(principal.activeRole());
+        Order order = requireParticipantOrder(orderId, principal, role);
+        User actor = userRepository.findById(principal.userId()).orElseThrow();
+
+        OrderIssue issue = new OrderIssue();
+        issue.setOrder(order);
+        issue.setReportedByUser(actor);
+        issue.setReportedByRole(role.name());
+        issue.setCategory(request.category());
+        issue.setDescription(request.description().trim());
+        issue.setStatus(OrderIssueStatus.SUBMITTED);
+
+        if (evidenceFile != null && !evidenceFile.isEmpty()) {
+            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedImage(evidenceFile, "order-issues");
+            issue.setEvidenceStorageKey(stored.storageKey());
+            issue.setEvidenceContentType(stored.contentType());
+        }
+        issue = issueRepository.save(issue);
+
+        OrderIssueEvent ev = new OrderIssueEvent();
+        ev.setIssue(issue);
+        ev.setActorUser(actor);
+        ev.setActorRole(role.name());
+        ev.setStatus(OrderIssueStatus.SUBMITTED);
+        ev.setNote(request.description().trim());
+        issueEventRepository.save(ev);
+
+        notifyCounterparty(order, role, "ORDER_ISSUE_REPORTED",
+                "Issue reported on order " + order.getOrderNumber(),
+                request.category().name() + ": " + request.description().trim());
+
+        recordAudit(actor, "ORDER_ISSUE_REPORTED", "ORDER_ISSUE", issue.getId());
+        return toIssueDto(issue);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAnyAuthority('order:read:own', 'admin:orders:manage')")
+    public OrderIssueDto updateOrResolveIssue(
+            AuthenticatedPrincipal principal,
+            Long issueId,
+            ResolveOrderIssueRequest request
+    ) {
+        OrderIssue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new IllegalArgumentException("Order issue not found"));
+        UserRole role = UserRole.valueOf(principal.activeRole());
+        if (role != UserRole.ADMIN) {
+            requireParticipantOrder(issue.getOrder().getId(), principal, role);
+            // Prevent one party from resolving/closing their own dispute independently
+            if (Objects.equals(issue.getReportedByUser().getId(), principal.userId())
+                    && (request.status() == OrderIssueStatus.RESOLVED
+                    || request.status() == OrderIssueStatus.REJECTED
+                    || request.status() == OrderIssueStatus.CLOSED)) {
+                throw new AccessDeniedException("Reporting party cannot resolve their own order dispute independently");
+            }
+        }
+
+        User actor = userRepository.findById(principal.userId()).orElseThrow();
+        issue.setStatus(request.status());
+        issue.setResolutionRemarks(request.resolutionRemarks().trim());
+        if (request.status() == OrderIssueStatus.RESOLVED || request.status() == OrderIssueStatus.CLOSED) {
+            issue.setResolvedByUser(actor);
+            issue.setResolvedAt(Instant.now());
+        }
+        issue = issueRepository.save(issue);
+
+        OrderIssueEvent ev = new OrderIssueEvent();
+        ev.setIssue(issue);
+        ev.setActorUser(actor);
+        ev.setActorRole(role.name());
+        ev.setStatus(request.status());
+        ev.setNote(request.resolutionRemarks().trim());
+        issueEventRepository.save(ev);
+
+        recordAudit(actor, "ORDER_ISSUE_" + request.status().name(), "ORDER_ISSUE", issue.getId());
+        return toIssueDto(issue);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('order:read:own')")
+    public PrivateStorageService.StoredHashedFileResult loadDeliveryProof(AuthenticatedPrincipal principal, Long orderId) {
+        UserRole role = UserRole.valueOf(principal.activeRole());
+        Order order = requireParticipantOrder(orderId, principal, role);
+        Shipment shipment = shipmentRepository.findByOrderId(order.getId()).stream().findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Shipment not found"));
+        if (shipment.getDeliveryProofStorageKey() == null) {
+            throw new IllegalArgumentException("Delivery proof not uploaded");
+        }
+        return new PrivateStorageService.StoredHashedFileResult(
+                shipment.getDeliveryProofStorageKey(),
+                "delivery-proof",
+                shipment.getDeliveryProofContentType(),
+                0L,
+                ""
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    private OrdersDashboardResponse buildDashboard(List<Order> orders) {
+        int pending = 0, confirmed = 0, preparing = 0, pickupSched = 0, inTransit = 0, delivered = 0, completed = 0, cancelled = 0;
+        List<OrderDetailDto> dtos = new ArrayList<>();
+        for (Order o : orders) {
+            switch (o.getStatus()) {
+                case PENDING -> pending++;
+                case CONFIRMED -> confirmed++;
+                case PREPARING, READY_FOR_PICKUP, AGGREGATING -> preparing++;
+                case PICKUP_SCHEDULED -> pickupSched++;
+                case PICKED_UP, DISPATCHED, IN_TRANSIT -> inTransit++;
+                case DELIVERED -> delivered++;
+                case COMPLETED -> completed++;
+                case CANCELLED -> cancelled++;
+                case CANCELLATION_REQUESTED, DELIVERY_FAILED, DISPUTED, ON_HOLD -> {
+                }
+            }
+            dtos.add(toOrderDetailDto(o));
+        }
+        return new OrdersDashboardResponse(
+                new OrdersOverviewSummaryDto(orders.size(), pending, confirmed, preparing,
+                        pickupSched, inTransit, delivered, completed, cancelled),
+                dtos
+        );
+    }
+
+    public OrderDetailDto toOrderDetailDto(Order o) {
+        List<OrderItemDto> itemDtos = o.getItems().stream().map(i -> new OrderItemDto(
+                i.getId(),
+                i.getSupplyListing() != null ? i.getSupplyListing().getId() : null,
+                i.getProductNameSnapshot(),
+                i.getQualityGradeSnapshot(),
+                i.getQuantity(),
+                i.getUnit(),
+                i.getUnitPrice(),
+                i.getLineTotal()
+        )).toList();
+
+        List<OrderStatusHistoryDto> timeline = statusHistoryRepository
+                .findByOrderIdOrderByChangedAtAsc(o.getId()).stream()
+                .map(h -> new OrderStatusHistoryDto(
+                        h.getId(),
+                        h.getPreviousStatus(),
+                        h.getNewStatus(),
+                        h.getChangedByUser() != null ? h.getChangedByUser().getFullName() : "System",
+                        h.getNote(),
+                        h.getChangedAt()
+                )).toList();
+
+        BigDecimal confirmedQty = o.getItems().stream()
+                .map(item -> item.getQuantity())
+                .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
+
+        OrderPreparationDto prepDto = preparationRepository.findByOrderId(o.getId()).stream().findFirst()
+                .map(p -> new OrderPreparationDto(
+                        p.getId(),
+                        o.getId(),
+                        confirmedQty,
+                        p.getPreparedQuantity(),
+                        p.getUnit(),
+                        p.getQualityGradeConfirmed(),
+                        p.getPackagingNotes(),
+                        p.getPreparationStatus(),
+                        p.getRemarks(),
+                        p.getReadyAt(),
+                        p.getUpdatedAt()
+                )).orElse(null);
+
+        ShipmentDto shipDto = shipmentRepository.findByOrderId(o.getId()).stream().findFirst()
+                .map(s -> new ShipmentDto(
+                        s.getId(),
+                        o.getId(),
+                        s.getTrackingReference(),
+                        s.getShipmentStatus(),
+                        s.getOrigin(),
+                        s.getDestination(),
+                        s.getCollectionCentre(),
+                        s.getPickupWindow(),
+                        s.getPickupInstructions(),
+                        s.getCarrierName(),
+                        s.getVehicleType(),
+                        s.getVehicleNumber(),
+                        s.getPlannedPickupAt(),
+                        s.getActualPickupAt(),
+                        s.getEstimatedDeliveryAt(),
+                        s.getDeliveredAt(),
+                        s.getRescheduleCount(),
+                        s.getDeliveredQuantity(),
+                        s.getQuantityDiscrepancy(),
+                        s.getDeliveryRemarks(),
+                        s.getDeliveryProofStorageKey() != null,
+                        s.getReceiverConfirmedAt(),
+                        shipmentEventRepository.findByShipmentIdOrderByEventTimeAsc(s.getId()).stream()
+                                .map(e -> new ShipmentEventDto(
+                                        e.getId(),
+                                        e.getEventType(),
+                                        e.getEventTime(),
+                                        e.getLocationText(),
+                                        e.getDescription(),
+                                        e.getCreatedByUser() != null ? e.getCreatedByUser().getFullName() : "System"
+                                )).toList()
+                )).orElse(null);
+
+        List<OrderIssueDto> issueDtos = issueRepository.findByOrderIdWithDetails(o.getId()).stream()
+                .map(this::toIssueDto)
+                .toList();
+
+        List<OfferHistoryEventDto> negHistory = o.getSourceOfferId() != null
+                ? offerHistoryRepository.findByOfferIdWithActorOrderByCreatedAtAsc(o.getSourceOfferId()).stream()
+                .map(h -> new OfferHistoryEventDto(
+                        h.getId(),
+                        h.getActorRole(),
+                        h.getActorUser() != null ? h.getActorUser().getFullName() : "System",
+                        h.getEventType(),
+                        h.getProposedPricePerUnit(),
+                        h.getProposedQuantity(),
+                        h.getUnit(),
+                        h.getDeliveryTerms(),
+                        h.getMessage(),
+                        h.getCreatedAt()
+                )).toList()
+                : List.of();
+
+        Buyer b = o.getBuyer();
+        String buyerName = b.getOrganizationName() != null && !b.getOrganizationName().isBlank()
+                ? b.getOrganizationName().trim() : b.getName();
+
+        return new OrderDetailDto(
+                o.getId(),
+                o.getOrderNumber(),
+                b.getId(),
+                buyerName,
+                b.getBuyerType(),
+                o.getSourceOfferId(),
+                o.getRequirement() != null ? o.getRequirement().getId() : null,
+                o.getStatus(),
+                o.getSubtotal(),
+                o.getLogisticsFee(),
+                o.getTotalAmount(),
+                o.getCurrency(),
+                o.getDeliveryAddressSnapshot(),
+                o.getDeliveryTerms(),
+                o.getPaymentTerms(),
+                o.getPaymentStatus(),
+                o.getExpectedPickupOrDeliveryDate(),
+                o.getPlacedAt(),
+                o.getConfirmedAt(),
+                o.getDeliveredAt(),
+                o.getCompletedAt(),
+                o.getCancelledAt(),
+                itemDtos,
+                timeline,
+                prepDto,
+                shipDto,
+                issueDtos,
+                negHistory
+        );
+    }
+
+    private OrderIssueDto toIssueDto(OrderIssue i) {
+        List<OrderIssueEventDto> events = issueEventRepository
+                .findByIssueIdWithActorOrderByCreatedAtAsc(i.getId()).stream()
+                .map(e -> new OrderIssueEventDto(
+                        e.getId(),
+                        e.getActorRole(),
+                        e.getActorUser() != null ? e.getActorUser().getFullName() : "System",
+                        e.getStatus(),
+                        e.getNote(),
+                        e.getCreatedAt()
+                )).toList();
+
+        return new OrderIssueDto(
+                i.getId(),
+                i.getOrder().getId(),
+                i.getOrder().getOrderNumber(),
+                i.getReportedByRole(),
+                i.getReportedByUser().getFullName(),
+                i.getCategory(),
+                i.getDescription(),
+                i.getEvidenceStorageKey() != null,
+                i.getStatus(),
+                i.getResolutionRemarks(),
+                i.getResolvedAt(),
+                i.getCreatedAt(),
+                i.getUpdatedAt(),
+                events
+        );
+    }
+
+    private Order requireFarmerOrder(Long orderId, Farmer farmer) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        boolean ownsItem = order.getItems().stream()
+                .anyMatch(item -> item.getSupplyListing() != null
+                        && Objects.equals(item.getSupplyListing().getFarmer().getId(), farmer.getId()));
+        if (!ownsItem) {
+            throw new AccessDeniedException("Order is not accessible to current farmer");
+        }
+        return order;
+    }
+
+    private Order requireParticipantOrder(Long orderId, AuthenticatedPrincipal principal, UserRole role) {
+        if (role == UserRole.FARMER) {
+            Farmer f = domainIdentityResolver.requireActiveFarmer(principal);
+            return requireFarmerOrder(orderId, f);
+        }
+        if (role == UserRole.BUYER) {
+            Buyer b = domainIdentityResolver.requireActiveBuyer(principal);
+            return orderRepository.findByIdAndBuyerRoleAccountId(orderId, b.getRoleAccount().getId())
+                    .orElseThrow(() -> new AccessDeniedException("Order is not accessible to current buyer"));
+        }
+        throw new AccessDeniedException("Order access denied");
+    }
+
+    private void notifyCounterparty(Order order, UserRole actorRole, String type, String title, String body) {
+        User recipient = actorRole == UserRole.BUYER
+                ? order.getItems().stream().findFirst().map(i -> i.getSupplyListing().getFarmer().getRoleAccount().getUser()).orElse(null)
+                : order.getBuyer().getRoleAccount().getUser();
+        if (recipient == null) return;
+        Notification n = new Notification();
+        n.setUser(recipient);
+        n.setChannel(NotificationChannel.IN_APP);
+        n.setNotificationType(type);
+        n.setTitle(title);
+        n.setBody(body);
+        n.setPayloadJson("{\"orderId\":" + order.getId() + "}");
+        n.setDeliveryStatus(NotificationDeliveryStatus.SENT);
+        notificationRepository.save(n);
+    }
+
+    private void recordAudit(User actor, String action, String entityType, Long entityId) {
+        AuditLog log = new AuditLog();
+        log.setActorUser(actor);
+        log.setAction(action);
+        log.setEntityType(entityType);
+        log.setEntityId(entityId);
+        auditLogRepository.save(log);
+    }
+
+    private String trimToNull(String v) {
+        if (v == null) return null;
+        String t = v.trim();
+        return t.isEmpty() ? null : t;
+    }
+}

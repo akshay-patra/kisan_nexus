@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import OrderHistoryModule from "./OrderHistoryModule";
 
 export default function FarmerOrderHistoryPage() {
-  return <PlannedModuleView moduleKey="orderHistory" stage={7} />;
+  return <OrderHistoryModule />;
 }

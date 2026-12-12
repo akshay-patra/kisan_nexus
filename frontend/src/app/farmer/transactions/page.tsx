@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import TransactionsModule from "./TransactionsModule";
 
 export default function FarmerTransactionsPage() {
-  return <PlannedModuleView moduleKey="transactions" stage={8} />;
+  return <TransactionsModule />;
 }

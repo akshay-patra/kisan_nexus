@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import SupplyVerificationModule from "./SupplyVerificationModule";
 
-export default function FarmerSupplyVerificationPage() {
-  return <PlannedModuleView moduleKey="supplyVerification" stage={5} />;
+export default function SupplyVerificationPage() {
+  return <SupplyVerificationModule />;
 }

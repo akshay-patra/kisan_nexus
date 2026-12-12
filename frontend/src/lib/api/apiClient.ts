@@ -129,6 +129,52 @@ export class ApiClient {
     return this.requestInternal<T>(path, options, false);
   }
 
+  async requestBlob(
+    path: string,
+    options: ApiRequestOptions = {}
+  ): Promise<{ blob: Blob; contentType: string }> {
+    return this.requestBlobInternal(path, options, false);
+  }
+
+  private async requestBlobInternal(
+    path: string,
+    options: ApiRequestOptions,
+    hasRetried: boolean
+  ): Promise<{ blob: Blob; contentType: string }> {
+    const res = await this.executeFetch(path, {
+      ...options,
+      headers: {
+        Accept: "*/*",
+        ...(options.headers ?? {}),
+      },
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      return {
+        blob,
+        contentType: res.headers.get("content-type") ?? blob.type ?? "application/octet-stream",
+      };
+    }
+
+    const canAttemptRefresh =
+      res.status === 401 &&
+      !hasRetried &&
+      !options.skipAuthRefresh &&
+      !options.bearerToken &&
+      options.requiresAuth !== false &&
+      !shouldSkipRefreshForPath(path);
+
+    if (canAttemptRefresh) {
+      const nextAccessToken = await this.refreshAccessToken();
+      if (nextAccessToken) {
+        return this.requestBlobInternal(path, options, true);
+      }
+    }
+
+    const payload = await this.parseJsonSafely(res);
+    throw normalizeHttpApiError(res.status, payload, res.headers.get("retry-after"));
+  }
+
   private async requestInternal<T>(
     path: string,
     options: ApiRequestOptions,
@@ -198,10 +244,14 @@ export class ApiClient {
       headers["Authorization"] = `Bearer ${bearer}`;
     }
 
-    let serializedBody: string | undefined;
+    let serializedBody: BodyInit | undefined;
     if (options.body !== undefined) {
-      headers["Content-Type"] = "application/json";
-      serializedBody = JSON.stringify(options.body);
+      if (typeof FormData !== "undefined" && options.body instanceof FormData) {
+        serializedBody = options.body;
+      } else {
+        headers["Content-Type"] = "application/json";
+        serializedBody = JSON.stringify(options.body);
+      }
     }
 
     const targetUrl = path.startsWith("http")

@@ -1,178 +1,237 @@
 "use client";
 
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
-  Check,
-  ChevronRight,
-  Clock3,
+  CheckCircle2,
+  Clock,
   Package,
+  RefreshCw,
+  Search,
+  ShoppingBag,
   Truck,
 } from "lucide-react";
-import { useI18n, useTranslations } from "@/i18n/I18nProvider";
+import { useTranslations } from "@/i18n/I18nProvider";
+import {
+  getFarmerOrdersDashboard,
+  type OrderStatus,
+  type OrdersDashboardResponse,
+} from "@/lib/farmerStage7Api";
+import { OrderCard, Stage7KpiCard } from "@/components/farmer/OrdersFulfilmentUi";
 
-const orders = [
-  {
-    id: "KN-2026-00124",
-    product: "Tomato",
-    quantity: "500 kg",
-    buyerKey: "sampleBuyers.bulk",
-    price: "₹24/kg",
-    status: "AGGREGATING",
-  },
-  {
-    id: "KN-2026-00117",
-    product: "Onion",
-    quantity: "400 kg",
-    buyerKey: "sampleBuyers.retail",
-    price: "₹28/kg",
-    status: "DISPATCHED",
-  },
-  {
-    id: "KN-2026-00098",
-    product: "Potato",
-    quantity: "340 kg",
-    buyerKey: "sampleBuyers.wholesale",
-    price: "₹21/kg",
-    status: "DELIVERED",
-  },
-];
-
-const stages = [
+const ACTIVE_STATUSES = new Set<OrderStatus>([
   "PENDING",
   "CONFIRMED",
-  "AGGREGATING",
-  "DISPATCHED",
+  "PREPARING",
+  "READY_FOR_PICKUP",
+  "PICKUP_SCHEDULED",
+  "PICKED_UP",
+  "IN_TRANSIT",
   "DELIVERED",
-];
+  "CANCELLATION_REQUESTED",
+  "DISPUTED",
+  "ON_HOLD",
+]);
+
+const PAGE_SIZE = 6;
 
 export default function FarmerOrders() {
-  const { formatCurrencyUnit, formatQuantity, translateProduce, translateStatus } = useI18n();
-  const t = useTranslations("farmer.orders");
-  const tMatches = useTranslations("farmer.matches");
+  const t = useTranslations();
+  const [data, setData] = useState<OrdersDashboardResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | "ALL">("ALL");
+  const [page, setPage] = useState(1);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await getFarmerOrdersDashboard();
+      setData(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.resolve().then(async () => {
+      if (!cancelled) {
+        await load();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  const activeOrders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (data?.orders ?? []).filter((o) => {
+      if (!ACTIVE_STATUSES.has(o.status)) return false;
+      if (statusFilter !== "ALL" && o.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        o.orderNumber.toLowerCase().includes(q) ||
+        o.buyerDisplayName.toLowerCase().includes(q) ||
+        o.items.some((i) => i.productName.toLowerCase().includes(q))
+      );
+    });
+  }, [data, search, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(activeOrders.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = activeOrders.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
-
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">
-          {t("heading")}
-        </h1>
-
-        <p className="mt-2 text-sm text-slate-500">
-          {t("subtitle")}
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#103D30]">{t("farmer.stage7.orders.title")}</h1>
+          <p className="mt-1 text-sm text-[#5D7067]">{t("farmer.stage7.orders.subtitle")}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/farmer/orders/history"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#D4E6DA] bg-white px-4 py-2 text-sm font-semibold text-[#103D30] hover:bg-[#F4F8F5]"
+          >
+            {t("farmer.portal.items.orderHistory")}
+          </Link>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#087C53] px-4 py-2 text-sm font-semibold text-white hover:bg-[#103D30] disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            {t("farmer.stage7.common.refresh")}
+          </button>
+        </div>
       </div>
 
-      <div className="mt-8 space-y-5">
+      {data && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <Stage7KpiCard
+            label={t("farmer.stage7.orders.kpiTotal")}
+            value={data.summary.totalOrders}
+            icon={<ShoppingBag className="h-4 w-4" />}
+          />
+          <Stage7KpiCard
+            label={t("farmer.stage7.orders.kpiConfirmed")}
+            value={data.summary.confirmed}
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            tone="green"
+          />
+          <Stage7KpiCard
+            label={t("farmer.stage7.orders.kpiPreparing")}
+            value={data.summary.preparing}
+            icon={<Package className="h-4 w-4" />}
+            tone="amber"
+          />
+          <Stage7KpiCard
+            label={t("farmer.stage7.orders.kpiPickup")}
+            value={data.summary.pickupScheduled}
+            icon={<Clock className="h-4 w-4" />}
+          />
+          <Stage7KpiCard
+            label={t("farmer.stage7.orders.kpiInTransit")}
+            value={data.summary.inTransit}
+            icon={<Truck className="h-4 w-4" />}
+          />
+          <Stage7KpiCard
+            label={t("farmer.stage7.orders.kpiDelivered")}
+            value={data.summary.delivered}
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            tone="green"
+          />
+        </div>
+      )}
 
-        {orders.map((order) => {
-          const currentIndex = stages.indexOf(order.status);
-
-          return (
-            <div
-              key={order.id}
-              className="rounded-2xl border border-slate-200 bg-white p-6"
-            >
-
-              <div className="flex flex-col justify-between gap-5 md:flex-row">
-
-                <div className="flex items-start gap-4">
-
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50">
-                    <Package className="h-5 w-5 text-emerald-700" />
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-medium text-slate-400">
-                      {order.id}
-                    </p>
-
-                    <h2 className="mt-1 font-semibold">
-                      {translateProduce(order.product)} · {formatQuantity(order.quantity)}
-                    </h2>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      {tMatches(order.buyerKey)} · {formatCurrencyUnit(order.price)}
-                    </p>
-                  </div>
-
-                </div>
-
-                <span className="inline-flex h-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                  <Truck className="h-3.5 w-3.5" />
-                  {translateStatus(order.status)}
-                </span>
-
-              </div>
-
-              {/* Timeline */}
-              <div className="mt-8 overflow-x-auto">
-                <div className="flex min-w-162.5 items-start">
-
-                  {stages.map((stage, index) => {
-                    const complete = index <= currentIndex;
-                    const current = index === currentIndex;
-
-                    return (
-                      <div
-                        key={stage}
-                        className="relative flex flex-1 flex-col items-center"
-                      >
-
-                        {index !== stages.length - 1 && (
-                          <div
-                            className={`absolute left-1/2 top-4 h-0.5 w-full ${
-                              index < currentIndex
-                                ? "bg-emerald-500"
-                                : "bg-slate-200"
-                            }`}
-                          />
-                        )}
-
-                        <div
-                          className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 ${
-                            complete
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-slate-200 bg-white text-slate-300"
-                          } ${current ? "ring-4 ring-emerald-100" : ""}`}
-                        >
-                          {complete ? (
-                            <Check className="h-4 w-4" />
-                          ) : (
-                            <Clock3 className="h-3.5 w-3.5" />
-                          )}
-                        </div>
-
-                        <p
-                          className={`mt-2 text-[10px] font-semibold ${
-                            complete
-                              ? "text-emerald-700"
-                              : "text-slate-400"
-                          }`}
-                        >
-                          {translateStatus(stage)}
-                        </p>
-
-                      </div>
-                    );
-                  })}
-
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="mt-6 flex items-center gap-1 text-sm font-semibold text-emerald-700"
-              >
-                {t("viewOrderDetails")}
-                <ChevronRight className="h-4 w-4" />
-              </button>
-
-            </div>
-          );
-        })}
-
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E3EFE7] bg-white p-4">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718078]" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder={t("farmer.stage7.common.searchPlaceholder")}
+            className="w-full rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] py-2 pl-9 pr-3 text-sm text-[#17251F] focus:border-[#087C53] focus:outline-none"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as OrderStatus | "ALL");
+            setPage(1);
+          }}
+          className="rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] px-3 py-2 text-sm text-[#17251F] focus:border-[#087C53] focus:outline-none"
+        >
+          <option value="ALL">{t("farmer.stage7.common.allStatuses")}</option>
+          <option value="CONFIRMED">{t("farmer.stage7.orderStatus.CONFIRMED")}</option>
+          <option value="PREPARING">{t("farmer.stage7.orderStatus.PREPARING")}</option>
+          <option value="READY_FOR_PICKUP">{t("farmer.stage7.orderStatus.READY_FOR_PICKUP")}</option>
+          <option value="PICKUP_SCHEDULED">{t("farmer.stage7.orderStatus.PICKUP_SCHEDULED")}</option>
+          <option value="PICKED_UP">{t("farmer.stage7.orderStatus.PICKED_UP")}</option>
+          <option value="IN_TRANSIT">{t("farmer.stage7.orderStatus.IN_TRANSIT")}</option>
+          <option value="DELIVERED">{t("farmer.stage7.orderStatus.DELIVERED")}</option>
+        </select>
       </div>
 
+      {error && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
+
+      {loading && !data ? (
+        <div className="rounded-2xl border border-[#E3EFE7] bg-white p-8 text-center text-sm text-[#5D7067]">
+          {t("farmer.stage7.common.loading")}
+        </div>
+      ) : pageItems.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[#CBE0D2] bg-white p-10 text-center">
+          <ShoppingBag className="mx-auto h-10 w-10 text-[#087C53]/60" />
+          <p className="mt-3 text-sm font-medium text-[#17251F]">
+            {t("farmer.stage7.orders.emptyActive")}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {pageItems.map((order) => (
+            <OrderCard key={order.orderId} order={order} t={t} />
+          ))}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between rounded-2xl border border-[#E3EFE7] bg-white px-4 py-3 text-sm">
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="rounded-xl border border-[#D4E6DA] px-3 py-1.5 font-medium text-[#103D30] disabled:opacity-40"
+          >
+            {t("farmer.stage7.common.previous")}
+          </button>
+          <span className="text-[#5D7067]">
+            {t("farmer.stage7.common.pageOf", { page: safePage, total: totalPages })}
+          </span>
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="rounded-xl border border-[#D4E6DA] px-3 py-1.5 font-medium text-[#103D30] disabled:opacity-40"
+          >
+            {t("farmer.stage7.common.next")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

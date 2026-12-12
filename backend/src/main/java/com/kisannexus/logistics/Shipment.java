@@ -2,8 +2,10 @@ package com.kisannexus.logistics;
 
 import com.kisannexus.common.enums.ShipmentStatus;
 import com.kisannexus.orders.Order;
+import com.kisannexus.users.User;
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
@@ -59,6 +61,40 @@ public class Shipment {
 
     @Column(name = "tracking_reference", unique = true, length = 100)
     private String trackingReference;
+
+    @Column(name = "collection_centre", length = 255)
+    private String collectionCentre;
+
+    @Column(name = "pickup_window", length = 120)
+    private String pickupWindow;
+
+    @Column(name = "pickup_instructions", length = 500)
+    private String pickupInstructions;
+
+    @Column(name = "reschedule_count", nullable = false)
+    private Integer rescheduleCount = 0;
+
+    @Column(name = "delivered_quantity", precision = 14, scale = 3)
+    private BigDecimal deliveredQuantity;
+
+    @Column(name = "quantity_discrepancy", precision = 14, scale = 3)
+    private BigDecimal quantityDiscrepancy;
+
+    @Column(name = "delivery_remarks", length = 1000)
+    private String deliveryRemarks;
+
+    @Column(name = "delivery_proof_storage_key", length = 500)
+    private String deliveryProofStorageKey;
+
+    @Column(name = "delivery_proof_content_type", length = 100)
+    private String deliveryProofContentType;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "receiver_confirmed_by_user_id")
+    private User receiverConfirmedByUser;
+
+    @Column(name = "receiver_confirmed_at")
+    private Instant receiverConfirmedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -191,4 +227,27 @@ public class Shipment {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public String getCollectionCentre() { return collectionCentre; }
+    public void setCollectionCentre(String collectionCentre) { this.collectionCentre = collectionCentre; }
+    public String getPickupWindow() { return pickupWindow; }
+    public void setPickupWindow(String pickupWindow) { this.pickupWindow = pickupWindow; }
+    public String getPickupInstructions() { return pickupInstructions; }
+    public void setPickupInstructions(String pickupInstructions) { this.pickupInstructions = pickupInstructions; }
+    public Integer getRescheduleCount() { return rescheduleCount; }
+    public void setRescheduleCount(Integer rescheduleCount) { this.rescheduleCount = rescheduleCount; }
+    public BigDecimal getDeliveredQuantity() { return deliveredQuantity; }
+    public void setDeliveredQuantity(BigDecimal deliveredQuantity) { this.deliveredQuantity = deliveredQuantity; }
+    public BigDecimal getQuantityDiscrepancy() { return quantityDiscrepancy; }
+    public void setQuantityDiscrepancy(BigDecimal quantityDiscrepancy) { this.quantityDiscrepancy = quantityDiscrepancy; }
+    public String getDeliveryRemarks() { return deliveryRemarks; }
+    public void setDeliveryRemarks(String deliveryRemarks) { this.deliveryRemarks = deliveryRemarks; }
+    public String getDeliveryProofStorageKey() { return deliveryProofStorageKey; }
+    public void setDeliveryProofStorageKey(String deliveryProofStorageKey) { this.deliveryProofStorageKey = deliveryProofStorageKey; }
+    public String getDeliveryProofContentType() { return deliveryProofContentType; }
+    public void setDeliveryProofContentType(String deliveryProofContentType) { this.deliveryProofContentType = deliveryProofContentType; }
+    public User getReceiverConfirmedByUser() { return receiverConfirmedByUser; }
+    public void setReceiverConfirmedByUser(User receiverConfirmedByUser) { this.receiverConfirmedByUser = receiverConfirmedByUser; }
+    public Instant getReceiverConfirmedAt() { return receiverConfirmedAt; }
+    public void setReceiverConfirmedAt(Instant receiverConfirmedAt) { this.receiverConfirmedAt = receiverConfirmedAt; }
 }

@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import BidsOverviewModule from "./BidsOverviewModule";
 
 export default function FarmerBidsPage() {
-  return <PlannedModuleView moduleKey="bids" stage={7} />;
+  return <BidsOverviewModule />;
 }

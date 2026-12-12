@@ -1,5 +1,5 @@
-import { PlannedModuleView } from "@/components/farmer/PlannedModuleView";
+import PickupScheduleModule from "./PickupScheduleModule";
 
-export default function FarmerPickupsPage() {
-  return <PlannedModuleView moduleKey="pickupSchedule" stage={7} />;
+export default function FarmerPickupSchedulePage() {
+  return <PickupScheduleModule />;
 }

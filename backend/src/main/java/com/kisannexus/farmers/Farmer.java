@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @Table(
@@ -42,6 +43,39 @@ public class Farmer {
     @Enumerated(EnumType.STRING)
     @Column(name = "verification_status", nullable = false, length = 20)
     private VerificationStatus verificationStatus = VerificationStatus.PENDING;
+
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth;
+
+    @Column(name = "gender", length = 30)
+    private String gender;
+
+    @Column(name = "profile_photo_storage_key", length = 500)
+    private String profilePhotoStorageKey;
+
+    @Column(name = "village", length = 120)
+    private String village;
+
+    @Column(name = "taluka", length = 120)
+    private String taluka;
+
+    @Column(name = "district", length = 120)
+    private String district;
+
+    @Column(name = "state", length = 120)
+    private String state;
+
+    @Column(name = "pin_code", length = 12)
+    private String pinCode;
+
+    @Column(name = "residential_address", length = 500)
+    private String residentialAddress;
+
+    @Column(name = "communication_address", length = 500)
+    private String communicationAddress;
+
+    @Column(name = "contact_preference", length = 30)
+    private String contactPreference;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -128,5 +162,93 @@ public class Farmer {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public LocalDate getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public void setDateOfBirth(LocalDate dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
+    }
+
+    public String getGender() {
+        return gender;
+    }
+
+    public void setGender(String gender) {
+        this.gender = gender;
+    }
+
+    public String getProfilePhotoStorageKey() {
+        return profilePhotoStorageKey;
+    }
+
+    public void setProfilePhotoStorageKey(String profilePhotoStorageKey) {
+        this.profilePhotoStorageKey = profilePhotoStorageKey;
+    }
+
+    public String getVillage() {
+        return village;
+    }
+
+    public void setVillage(String village) {
+        this.village = village;
+    }
+
+    public String getTaluka() {
+        return taluka;
+    }
+
+    public void setTaluka(String taluka) {
+        this.taluka = taluka;
+    }
+
+    public String getDistrict() {
+        return district;
+    }
+
+    public void setDistrict(String district) {
+        this.district = district;
+    }
+
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String state) {
+        this.state = state;
+    }
+
+    public String getPinCode() {
+        return pinCode;
+    }
+
+    public void setPinCode(String pinCode) {
+        this.pinCode = pinCode;
+    }
+
+    public String getResidentialAddress() {
+        return residentialAddress;
+    }
+
+    public void setResidentialAddress(String residentialAddress) {
+        this.residentialAddress = residentialAddress;
+    }
+
+    public String getCommunicationAddress() {
+        return communicationAddress;
+    }
+
+    public void setCommunicationAddress(String communicationAddress) {
+        this.communicationAddress = communicationAddress;
+    }
+
+    public String getContactPreference() {
+        return contactPreference;
+    }
+
+    public void setContactPreference(String contactPreference) {
+        this.contactPreference = contactPreference;
     }
 }
