@@ -45,7 +45,8 @@
       "viewAllArrow": "सर्व पहा →",
       "viewDetails": "तपशील पहा",
       "details": "तपशील",
-      "saveDraft": "मसुदा जतन करा"
+      "saveDraft": "मसुदा जतन करा",
+      "loading": "लोड होत आहे..."
     },
     "roles": {
       "farmer": "शेतकरी",

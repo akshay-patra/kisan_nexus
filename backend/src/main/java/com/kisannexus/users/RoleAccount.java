@@ -1,10 +1,6 @@
 package com.kisannexus.users;
 
-// Commented by agent, reason: Removed unused IdentityStatus import
-// import com.kisannexus.common.enums.IdentityStatus;
-// End commented by agent
 import jakarta.persistence.*;
-
 import java.time.Instant;
 
 /**

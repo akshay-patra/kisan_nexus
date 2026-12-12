@@ -1,5 +1,6 @@
 package com.kisannexus.farmers;
 
+import com.kisannexus.common.enums.RoleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -7,10 +8,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface FarmerRepository extends JpaRepository<Farmer, Long> {
-
-// Commented by agent, reason: Farmer profile now links to RoleAccount instead of User directly
-//     Optional<Farmer> findByUserId(Long userId);
-// End commented by agent
 
     Optional<Farmer> findByRoleAccountId(Long roleAccountId);
 
@@ -24,4 +21,10 @@ public interface FarmerRepository extends JpaRepository<Farmer, Long> {
         WHERE u.id = :userId
         """)
     Optional<Farmer> findWithIdentityByUserId(@Param("userId") Long userId);
+
+    Optional<Farmer> findByRoleAccountIdAndRoleAccountUserIdAndRoleAccountRoleStatus(
+            Long roleAccountId,
+            Long userId,
+            RoleStatus roleStatus
+    );
 }

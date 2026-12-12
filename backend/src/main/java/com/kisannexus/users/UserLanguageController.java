@@ -3,6 +3,7 @@ package com.kisannexus.users;
 import com.kisannexus.authentication.AuthenticationFailedException;
 import com.kisannexus.common.enums.IdentityStatus;
 import com.kisannexus.common.i18n.LanguageSupport;
+import com.kisannexus.security.AuthenticatedPrincipal;
 import com.kisannexus.users.dto.UserLanguageRequest;
 import com.kisannexus.users.dto.UserLanguageResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -65,7 +66,14 @@ public class UserLanguageController {
     }
 
     private User requireAuthenticatedUser(Authentication authentication) {
-        if (authentication == null || !(authentication.getPrincipal() instanceof Long userId)) {
+        Long userId = null;
+        Object principal = authentication != null ? authentication.getPrincipal() : null;
+        if (principal instanceof AuthenticatedPrincipal ap) {
+            userId = ap.userId();
+        } else if (principal instanceof Long id) {
+            userId = id;
+        }
+        if (userId == null) {
             throw new AuthenticationFailedException("Not authenticated");
         }
         User user = userRepository.findById(userId)

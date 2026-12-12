@@ -16,7 +16,8 @@ import com.kisannexus.products.Product;
 import com.kisannexus.products.ProductRepository;
 import com.kisannexus.requirements.BuyerRequirement;
 import com.kisannexus.requirements.RequirementRepository;
-import com.kisannexus.security.SessionTokenService;
+import com.kisannexus.security.AuthorityResolver;
+import com.kisannexus.security.JwtService;
 import com.kisannexus.supply.SupplyListing;
 import com.kisannexus.supply.SupplyRepository;
 import com.kisannexus.users.RoleAccount;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -71,7 +73,8 @@ class FarmerPortalStage3IntegrationTest {
     @Autowired private OrderRepository orderRepository;
     @Autowired private OrderItemRepository orderItemRepository;
     @Autowired private NotificationRepository notificationRepository;
-    @Autowired private SessionTokenService sessionTokenService;
+    @Autowired private JwtService jwtService;
+    @Autowired private AuthorityResolver authorityResolver;
 
     @Test
     void dashboardAndIntelligenceEnforceIsolationAndComputeAuthenticData() throws Exception {
@@ -149,20 +152,22 @@ class FarmerPortalStage3IntegrationTest {
         notifA.setBody("ORD-S3-DEL has been delivered.");
         notifA = notificationRepository.save(notifA);
 
-        Cookie cookieA = sessionCookie(farmerA.user().getId(), UserRole.FARMER);
-        Cookie cookieB = sessionCookie(farmerB.user().getId(), UserRole.FARMER);
-        Cookie cookieBuyer = sessionCookie(buyer.getRoleAccount().getUser().getId(), UserRole.BUYER);
+        String tokenA = accessToken(farmerA.user().getId(), farmerA.farmer().getRoleAccount().getId(), UserRole.FARMER);
+        String tokenB = accessToken(farmerB.user().getId(), farmerB.farmer().getRoleAccount().getId(), UserRole.FARMER);
+        String tokenBuyer = accessToken(buyer.getRoleAccount().getUser().getId(), buyer.getRoleAccount().getId(), UserRole.BUYER);
 
         // 1. Unauthenticated -> 401
         mockMvc.perform(get("/api/farmer/dashboard"))
                 .andExpect(status().isUnauthorized());
 
         // 2. Non-farmer -> 403
-        mockMvc.perform(get("/api/farmer/intelligence").cookie(cookieBuyer))
+        mockMvc.perform(get("/api/farmer/intelligence")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenBuyer))
                 .andExpect(status().isForbidden());
 
         // 3. Farmer A dashboard metrics & timeline
-        mockMvc.perform(get("/api/farmer/dashboard").cookie(cookieA))
+        mockMvc.perform(get("/api/farmer/dashboard")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.farmer.fullName").value("Asha Patil"))
                 .andExpect(jsonPath("$.kpis.activeSupplyKg").value(400.0))
@@ -179,7 +184,8 @@ class FarmerPortalStage3IntegrationTest {
                 .andExpect(jsonPath("$.recentActivity", not(empty())));
 
         // 4. Farmer A intelligence analytics
-        mockMvc.perform(get("/api/farmer/intelligence").cookie(cookieA))
+        mockMvc.perform(get("/api/farmer/intelligence")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.externalMarketPriceConnected").value(false))
                 .andExpect(jsonPath("$.alerts.expiredListingsCount").value(1))
@@ -190,7 +196,8 @@ class FarmerPortalStage3IntegrationTest {
                 .andExpect(jsonPath("$.priceInsights", not(empty())));
 
         // 5. Farmer B gets strictly isolated empty state (zero leaks from Farmer A)
-        mockMvc.perform(get("/api/farmer/dashboard").cookie(cookieB))
+        mockMvc.perform(get("/api/farmer/dashboard")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.farmer.fullName").value("Vijay Shinde"))
                 .andExpect(jsonPath("$.kpis.activeSupplyKg").value(0.0))
@@ -201,20 +208,29 @@ class FarmerPortalStage3IntegrationTest {
                 .andExpect(jsonPath("$.matches", hasSize(0)));
 
         // 6. Notification read isolation & read-all
-        mockMvc.perform(post("/api/notifications/" + notifA.getId() + "/read").cookie(cookieB))
+        mockMvc.perform(post("/api/notifications/" + notifA.getId() + "/read")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenB))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/api/notifications").cookie(cookieA))
+        mockMvc.perform(get("/api/notifications")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unreadCount").value(1));
 
-        mockMvc.perform(post("/api/notifications/read-all").cookie(cookieA))
+        mockMvc.perform(post("/api/notifications/read-all")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.updatedCount").value(1));
     }
 
-    private Cookie sessionCookie(Long userId, UserRole role) {
-        return new Cookie(LanguageSupport.SESSION_COOKIE_NAME, sessionTokenService.createToken(userId, role));
+    private String accessToken(Long userId, Long roleAccountId, UserRole role) {
+        return jwtService.generateAccessToken(
+                userId,
+                roleAccountId,
+                role.name(),
+                0L,
+                authorityResolver.resolveAuthorities(role.name())
+        );
     }
 
     private Product createProduct(String name, String category) {

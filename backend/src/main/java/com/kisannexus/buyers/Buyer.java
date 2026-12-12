@@ -1,9 +1,5 @@
 package com.kisannexus.buyers;
 
-// Commented by agent, reason: Buyer profile now links to RoleAccount instead of User directly
-// import com.kisannexus.users.User;
-// import jakarta.persistence.*;
-// End commented by agent
 import com.kisannexus.common.enums.BuyerType;
 import com.kisannexus.common.enums.VerificationStatus;
 import com.kisannexus.users.RoleAccount;
@@ -23,21 +19,6 @@ public class Buyer {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-// Commented by agent, reason: Replaced direct user FK with roleAccount FK and added buyerType, billingAddress, verificationStatus, and timestamps
-//     @OneToOne(optional = false)
-//     @JoinColumn(name = "user_id", nullable = false, unique = true)
-//     private User user;
-// 
-//     @Column(nullable = false, length = 150)
-//     private String name;
-// 
-//     @Column(length = 150)
-//     private String organizationName;
-// 
-//     @Column(length = 500)
-//     private String deliveryLocation;
-// End commented by agent
 
     @OneToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "role_account_id", nullable = false, unique = true)
@@ -90,16 +71,6 @@ public class Buyer {
     public Long getId() {
         return id;
     }
-
-// Commented by agent, reason: Replaced User getter/setter with RoleAccount
-//     public User getUser() {
-//         return user;
-//     }
-// 
-//     public void setUser(User user) {
-//         this.user = user;
-//     }
-// End commented by agent
 
     public RoleAccount getRoleAccount() {
         return roleAccount;

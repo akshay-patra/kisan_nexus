@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Boxes,
+  Building2,
   Check,
   CheckCircle2,
   Eye,
@@ -22,10 +23,18 @@ import {
 } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { readBrowserLocaleCookie } from "@/i18n/config";
 import { useI18n, useTranslations } from "@/i18n/I18nProvider";
+import { ApiError } from "@/lib/api/apiError";
+import { authApi } from "@/lib/auth/authApi";
+import { useAuth } from "@/lib/auth/AuthContext";
+import {
+  getDashboardRouteForRole,
+  maskEmail,
+  validatePasswordPolicyClient,
+} from "@/lib/auth/authRoutes";
+import type { RegistrationRole } from "@/types/auth";
 
-type Role = "FARMER" | "FPO" | "BUYER";
+type Role = RegistrationRole;
 
 interface RoleOption {
   value: Role;
@@ -69,12 +78,14 @@ type FieldKey =
   | "mobile"
   | "email"
   | "location"
+  | "fpoName"
   | "password"
   | "confirmPassword";
 
 interface FeedbackState {
   type: "info" | "success" | "error";
-  key: string;
+  key?: string;
+  text?: string;
   rawMessage?: string;
 }
 
@@ -94,10 +105,10 @@ function getPasswordStrength(value: string): {
   }
 
   let points = 0;
-  if (value.length >= 8) points += 1;
+  if (value.length >= 12) points += 1;
   if (/[a-z]/.test(value) && /[A-Z]/.test(value)) points += 1;
-  if (/\d/.test(value)) points += 1;
-  if (/[^A-Za-z0-9]/.test(value) || value.length >= 12) points += 1;
+  if (/\d/.test(value) || /\s/.test(value)) points += 1;
+  if (/[^A-Za-z0-9\s]/.test(value) || value.length >= 16) points += 1;
 
   if (points <= 1) {
     return {
@@ -131,46 +142,11 @@ function getPasswordStrength(value: string): {
   };
 }
 
-function extractRawApiMessage(payload: unknown): string {
-  if (!payload || typeof payload !== "object") {
-    return "";
-  }
-
-  const record = payload as Record<string, unknown>;
-  if (
-    typeof record.message === "string" &&
-    record.message.trim() &&
-    record.message !== "No message available"
-  ) {
-    return record.message;
-  }
-
-  if (Array.isArray(record.errors) && record.errors.length > 0) {
-    const first = record.errors[0] as Record<string, unknown> | undefined;
-    if (
-      first &&
-      typeof first.defaultMessage === "string" &&
-      first.defaultMessage.trim()
-    ) {
-      return first.defaultMessage;
-    }
-  }
-
-  if (
-    typeof record.error === "string" &&
-    record.error.trim() &&
-    record.error !== "Internal Server Error"
-  ) {
-    return record.error;
-  }
-
-  return "";
-}
-
 export default function Register() {
   const router = useRouter();
+  const { status, activeRole } = useAuth();
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { translateApiMessage } = useI18n();
+  const { locale, translateApiMessage } = useI18n();
   const t = useTranslations("auth.register");
   const tCommon = useTranslations("common");
 
@@ -179,6 +155,10 @@ export default function Register() {
   const [mobileNumber, setMobileNumber] = useState("");
   const [email, setEmail] = useState("");
   const [location, setLocation] = useState("");
+  const [fpoName, setFpoName] = useState("");
+  const [fpoRegistrationNumber, setFpoRegistrationNumber] = useState("");
+  const [operatingArea, setOperatingArea] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -198,6 +178,12 @@ export default function Register() {
 
   const [submitting, setSubmitting] = useState(false);
   const [formFeedback, setFormFeedback] = useState<FeedbackState | null>(null);
+
+  useEffect(() => {
+    if (status === "authenticated" && activeRole) {
+      router.replace(getDashboardRouteForRole(activeRole));
+    }
+  }, [status, activeRole, router]);
 
   useEffect(() => {
     return () => {
@@ -221,20 +207,26 @@ export default function Register() {
 
   const normalizedMobile = mobileNumber.replace(/\s+/g, "").trim();
   const trimmedName = fullName.trim();
-  const trimmedEmail = email.trim();
+  const trimmedEmail = email.trim().toLowerCase();
   const trimmedLocation = location.trim();
+  const trimmedFpoName = fpoName.trim();
 
   const isNameValid = trimmedName.length >= 2;
   const isMobileValid = /^\+?\d{10,15}$/.test(normalizedMobile);
   const isEmailValid =
     trimmedEmail.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
   const isLocationValid = trimmedLocation.length >= 2;
-  const isPasswordValid = password.length >= 8;
+  const isFpoNameValid = role !== "FPO" || trimmedFpoName.length >= 2;
+  const passwordPolicyError = password.length > 0 ? validatePasswordPolicyClient(password) : null;
+  const isPasswordValid = password.length > 0 && passwordPolicyError === null;
   const isConfirmValid =
-    confirmPassword.length >= 8 && confirmPassword === password;
+    isPasswordValid && confirmPassword.length > 0 && confirmPassword === password;
   const passwordStrength = getPasswordStrength(password);
 
   const renderFeedback = (state: FeedbackState) => {
+    if (state.text) {
+      return state.text;
+    }
     if (state.key === "feedback.registerSuccessRedirect") {
       const msgText = state.rawMessage
         ? translateApiMessage(
@@ -244,14 +236,21 @@ export default function Register() {
         : t("feedback.registerSuccessFallback");
       return t("feedback.registerSuccessRedirect", { message: msgText });
     }
-    if (state.rawMessage) {
+    if (state.rawMessage && state.key) {
       return translateApiMessage(state.rawMessage, `auth.register.${state.key}`);
     }
-    return t(state.key);
+    return state.key ? t(state.key) : "";
   };
 
   const handleMobileChange = (value: string) => {
     setMobileNumber(value);
+    if (formFeedback?.type === "error") {
+      setFormFeedback(null);
+    }
+  };
+
+  const handleEmailChange = (value: string) => {
+    setEmail(value);
     if (otpSent || otpVerified || otpCode || otpFeedback || otpCountdown > 0) {
       setOtpSent(false);
       setOtpVerified(false);
@@ -273,10 +272,10 @@ export default function Register() {
     )
       return;
 
-    if (!/^\+?\d{10,15}$/.test(normalizedMobile)) {
+    if (!isEmailValid) {
       setOtpFeedback({
         type: "error",
-        key: "validation.mobileRequiredForOtp",
+        text: "Enter a valid email address before requesting verification OTP.",
       });
       return;
     }
@@ -286,42 +285,37 @@ export default function Register() {
     setFormFeedback(null);
 
     try {
-      const endpoint = isResend ? "/api/auth/otp/resend" : "/api/auth/otp/send";
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          destination: normalizedMobile,
-          purpose: "MOBILE_REGISTRATION",
-        }),
-      });
-
-      const payload = await response.json().catch(() => null);
-      const rawMessage = extractRawApiMessage(payload);
-      if (!response.ok || (payload && payload.success === false)) {
-        setOtpFeedback({
-          type: "error",
-          key: "feedback.otpSendFailed",
-          rawMessage: rawMessage || undefined,
-        });
-        return;
-      }
+      const payload = isResend
+        ? await authApi.resendOtp({
+            destination: trimmedEmail,
+            purpose: "EMAIL_VERIFICATION",
+          })
+        : await authApi.sendOtp({
+            destination: trimmedEmail,
+            purpose: "EMAIL_VERIFICATION",
+          });
 
       setOtpSent(true);
       setOtpVerified(false);
-      setOtpCountdown(30);
+      setOtpCountdown(60);
       setOtpFeedback({
         type: "info",
-        key: isResend
-          ? "feedback.otpResentDefault"
-          : "feedback.otpSentDefault",
-        rawMessage: rawMessage || undefined,
+        text:
+          payload.message ||
+          `A 6-digit verification code has been sent to ${maskEmail(trimmedEmail)}.`,
       });
-    } catch {
-      setOtpFeedback({
-        type: "error",
-        key: "feedback.otpServiceUnreachable",
-      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 429 && err.retryAfterSeconds) {
+          setOtpCountdown(err.retryAfterSeconds);
+        }
+        setOtpFeedback({ type: "error", text: err.message });
+      } else {
+        setOtpFeedback({
+          type: "error",
+          text: "Unable to reach the email verification service. Please try again.",
+        });
+      }
     } finally {
       setSendingOtp(false);
     }
@@ -344,24 +338,17 @@ export default function Register() {
     setFormFeedback(null);
 
     try {
-      const response = await fetch("/api/auth/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          destination: normalizedMobile,
-          otp: cleanOtp,
-          purpose: "MOBILE_REGISTRATION",
-        }),
+      const payload = await authApi.verifyOtp({
+        destination: trimmedEmail,
+        otp: cleanOtp,
+        purpose: "EMAIL_VERIFICATION",
       });
 
-      const payload = await response.json().catch(() => null);
-      const rawMessage = extractRawApiMessage(payload);
-      if (!response.ok || !payload?.success) {
+      if (!payload.success) {
         setOtpVerified(false);
         setOtpFeedback({
           type: "error",
-          key: "feedback.otpVerifyFailed",
-          rawMessage: rawMessage || undefined,
+          text: payload.message || "Invalid or expired OTP. Please check and try again.",
         });
         return;
       }
@@ -370,14 +357,18 @@ export default function Register() {
       setOtpCountdown(0);
       setOtpFeedback({
         type: "success",
-        key: "feedback.otpVerifiedDefault",
-        rawMessage: rawMessage || undefined,
+        text: payload.message || "Email address verified successfully.",
       });
-    } catch {
-      setOtpFeedback({
-        type: "error",
-        key: "feedback.otpVerifyUnreachable",
-      });
+    } catch (err) {
+      setOtpVerified(false);
+      if (err instanceof ApiError) {
+        setOtpFeedback({ type: "error", text: err.message });
+      } else {
+        setOtpFeedback({
+          type: "error",
+          text: "Unable to verify OTP right now. Please try again.",
+        });
+      }
     } finally {
       setVerifyingOtp(false);
     }
@@ -397,7 +388,7 @@ export default function Register() {
       return;
     }
 
-    if (!/^\+?\d{10,15}$/.test(normalizedMobile)) {
+    if (!isMobileValid) {
       setFormFeedback({
         type: "error",
         key: "validation.mobileInvalidSubmit",
@@ -405,26 +396,35 @@ export default function Register() {
       return;
     }
 
+    if (!isEmailValid) {
+      setFormFeedback({
+        type: "error",
+        text: "Please enter a valid mandatory email address.",
+      });
+      return;
+    }
+
     if (!otpVerified) {
       setFormFeedback({
         type: "error",
-        key: "validation.otpRequiredSubmit",
+        text: "Please send and verify your email OTP before creating an account.",
       });
       return;
     }
 
-    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    if (role === "FPO" && trimmedFpoName.length < 2) {
       setFormFeedback({
         type: "error",
-        key: "validation.emailInvalidSubmit",
+        text: "FPO name is required when registering as an FPO.",
       });
       return;
     }
 
-    if (password.length < 8) {
+    const policyError = validatePasswordPolicyClient(password);
+    if (policyError) {
       setFormFeedback({
         type: "error",
-        key: "validation.passwordMinSubmit",
+        text: policyError,
       });
       return;
     }
@@ -440,50 +440,67 @@ export default function Register() {
     setSubmitting(true);
 
     try {
-      const browserLocale = readBrowserLocaleCookie();
-      const response = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: trimmedName,
-          mobileNumber: normalizedMobile,
-          ...(trimmedEmail ? { email: trimmedEmail } : {}),
-          ...(trimmedLocation ? { location: trimmedLocation } : {}),
-          ...(browserLocale ? { preferredLanguage: browserLocale } : {}),
-          password,
-          role,
-        }),
+      const payload = await authApi.register({
+        fullName: trimmedName,
+        mobileNumber: normalizedMobile,
+        email: trimmedEmail,
+        ...(trimmedLocation ? { location: trimmedLocation } : {}),
+        ...(locale ? { preferredLanguage: locale } : {}),
+        ...(role === "FPO"
+          ? {
+              fpoName: trimmedFpoName,
+              ...(fpoRegistrationNumber.trim()
+                ? { fpoRegistrationNumber: fpoRegistrationNumber.trim() }
+                : {}),
+              ...(operatingArea.trim()
+                ? { operatingArea: operatingArea.trim() }
+                : {}),
+            }
+          : {}),
+        ...(role === "BUYER" && organizationName.trim()
+          ? { organizationName: organizationName.trim() }
+          : {}),
+        password,
+        role,
       });
 
-      const payload = await response.json().catch(() => null);
-      const rawMessage = extractRawApiMessage(payload);
-      if (!response.ok) {
-        setFormFeedback({
-          type: "error",
-          key: "feedback.registerFailed",
-          rawMessage: rawMessage || undefined,
-        });
-        return;
-      }
-
+      setPassword("");
+      setConfirmPassword("");
       setFormFeedback({
         type: "success",
         key: "feedback.registerSuccessRedirect",
-        rawMessage: rawMessage || undefined,
+        rawMessage: payload.message || undefined,
       });
 
       redirectTimerRef.current = setTimeout(() => {
         router.push("/login");
       }, 900);
-    } catch {
-      setFormFeedback({
-        type: "error",
-        key: "feedback.networkError",
-      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setFormFeedback({ type: "error", text: err.message });
+      } else {
+        setFormFeedback({
+          type: "error",
+          key: "feedback.networkError",
+        });
+      }
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (status === "loading" || (status === "authenticated" && activeRole)) {
+    return (
+      <main className="flex min-h-screen w-screen max-w-full items-center justify-center bg-[#0E3524] text-white">
+        <div role="status" aria-live="polite" className="flex flex-col items-center">
+          <Loader2 className="h-8 w-8 animate-spin text-emerald-300" />
+          <p className="mt-3 text-sm font-medium text-emerald-100">
+            {status === "authenticated" ? "Redirecting to your dashboard..." : "Checking session..."}
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="relative min-h-screen w-full overflow-x-hidden bg-[#0E3524] text-slate-900">
@@ -576,7 +593,6 @@ export default function Register() {
                 sizes="(max-width: 1023px) 100vw, 1px"
                 className="object-cover object-[18%_35%] sm:object-[20%_38%]"
               />
-              {/* Soft edge scrim blending into emerald storytelling block below without covering faces or handshake */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0"
@@ -833,7 +849,7 @@ export default function Register() {
               </div>
             </div>
 
-            {/* 2. Mobile number + Send OTP + Inline OTP verification */}
+            {/* 2. Mobile number (mandatory; mobile verification deferred until SMS OTP phase) */}
             <div
               className="kn-reg-field-in"
               style={{ "--reg-delay": "290ms" } as React.CSSProperties}
@@ -845,43 +861,93 @@ export default function Register() {
                 >
                   {t("fields.mobileLabel")}
                 </label>
+                {touched.mobile && !isMobileValid && (
+                  <span className="text-[11px] font-medium text-rose-200">
+                    Enter a valid 10-digit number
+                  </span>
+                )}
+              </div>
+
+              <div className="group relative">
+                <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
+                <input
+                  id="reg-mobile"
+                  type="tel"
+                  inputMode="tel"
+                  name="kn_mobile"
+                  value={mobileNumber}
+                  onChange={(e) => handleMobileChange(e.target.value)}
+                  onBlur={() => markTouched("mobile")}
+                  placeholder="Enter 10-digit mobile number"
+                  autoComplete="off"
+                  readOnly={isReadOnly}
+                  onFocus={() => setIsReadOnly(false)}
+                  required
+                  className={`h-9.5 w-full rounded-xl border bg-white pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
+                    isMobileValid
+                      ? "border-[#20B875]/75 pr-9 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                      : touched.mobile
+                      ? "border-rose-300 pr-3.5 focus:border-rose-400 focus:ring-rose-300/20"
+                      : "border-[#E1E8E2] pr-3.5 focus:border-[#20B875] focus:ring-[#20B875]/20"
+                  }`}
+                />
+                {isMobileValid && (
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="kn-reg-check-pop pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#20B875]"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* 3. Email address (mandatory) + Email OTP verification */}
+            <div
+              className="kn-reg-field-in"
+              style={{ "--reg-delay": "330ms" } as React.CSSProperties}
+            >
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="reg-email"
+                  className="block text-[11.5px] font-medium text-[#F4FFF7]"
+                >
+                  Email address
+                </label>
                 {otpVerified ? (
                   <span className="kn-reg-check-pop inline-flex items-center gap-1 rounded-full bg-[#DDF8E9] px-2 py-0.5 text-[10.5px] font-semibold text-[#145B37]">
                     <CheckCircle2 className="h-3 w-3 text-[#16804A]" />
                     {t("otp.verifiedBadge")}
                   </span>
-                ) : touched.mobile && !isMobileValid ? (
+                ) : touched.email && !isEmailValid ? (
                   <span className="text-[11px] font-medium text-rose-200">
-                    {t("validation.mobileInvalidInline")}
+                    Enter a valid email
                   </span>
                 ) : null}
               </div>
 
-              <div className="flex gap-1.5 sm:gap-2">
+              <div className="flex gap-2">
                 <div className="group relative min-w-0 flex-1">
-                  <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
+                  <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
                   <input
-                    id="reg-mobile"
-                    type="tel"
-                    inputMode="tel"
-                    name="kn_mobile"
-                    value={mobileNumber}
-                    onChange={(e) => handleMobileChange(e.target.value)}
-                    onBlur={() => markTouched("mobile")}
-                    placeholder={t("fields.mobilePlaceholder")}
+                    id="reg-email"
+                    type="email"
+                    name="kn_email"
+                    value={email}
+                    onChange={(e) => handleEmailChange(e.target.value)}
+                    onBlur={() => markTouched("email")}
+                    placeholder={t("fields.emailPlaceholder")}
                     autoComplete="off"
                     readOnly={isReadOnly}
                     onFocus={() => setIsReadOnly(false)}
                     required
                     className={`h-9.5 w-full rounded-xl border bg-white pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
-                      otpVerified || isMobileValid
+                      otpVerified || isEmailValid
                         ? "border-[#20B875] pr-9 focus:border-[#20B875] focus:ring-[#20B875]/20"
-                        : touched.mobile
+                        : touched.email
                         ? "border-rose-300 pr-3.5 focus:border-rose-400 focus:ring-rose-300/20"
                         : "border-[#E1E8E2] pr-3.5 focus:border-[#20B875] focus:ring-[#20B875]/20"
                     }`}
                   />
-                  {isMobileValid && (
+                  {isEmailValid && (
                     <CheckCircle2
                       aria-hidden="true"
                       className="kn-reg-check-pop pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#20B875]"
@@ -951,8 +1017,8 @@ export default function Register() {
                       onChange={(e) =>
                         setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
                       }
-                      placeholder={t("otp.inputPlaceholder")}
-                      aria-label={t("otp.inputAriaLabel")}
+                      placeholder="Enter 6-digit email OTP"
+                      aria-label="6-digit email verification code"
                       className="h-9 flex-1 rounded-lg border border-[#E1E8E2] bg-white px-3 text-sm tracking-widest text-[#263A30] transition-colors placeholder:tracking-normal placeholder:text-[#89958D] focus:border-[#20B875] focus:outline-none"
                     />
                     <button
@@ -990,56 +1056,81 @@ export default function Register() {
               )}
             </div>
 
-            {/* 3. Email address (optional) */}
-            <div
-              className="kn-reg-field-in"
-              style={{ "--reg-delay": "330ms" } as React.CSSProperties}
-            >
-              <div className="mb-0.5 flex items-center justify-between gap-2">
-                <label
-                  htmlFor="reg-email"
-                  className="block text-[11.5px] font-medium text-[#F4FFF7]"
-                >
-                  {t("fields.emailLabel")}{" "}
-                  <span className="font-normal text-[#C7DCCF]">
-                    {t("fields.emailOptional")}
-                  </span>
-                </label>
-                {touched.email && trimmedEmail.length > 0 && !isEmailValid && (
-                  <span className="text-[11px] font-medium text-rose-200">
-                    {t("validation.emailInvalidInline")}
-                  </span>
-                )}
-              </div>
-              <div className="group relative">
-                <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278] transition-colors duration-200 group-focus-within:text-[#16804A]" />
-                <input
-                  id="reg-email"
-                  type="email"
-                  name="kn_email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onBlur={() => markTouched("email")}
-                  placeholder={t("fields.emailPlaceholder")}
-                  autoComplete="off"
-                  readOnly={isReadOnly}
-                  onFocus={() => setIsReadOnly(false)}
-                  className={`h-9.5 w-full rounded-xl border bg-white pl-10 text-sm text-[#263A30] shadow-xs transition-all duration-200 placeholder:text-[#89958D] focus:ring-3 focus:outline-none sm:h-10 ${
-                    isEmailValid
-                      ? "border-[#20B875]/75 pr-9 focus:border-[#20B875] focus:ring-[#20B875]/20"
-                      : touched.email && trimmedEmail.length > 0
-                      ? "border-rose-300 pr-3.5 focus:border-rose-400 focus:ring-rose-300/20"
-                      : "border-[#E1E8E2] pr-3.5 focus:border-[#20B875] focus:ring-[#20B875]/20"
-                  }`}
-                />
-                {isEmailValid && (
-                  <CheckCircle2
-                    aria-hidden="true"
-                    className="kn-reg-check-pop pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#20B875]"
+            {role === "FPO" && (
+              <div className="space-y-1.5 rounded-xl border border-white/15 bg-white/5 p-2.5">
+                <div>
+                  <div className="mb-0.5 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="reg-fpo-name"
+                      className="block text-[11.5px] font-medium text-[#F4FFF7]"
+                    >
+                      FPO name
+                    </label>
+                    {touched.fpoName && !isFpoNameValid && (
+                      <span className="text-[11px] font-medium text-rose-200">
+                        Required for FPO accounts
+                      </span>
+                    )}
+                  </div>
+                  <div className="group relative">
+                    <Building2 className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278]" />
+                    <input
+                      id="reg-fpo-name"
+                      type="text"
+                      value={fpoName}
+                      onChange={(e) => setFpoName(e.target.value)}
+                      onBlur={() => markTouched("fpoName")}
+                      placeholder="Registered FPO organization name"
+                      required
+                      className="h-9.5 w-full rounded-xl border border-[#E1E8E2] bg-white pr-3.5 pl-10 text-sm text-[#263A30] shadow-xs placeholder:text-[#89958D] focus:border-[#20B875] focus:outline-none sm:h-10"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <input
+                    id="reg-fpo-reg-num"
+                    type="text"
+                    value={fpoRegistrationNumber}
+                    onChange={(e) => setFpoRegistrationNumber(e.target.value)}
+                    placeholder="Reg. number (optional)"
+                    aria-label="FPO registration number"
+                    className="h-9 w-full rounded-xl border border-[#E1E8E2] bg-white px-3 text-xs text-[#263A30] placeholder:text-[#89958D] focus:border-[#20B875] focus:outline-none"
                   />
-                )}
+                  <input
+                    id="reg-fpo-area"
+                    type="text"
+                    value={operatingArea}
+                    onChange={(e) => setOperatingArea(e.target.value)}
+                    placeholder="Operating area (optional)"
+                    aria-label="FPO operating area"
+                    className="h-9 w-full rounded-xl border border-[#E1E8E2] bg-white px-3 text-xs text-[#263A30] placeholder:text-[#89958D] focus:border-[#20B875] focus:outline-none"
+                  />
+                </div>
               </div>
-            </div>
+            )}
+
+            {role === "BUYER" && (
+              <div>
+                <label
+                  htmlFor="reg-org-name"
+                  className="mb-0.5 block text-[11.5px] font-medium text-[#F4FFF7]"
+                >
+                  Organization / business name{" "}
+                  <span className="font-normal text-[#C7DCCF]">(optional)</span>
+                </label>
+                <div className="group relative">
+                  <Building2 className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#718278]" />
+                  <input
+                    id="reg-org-name"
+                    type="text"
+                    value={organizationName}
+                    onChange={(e) => setOrganizationName(e.target.value)}
+                    placeholder="Company or trader name"
+                    className="h-9.5 w-full rounded-xl border border-[#E1E8E2] bg-white pr-3.5 pl-10 text-sm text-[#263A30] shadow-xs placeholder:text-[#89958D] focus:border-[#20B875] focus:outline-none sm:h-10"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* 4. Location */}
             <div
@@ -1097,11 +1188,11 @@ export default function Register() {
                     className={`text-[11px] font-semibold ${passwordStrength.textClass}`}
                   >
                     {t(passwordStrength.labelKey)}
-                    {!isPasswordValid ? ` ${t("strength.minCharsSuffix")}` : ""}
+                    {!isPasswordValid ? " (min 12 chars)" : ""}
                   </span>
                 ) : touched.password ? (
                   <span className="text-[11px] font-medium text-rose-200">
-                    {t("validation.passwordMinInline")}
+                    Minimum 12 characters required
                   </span>
                 ) : null}
               </div>
@@ -1115,7 +1206,7 @@ export default function Register() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   onBlur={() => markTouched("password")}
-                  placeholder={t("fields.passwordPlaceholder")}
+                  placeholder="Minimum 12 characters"
                   autoComplete="new-password"
                   readOnly={isReadOnly}
                   onFocus={() => setIsReadOnly(false)}

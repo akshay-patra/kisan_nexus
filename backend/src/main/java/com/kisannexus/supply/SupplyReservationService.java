@@ -3,6 +3,8 @@ package com.kisannexus.supply;
 import com.kisannexus.common.enums.QuantityUnit;
 import com.kisannexus.common.enums.SupplyStatus;
 import com.kisannexus.common.util.UnitConverter;
+
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,7 @@ public class SupplyReservationService {
      * Atomically reserves supply quantity using a pessimistic row lock and conditional update check.
      */
     @Transactional
+    @PreAuthorize("hasAnyAuthority('order:create', 'aggregation:manage', 'aggregation:contribute')")
     public SupplyListing reserveSupply(Long supplyListingId, BigDecimal requestedQuantity, QuantityUnit requestedUnit) {
         if (requestedQuantity == null || requestedQuantity.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Requested reservation quantity must be positive");

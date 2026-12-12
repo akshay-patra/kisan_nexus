@@ -1,14 +1,8 @@
 package com.kisannexus.users;
 
-// Commented by agent, reason: Moved role to RoleAccount entity; replaced UserRole and LocalDateTime with IdentityStatus and Instant
-// import com.kisannexus.common.enums.UserRole;
-// import jakarta.persistence.*;
-// 
-// import java.time.LocalDateTime;
-// End commented by agent
 import com.kisannexus.common.enums.IdentityStatus;
-import jakarta.persistence.*;
 
+import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
@@ -30,35 +24,11 @@ public class User {
     @Column(name = "mobile_number", nullable = false, unique = true, length = 20)
     private String mobileNumber;
 
-// Commented by agent, reason: Moved email, role, location, active, and emailVerified off shared User identity into RoleAccount and profile tables; replaced active with identityStatus
-//     @Column(unique = true, length = 255)
-//     private String email;
-// 
-//     @Column(nullable = false, length = 255)
-//     private String passwordHash;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(nullable = false, length = 20)
-//     private UserRole role;
-// 
-//     @Column(length = 500)
-//     private String location;
-// 
-//     @Column(nullable = false)
-//     private Boolean active = true;
-// 
-//     @Column(nullable = false)
-//     private Boolean mobileVerified = false;
-// 
-//     @Column(nullable = false)
-//     private Boolean emailVerified = false;
-// 
-//     @Column(nullable = false, updatable = false)
-//     private LocalDateTime createdAt;
-// 
-//     @Column(nullable = false)
-//     private LocalDateTime updatedAt;
-// End commented by agent
+    @Column(name = "email", length = 255)
+    private String email;
+
+    @Column(name = "email_verified", nullable = false)
+    private Boolean emailVerified = false;
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
@@ -76,6 +46,9 @@ public class User {
     @Column(name = "language_preference_explicit", nullable = false, columnDefinition = "boolean default false")
     private Boolean languagePreferenceExplicit = false;
 
+    @Column(name = "token_version", nullable = false)
+    private Long tokenVersion = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -87,16 +60,18 @@ public class User {
 
     @PrePersist
     protected void onCreate() {
-// Commented by agent, reason: Switched timestamps to UTC Instant and defaulted identityStatus
-//         LocalDateTime now = LocalDateTime.now();
-//         createdAt = now;
-//         updatedAt = now;
-// End commented by agent
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
         if (mobileVerified == null) {
             mobileVerified = false;
+        }
+        if (emailVerified == null) {
+            emailVerified = false;
+        }
+        if (email != null) {
+            String trimmed = email.trim().toLowerCase();
+            email = trimmed.isEmpty() ? null : trimmed;
         }
         if (identityStatus == null) {
             identityStatus = IdentityStatus.ACTIVE;
@@ -107,14 +82,18 @@ public class User {
         if (languagePreferenceExplicit == null) {
             languagePreferenceExplicit = false;
         }
+        if (tokenVersion == null) {
+            tokenVersion = 0L;
+        }
     }
 
     @PreUpdate
     protected void onUpdate() {
-// Commented by agent, reason: Switched updatedAt to UTC Instant
-//         updatedAt = LocalDateTime.now();
-// End commented by agent
         updatedAt = Instant.now();
+        if (email != null) {
+            String trimmed = email.trim().toLowerCase();
+            email = trimmed.isEmpty() ? null : trimmed;
+        }
     }
 
     public Long getId() {
@@ -137,71 +116,21 @@ public class User {
         this.mobileNumber = mobileNumber;
     }
 
-// Commented by agent, reason: Moved email, role, location, active, and emailVerified to RoleAccount and profile entities
-//     public String getEmail() {
-//         return email;
-//     }
-// 
-//     public void setEmail(String email) {
-//         this.email = email;
-//     }
-// 
-//     public String getPasswordHash() {
-//         return passwordHash;
-//     }
-// 
-//     public void setPasswordHash(String passwordHash) {
-//         this.passwordHash = passwordHash;
-//     }
-// 
-//     public UserRole getRole() {
-//         return role;
-//     }
-// 
-//     public void setRole(UserRole role) {
-//         this.role = role;
-//     }
-// 
-//     public String getLocation() {
-//         return location;
-//     }
-// 
-//     public void setLocation(String location) {
-//         this.location = location;
-//     }
-// 
-//     public Boolean getActive() {
-//         return active;
-//     }
-// 
-//     public void setActive(Boolean active) {
-//         this.active = active;
-//     }
-// 
-//     public Boolean getMobileVerified() {
-//         return mobileVerified;
-//     }
-// 
-//     public void setMobileVerified(Boolean mobileVerified) {
-//         this.mobileVerified = mobileVerified;
-//     }
-// 
-//     public Boolean getEmailVerified() {
-//         return emailVerified;
-//     }
-// 
-//     public void setEmailVerified(Boolean emailVerified) {
-//         this.emailVerified = emailVerified;
-//     }
-// 
-//     public LocalDateTime getCreatedAt() {
-//         return createdAt;
-//     }
-// 
-//     public LocalDateTime getUpdatedAt() {
-//         return updatedAt;
-//     }
-// End commented by agent
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email == null || email.isBlank() ? null : email.trim().toLowerCase();
+    }
+
+    public Boolean getEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(Boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
 
     public String getPasswordHash() {
         return passwordHash;
@@ -241,6 +170,14 @@ public class User {
 
     public void setLanguagePreferenceExplicit(Boolean languagePreferenceExplicit) {
         this.languagePreferenceExplicit = languagePreferenceExplicit;
+    }
+
+    public Long getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(Long tokenVersion) {
+        this.tokenVersion = tokenVersion;
     }
 
     public Instant getCreatedAt() {

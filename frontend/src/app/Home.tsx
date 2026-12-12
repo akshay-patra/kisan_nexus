@@ -178,7 +178,7 @@ export default function Home() {
                   {tCommon("actions.login")}
                 </a>
                 <a
-                  href="/login"
+                  href="/register"
                   className="rounded-xl bg-[#176b3a] px-4 py-2.5 text-center text-sm font-semibold text-white shadow-xs hover:bg-[#12592f]"
                   onClick={() => setMobileMenuOpen(false)}
                 >
@@ -252,7 +252,7 @@ export default function Home() {
           </div>
 
           {/* HERO PRODUCT VISUAL */}
-          <div className="relative mx-auto w-full max-w-[552px]">
+          <div className="relative mx-auto w-full max-w-138">
             <div className="kn-hero-glow absolute -inset-4 rounded-4xl bg-[#176b3a]/15 blur-2xl" />
 
             <div className="kn-hero-container relative rounded-4xl border border-[#237a47] bg-[#176b3a] p-5 shadow-2xl shadow-[#173c25]/25 sm:p-6">
@@ -295,7 +295,7 @@ export default function Home() {
                 />
 
                 <div className="relative ml-7 flex h-5 items-center border-l border-dashed border-white/40 pl-3.5">
-                  <span className="kn-flow-dot-1 absolute -left-[4.5px] h-2 w-2 rounded-full bg-red-500 ring-2 ring-red-300/50 shadow-[0_0_10px_rgba(239,68,68,0.95)]" />
+                  <span className="kn-flow-dot-1 absolute left-[-4.5px] h-2 w-2 rounded-full bg-red-500 ring-2 ring-red-300/50 shadow-[0_0_10px_rgba(239,68,68,0.95)]" />
                   <span className="kn-flow-label-1 text-[11px] font-medium text-[#cce6d0]">
                     {t("heroCard.flow1")}
                   </span>
@@ -314,7 +314,7 @@ export default function Home() {
                 />
 
                 <div className="relative ml-7 flex h-5 items-center border-l border-dashed border-white/40 pl-3.5">
-                  <span className="kn-flow-dot-2 absolute -left-[4.5px] h-2 w-2 rounded-full bg-red-500 ring-2 ring-red-300/50 shadow-[0_0_10px_rgba(239,68,68,0.95)]" />
+                  <span className="kn-flow-dot-2 absolute left-[-4.5px] h-2 w-2 rounded-full bg-red-500 ring-2 ring-red-300/50 shadow-[0_0_10px_rgba(239,68,68,0.95)]" />
                   <span className="kn-flow-label-2 text-[11px] font-medium text-[#cce6d0]">
                     {t("heroCard.flow2")}
                   </span>
@@ -887,7 +887,7 @@ function ProcessCoverflowCarousel() {
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      <div className="kn-cf-stage relative mx-auto h-[290px] w-full max-w-5xl sm:h-[310px] lg:h-[325px]">
+      <div className="kn-cf-stage relative mx-auto h-72.5 w-full max-w-5xl sm:h-77.5 lg:h-81.25">
         <div className="kn-cf-active-glow" aria-hidden="true" />
 
         {PROCESS_STEPS.map((step, index) => {
@@ -900,7 +900,7 @@ function ProcessCoverflowCarousel() {
             <article
               key={step.number}
               data-slot={slot}
-              className="kn-cf-slot w-[245px] sm:w-[270px] lg:w-[300px]"
+              className="kn-cf-slot w-61.25 sm:w-67.5 lg:w-75"
             >
               <ProcessCard
                 number={step.number}

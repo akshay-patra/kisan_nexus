@@ -5,6 +5,7 @@ import com.kisannexus.common.enums.QualityGrade;
 import com.kisannexus.common.enums.QuantityUnit;
 import com.kisannexus.common.enums.RequirementStatus;
 import com.kisannexus.products.Product;
+
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -32,28 +33,6 @@ public class BuyerRequirement {
     @ManyToOne(optional = false)
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
-
-// Commented by agent, reason: Replaced Double quantity/targetPrice, quality, and requiredDate with BigDecimal requestedQuantity/targetPricePerUnit, currency, min/maxQuality, requiredBy, deliveryWindow, status, and timestamps
-//     @Column(nullable = false)
-//     private Double quantity;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(nullable = false, length = 20)
-//     private QuantityUnit unit;
-// 
-//     @Column
-//     private Double targetPrice;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(nullable = false, length = 20)
-//     private QualityGrade quality;
-// 
-//     @Column(length = 500)
-//     private String deliveryLocation;
-// 
-//     @Column(nullable = false)
-//     private LocalDate requiredDate;
-// End commented by agent
 
     @Column(name = "requested_quantity", nullable = false, precision = 14, scale = 3)
     private BigDecimal requestedQuantity;
@@ -135,56 +114,6 @@ public class BuyerRequirement {
     public void setProduct(Product product) {
         this.product = product;
     }
-
-// Commented by agent, reason: Replaced Double quantity/targetPrice, quality, and requiredDate getters/setters with BigDecimal and status/window fields
-//     public Double getQuantity() {
-//         return quantity;
-//     }
-// 
-//     public void setQuantity(Double quantity) {
-//         this.quantity = quantity;
-//     }
-// 
-//     public QuantityUnit getUnit() {
-//         return unit;
-//     }
-// 
-//     public void setUnit(QuantityUnit unit) {
-//         this.unit = unit;
-//     }
-// 
-//     public Double getTargetPrice() {
-//         return targetPrice;
-//     }
-// 
-//     public void setTargetPrice(Double targetPrice) {
-//         this.targetPrice = targetPrice;
-//     }
-// 
-//     public QualityGrade getQuality() {
-//         return quality;
-//     }
-// 
-//     public void setQuality(QualityGrade quality) {
-//         this.quality = quality;
-//     }
-// 
-//     public String getDeliveryLocation() {
-//         return deliveryLocation;
-//     }
-// 
-//     public void setDeliveryLocation(String deliveryLocation) {
-//         this.deliveryLocation = deliveryLocation;
-//     }
-// 
-//     public LocalDate getRequiredDate() {
-//         return requiredDate;
-//     }
-// 
-//     public void setRequiredDate(LocalDate requiredDate) {
-//         this.requiredDate = requiredDate;
-//     }
-// End commented by agent
 
     public BigDecimal getRequestedQuantity() {
         return requestedQuantity;

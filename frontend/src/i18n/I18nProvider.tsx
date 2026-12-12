@@ -13,15 +13,14 @@ import {
   DEFAULT_LOCALE,
   INTL_LOCALES,
   isValidLocale,
-  LEGACY_LOCALE_STORAGE_KEY,
-  LOCALE_STORAGE_KEY,
   Locale,
   MESSAGES,
   normalizeLocale,
-  readBrowserLocaleCookie,
+  persistLocaleCookieViaApi,
   TranslationDictionary,
-  writePersistentLocaleCookie,
 } from "./config";
+import { apiClient } from "@/lib/api/apiClient";
+import { useAuth } from "@/lib/auth/AuthContext";
 
 export interface AuthUser {
   id: number;
@@ -120,52 +119,69 @@ export function I18nProvider({
   children: React.ReactNode;
 }) {
   const safeInitialLocale = normalizeLocale(initialLocale);
+  const auth = useAuth();
   const [locale, setLocaleState] = useState<Locale>(safeInitialLocale);
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [syncedPreferredLang, setSyncedPreferredLang] = useState<{
+    userId: number | null;
+    preferredLanguage: Locale;
+    explicit: boolean;
+  }>({
+    userId: null,
+    preferredLanguage: DEFAULT_LOCALE,
+    explicit: false,
+  });
   const [languageSyncStatus, setLanguageSyncStatus] = useState<
     "idle" | "syncing" | "synced" | "error"
   >("idle");
   const lastSyncedDbLocaleRef = useRef<Locale | null>(null);
   const authUserRef = useRef<AuthUser | null>(null);
 
+  const authLoading = auth.isLoading;
+  const authUser: AuthUser | null = useMemo(() => {
+    if (!auth.isAuthenticated || !auth.user) return null;
+    const langMatch = syncedPreferredLang.userId === auth.user.userId;
+    return {
+      id: auth.user.userId,
+      fullName: auth.user.fullName,
+      mobileNumber: auth.user.mobileNumber,
+      email: auth.user.email,
+      role: auth.activeRole ?? "FARMER",
+      preferredLanguage: langMatch ? syncedPreferredLang.preferredLanguage : locale,
+      languagePreferenceExplicit: langMatch ? syncedPreferredLang.explicit : false,
+    };
+  }, [auth.isAuthenticated, auth.user, auth.activeRole, syncedPreferredLang, locale]);
+
+  const localeRef = useRef<Locale>(safeInitialLocale);
+
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
+
   const persistLocalPreference = useCallback((next: Locale) => {
     const safeNext = normalizeLocale(next);
+    localeRef.current = safeNext;
     setLocaleState(safeNext);
-    writePersistentLocaleCookie(safeNext);
-    try {
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, safeNext);
-      window.localStorage.removeItem(LEGACY_LOCALE_STORAGE_KEY);
-    } catch {
-      // Ignore storage access restrictions
-    }
+    void persistLocaleCookieViaApi(safeNext);
   }, []);
 
-  const syncLanguageToDatabase = useCallback(async (next: Locale) => {
+  const syncLanguageToDatabase = useCallback(async (next: Locale, userId?: number | null) => {
     setLanguageSyncStatus("syncing");
     try {
-      const response = await fetch("/api/user/language", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ preferredLanguage: next }),
-      });
-
-      if (response.ok) {
-        lastSyncedDbLocaleRef.current = next;
-        setLanguageSyncStatus("synced");
-        setAuthUser((prev) =>
-          prev
-            ? {
-                ...prev,
-                preferredLanguage: next,
-                languagePreferenceExplicit: true,
-              }
-            : null
-        );
-      } else {
-        // Do not falsely mark synced when backend rejects or fails update.
-        setLanguageSyncStatus("error");
+      await apiClient.request<{ preferredLanguage: string; updated: boolean }>(
+        "/api/user/language",
+        {
+          method: "PUT",
+          body: { preferredLanguage: next },
+        }
+      );
+      lastSyncedDbLocaleRef.current = next;
+      setLanguageSyncStatus("synced");
+      if (userId) {
+        setSyncedPreferredLang({
+          userId,
+          preferredLanguage: next,
+          explicit: true,
+        });
       }
     } catch {
       // Preserve current valid browser NEXT_LOCALE preference gracefully if DB/API is temporarily unavailable.
@@ -178,92 +194,43 @@ export function I18nProvider({
   }, [authUser]);
 
   useEffect(() => {
-    const cookieLocale = readBrowserLocaleCookie();
-
-    if (cookieLocale) {
-      // Ensure legacy cookie is upgraded and localStorage stays aligned with canonical NEXT_LOCALE.
-      writePersistentLocaleCookie(cookieLocale);
-      try {
-        window.localStorage.setItem(LOCALE_STORAGE_KEY, cookieLocale);
-        window.localStorage.removeItem(LEGACY_LOCALE_STORAGE_KEY);
-      } catch {
-        // Ignore storage restrictions
-      }
-      if (cookieLocale !== safeInitialLocale) {
-        const rafId = window.requestAnimationFrame(() => {
-          setLocaleState(cookieLocale);
-        });
-        return () => window.cancelAnimationFrame(rafId);
-      }
-    } else {
-      // If browser cookies were cleared or first visit has no cookie, clear stale localStorage fallback.
-      try {
-        window.localStorage.removeItem(LOCALE_STORAGE_KEY);
-        window.localStorage.removeItem(LEGACY_LOCALE_STORAGE_KEY);
-      } catch {
-        // Ignore storage restrictions
-      }
-    }
-
-    return undefined;
-  }, [safeInitialLocale]);
-
-  useEffect(() => {
+    if (!auth.isAuthenticated || !auth.user) return;
+    const userId = auth.user.userId;
     let active = true;
 
-    async function hydrateAuthSession() {
+    void Promise.resolve().then(async () => {
       try {
-        const response = await fetch("/api/auth/me", {
-          method: "GET",
-          credentials: "include",
-        });
-
-        if (!active || !response.ok) {
-          return;
-        }
-
-        const data = (await response.json().catch(() => null)) as AuthUser | null;
-        if (!active || !data || typeof data.id !== "number") {
-          return;
-        }
+        const data = await apiClient.request<{
+          preferredLanguage?: string;
+        }>("/api/user/language", { method: "GET" });
+        if (!active || !data) return;
 
         const dbLocale = normalizeLocale(data.preferredLanguage);
-        const normalizedUser: AuthUser = {
-          ...data,
-          preferredLanguage: dbLocale,
-          languagePreferenceExplicit: Boolean(data.languagePreferenceExplicit),
-        };
-
-        setAuthUser(normalizedUser);
+        const explicit = dbLocale !== DEFAULT_LOCALE;
         lastSyncedDbLocaleRef.current = dbLocale;
+        setSyncedPreferredLang({
+          userId,
+          preferredLanguage: dbLocale,
+          explicit,
+        });
 
-        const hasExplicitAccountPref =
-          normalizedUser.languagePreferenceExplicit ||
-          dbLocale !== DEFAULT_LOCALE;
-        const browserCookie = readBrowserLocaleCookie();
-
-        if (hasExplicitAccountPref) {
-          if (browserCookie !== dbLocale) {
+        const currentCookieLocale = localeRef.current;
+        if (explicit) {
+          if (currentCookieLocale !== dbLocale) {
             persistLocalPreference(dbLocale);
           }
-        } else if (browserCookie) {
-          await syncLanguageToDatabase(browserCookie);
+        } else if (currentCookieLocale !== DEFAULT_LOCALE) {
+          await syncLanguageToDatabase(currentCookieLocale, userId);
         }
       } catch {
-        // Backend offline or unauthenticated; keep browser NEXT_LOCALE preference untouched.
-      } finally {
-        if (active) {
-          setAuthLoading(false);
-        }
+        // Keep browser NEXT_LOCALE preference untouched if backend request fails.
       }
-    }
-
-    hydrateAuthSession();
+    });
 
     return () => {
       active = false;
     };
-  }, [persistLocalPreference, syncLanguageToDatabase]);
+  }, [auth.isAuthenticated, auth.user, persistLocalPreference, syncLanguageToDatabase]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -293,7 +260,7 @@ export function I18nProvider({
         (lastSyncedDbLocaleRef.current !== safeNext ||
           !currentUser.languagePreferenceExplicit)
       ) {
-        void syncLanguageToDatabase(safeNext);
+        void syncLanguageToDatabase(safeNext, currentUser.id);
       }
     },
     [locale, persistLocalPreference, syncLanguageToDatabase]
@@ -302,12 +269,11 @@ export function I18nProvider({
   const syncAfterLogin = useCallback(
     (user: AuthUser) => {
       const resolved = normalizeLocale(user.preferredLanguage);
-      const normalizedUser: AuthUser = {
-        ...user,
+      setSyncedPreferredLang({
+        userId: user.id,
         preferredLanguage: resolved,
-        languagePreferenceExplicit: Boolean(user.languagePreferenceExplicit),
-      };
-      setAuthUser(normalizedUser);
+        explicit: Boolean(user.languagePreferenceExplicit),
+      });
       lastSyncedDbLocaleRef.current = resolved;
       setLanguageSyncStatus("synced");
       persistLocalPreference(resolved);
@@ -317,19 +283,18 @@ export function I18nProvider({
 
   const logout = useCallback(async () => {
     try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch {
-      // Clear local auth session even if network call fails
+      await auth.logout();
     } finally {
       // Only clear authentication state; NEXT_LOCALE cookie and DB preferredLanguage remain preserved.
-      setAuthUser(null);
+      setSyncedPreferredLang({
+        userId: null,
+        preferredLanguage: DEFAULT_LOCALE,
+        explicit: false,
+      });
       setLanguageSyncStatus("idle");
       lastSyncedDbLocaleRef.current = null;
     }
-  }, []);
+  }, [auth]);
 
   const t = useCallback(
     (fullKey: string, vars?: TranslationVars) => resolveKey(locale, fullKey, vars),

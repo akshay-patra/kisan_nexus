@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { RequireAuth } from "@/components/auth/RequireAuth";
+import { useAuth } from "@/lib/auth/AuthContext";
 import {
   ArrowRight,
   Bell,
@@ -45,9 +47,11 @@ export default function FarmerLayout({
   const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const headerControlsRef = useRef<HTMLDivElement | null>(null);
 
-  const { authUser, locale, logout } = useI18n();
+  const { user, logout: authLogout } = useAuth();
+  const { locale } = useI18n();
   const tPortal = useTranslations("farmer.portal");
   const tCommon = useTranslations("common");
 
@@ -63,22 +67,22 @@ export default function FarmerLayout({
     loading: false,
   });
 
-  const displayName = authUser?.fullName || tCommon("roles.farmer");
+  const activeUserId = user?.userId ?? null;
+  const displayName = user?.fullName || tCommon("roles.farmer");
   const profileSecondaryText =
-    authUser?.mobileNumber || authUser?.email || tCommon("roles.farmer");
+    user?.mobileNumber || user?.email || tCommon("roles.farmer");
 
   const notifications =
-    authUser?.id && notificationState.ownerId === authUser.id
+    activeUserId && notificationState.ownerId === activeUserId
       ? notificationState.items
       : [];
   const unreadCount =
-    authUser?.id && notificationState.ownerId === authUser.id
+    activeUserId && notificationState.ownerId === activeUserId
       ? notificationState.unreadCount
       : 0;
-  const notificationsLoading = Boolean(authUser?.id && notificationState.loading);
+  const notificationsLoading = Boolean(activeUserId && notificationState.loading);
 
   useEffect(() => {
-    const activeUserId = authUser?.id ?? null;
     if (!activeUserId) return;
 
     let cancelled = false;
@@ -113,7 +117,7 @@ export default function FarmerLayout({
     return () => {
       cancelled = true;
     };
-  }, [authUser?.id]);
+  }, [activeUserId]);
 
   const handleMarkNotificationRead = async (item: NotificationItem) => {
     if (item.readAt) return;
@@ -180,17 +184,19 @@ export default function FarmerLayout({
   };
 
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
     setNotificationState({
       ownerId: null,
       items: [],
       unreadCount: 0,
       loading: false,
     });
-    await logout();
+    await authLogout();
     setMobileMenuOpen(false);
     setProfileMenuOpen(false);
     setNotificationsOpen(false);
-    router.push("/login");
+    router.replace("/login");
   };
 
   const breadcrumbItems = [
@@ -207,6 +213,7 @@ export default function FarmerLayout({
   ];
 
   return (
+    <RequireAuth allowedRoles={["FARMER"]}>
     <div className="min-h-svh min-h-screen overflow-x-clip bg-[#F6F8F5] text-[#1E2933]">
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
@@ -455,10 +462,11 @@ export default function FarmerLayout({
 
             <button
               type="button"
+              disabled={loggingOut}
               onClick={handleLogout}
               title={tCommon("navigation.logout")}
               aria-label={tCommon("navigation.logout")}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-50"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -757,5 +765,6 @@ export default function FarmerLayout({
         <main className="flex min-w-0 flex-1 flex-col bg-[#F6F8F5]">{children}</main>
       </div>
     </div>
+    </RequireAuth>
   );
 }

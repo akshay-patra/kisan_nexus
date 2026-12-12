@@ -1,7 +1,9 @@
 package com.kisannexus.supply;
 
 import com.kisannexus.common.enums.SupplyStatus;
+
 import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -19,6 +21,14 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
 
     @Query("SELECT s FROM SupplyListing s JOIN FETCH s.product WHERE s.farmer.id = :farmerId ORDER BY s.createdAt DESC, s.id DESC")
     List<SupplyListing> findWithProductByFarmerIdOrderByCreatedAtDesc(@Param("farmerId") Long farmerId);
+
+    List<SupplyListing> findByFarmerRoleAccountId(Long roleAccountId);
+
+    Optional<SupplyListing> findByIdAndFarmerRoleAccountId(Long id, Long roleAccountId);
+
+    boolean existsByIdAndFarmerRoleAccountId(Long id, Long roleAccountId);
+
+    List<SupplyListing> findByStatusIn(Collection<SupplyStatus> statuses);
 
     List<SupplyListing> findByProductIdAndStatus(Long productId,
                                                  SupplyStatus status);

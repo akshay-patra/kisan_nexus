@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useState } from "react";
+import { RequireAuth } from "@/components/auth/RequireAuth";
+import { useAuth } from "@/lib/auth/AuthContext";
 import {
   Bell,
   LayoutDashboard,
@@ -17,7 +19,7 @@ import {
   PanelLeftClose,
 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { useI18n, useTranslations } from "@/i18n/I18nProvider";
+import { useTranslations } from "@/i18n/I18nProvider";
 
 const navigation = [
   {
@@ -54,18 +56,24 @@ export default function BuyerLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { logout } = useI18n();
+  const [loggingOut, setLoggingOut] = useState(false);
   const t = useTranslations("buyer.layout");
   const tCommon = useTranslations("common");
 
+  const displayName = user?.fullName || tCommon("roles.buyer");
+
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
     await logout();
     setMobileMenuOpen(false);
-    router.push("/login");
+    router.replace("/login");
   };
 
   return (
+    <RequireAuth allowedRoles={["BUYER"]}>
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Overlay for mobile */}
       {mobileMenuOpen && (
@@ -140,14 +148,23 @@ export default function BuyerLayout({
         </nav>
 
         {/* Bottom / Logout */}
-        <div className="border-t border-slate-200 p-4">
+        <div className="border-t border-slate-200 p-4 space-y-3">
+          {user && (
+            <div className="rounded-xl bg-slate-50 px-3 py-2">
+              <p className="truncate text-sm font-semibold text-slate-900">
+                {displayName}
+              </p>
+              <p className="text-xs text-slate-500">Buyer</p>
+            </div>
+          )}
           <button
             type="button"
+            disabled={loggingOut}
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
           >
             <LogOut className="h-5 w-5" />
-            {tCommon("navigation.logout")}
+            {loggingOut ? tCommon("actions.loading") : tCommon("navigation.logout")}
           </button>
         </div>
       </aside>
@@ -205,5 +222,6 @@ export default function BuyerLayout({
         <main className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
+    </RequireAuth>
   );
 }

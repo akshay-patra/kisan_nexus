@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { AuthProvider } from "@/lib/auth/AuthContext";
 import "./globals.css";
 import {
   getMessages,
@@ -45,7 +46,9 @@ export default async function RootLayout({
   return (
     <html lang={initialLocale}>
       <body>
-        <I18nProvider initialLocale={initialLocale}>{children}</I18nProvider>
+        <AuthProvider>
+          <I18nProvider initialLocale={initialLocale}>{children}</I18nProvider>
+        </AuthProvider>
       </body>
     </html>
   );

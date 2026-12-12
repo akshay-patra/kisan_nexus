@@ -1,10 +1,7 @@
 package com.kisannexus.fpos;
 
-// Commented by agent, reason: Decoupled FPO organization from 1:1 User FK; people link to FPOs through FpoMember and RoleAccount
-// import com.kisannexus.users.User;
-// import jakarta.persistence.*;
-// End commented by agent
 import com.kisannexus.common.enums.VerificationStatus;
+
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -21,21 +18,6 @@ public class Fpo {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-// Commented by agent, reason: Removed 1:1 user_id ownership from FPO organization; added operatingArea, verificationStatus, and timestamps
-//     @OneToOne(optional = false)
-//     @JoinColumn(name = "user_id", nullable = false, unique = true)
-//     private User user;
-// 
-//     @Column(nullable = false, length = 150)
-//     private String fpoName;
-// 
-//     @Column(unique = true, length = 100)
-//     private String registrationNumber;
-// 
-//     @Column(length = 500)
-//     private String location;
-// End commented by agent
 
     @Column(name = "fpo_name", nullable = false, length = 150)
     private String fpoName;
@@ -80,16 +62,6 @@ public class Fpo {
     public Long getId() {
         return id;
     }
-
-// Commented by agent, reason: Removed 1:1 user getter/setter from Fpo; membership is managed via FpoMember
-//     public User getUser() {
-//         return user;
-//     }
-// 
-//     public void setUser(User user) {
-//         this.user = user;
-//     }
-// End commented by agent
 
     public String getFpoName() {
         return fpoName;

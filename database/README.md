@@ -9,6 +9,8 @@ Database schemas, non-destructive PostgreSQL migrations, and controlled seed dat
 3. `migrations/003_products_supply_requirements_matches.sql`
 4. `migrations/004_aggregations_orders_logistics.sql`
 5. `migrations/005_forecasting_verification_notifications_audit.sql`
+6. `migrations/006_drop_legacy_columns.sql` *(only after `001`–`005` when you are ready to remove retired v1 columns)*
+7. `migrations/007_auth_sessions_and_otp_consumed.sql` *(adds identity-level `users.email` / `email_verified` with conflict checks, `otp_verifications.consumed_at`, and `refresh_tokens`)*
 
 ## Seed Order
 

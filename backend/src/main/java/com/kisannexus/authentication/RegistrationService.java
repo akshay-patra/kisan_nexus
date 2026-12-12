@@ -4,8 +4,7 @@ import com.kisannexus.authentication.dto.AddRoleRequest;
 import com.kisannexus.authentication.dto.RegisterRequest;
 import com.kisannexus.authentication.dto.RegistrationResponse;
 import com.kisannexus.authentication.otp.OtpPurpose;
-import com.kisannexus.authentication.otp.OtpRepository;
-import com.kisannexus.authentication.otp.OtpVerification;
+import com.kisannexus.authentication.otp.OtpService;
 import com.kisannexus.buyers.Buyer;
 import com.kisannexus.buyers.BuyerRepository;
 import com.kisannexus.common.enums.*;
@@ -17,10 +16,12 @@ import com.kisannexus.fpos.Fpo;
 import com.kisannexus.fpos.FpoMember;
 import com.kisannexus.fpos.FpoMemberRepository;
 import com.kisannexus.fpos.FpoRepository;
+import com.kisannexus.security.PasswordPolicyValidator;
 import com.kisannexus.users.RoleAccount;
 import com.kisannexus.users.RoleAccountRepository;
 import com.kisannexus.users.User;
 import com.kisannexus.users.UserRepository;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,20 +35,9 @@ public class RegistrationService {
     private final BuyerRepository buyerRepository;
     private final FpoRepository fpoRepository;
     private final FpoMemberRepository fpoMemberRepository;
-    private final OtpRepository otpRepository;
+    private final OtpService otpService;
     private final PasswordEncoder passwordEncoder;
-
-// Commented by agent, reason: Extended constructor to inject RoleAccountRepository and role-profile repositories for atomic registration
-//     public RegistrationService(
-//             UserRepository userRepository,
-//             OtpRepository otpRepository,
-//             PasswordEncoder passwordEncoder
-//     ) {
-//         this.userRepository = userRepository;
-//         this.otpRepository = otpRepository;
-//         this.passwordEncoder = passwordEncoder;
-//     }
-// End commented by agent
+    private final PasswordPolicyValidator passwordPolicyValidator;
 
     public RegistrationService(
             UserRepository userRepository,
@@ -56,101 +46,32 @@ public class RegistrationService {
             BuyerRepository buyerRepository,
             FpoRepository fpoRepository,
             FpoMemberRepository fpoMemberRepository,
-            OtpRepository otpRepository,
-            PasswordEncoder passwordEncoder
-    ) {
+            OtpService otpService,
+            PasswordEncoder passwordEncoder,
+            PasswordPolicyValidator passwordPolicyValidator) {
         this.userRepository = userRepository;
         this.roleAccountRepository = roleAccountRepository;
         this.farmerRepository = farmerRepository;
         this.buyerRepository = buyerRepository;
         this.fpoRepository = fpoRepository;
         this.fpoMemberRepository = fpoMemberRepository;
-        this.otpRepository = otpRepository;
+        this.otpService = otpService;
         this.passwordEncoder = passwordEncoder;
+        this.passwordPolicyValidator = passwordPolicyValidator;
     }
-
-// Commented by agent, reason: Replaced single-role User creation with mobile-centred single identity + explicit RoleAccount + atomic role-profile creation
-//     @Transactional
-//     public User register(RegisterRequest request) {
-// 
-//         // 1. Prevent duplicate mobile numbers
-//         if (userRepository.existsByMobileNumber(request.getMobileNumber())) {
-//             throw new IllegalArgumentException(
-//                     "Mobile number is already registered"
-//             );
-//         }
-// 
-//         // 2. Prevent duplicate email addresses
-//         if (request.getEmail() != null
-//                 && !request.getEmail().isBlank()
-//                 && userRepository.existsByEmail(request.getEmail())) {
-// 
-//             throw new IllegalArgumentException(
-//                     "Email is already registered"
-//             );
-//         }
-// 
-//         // 3. Public registration must never create ADMIN users
-//         if (request.getRole() == UserRole.ADMIN) {
-//             throw new IllegalArgumentException(
-//                     "ADMIN registration is not allowed"
-//             );
-//         }
-// 
-//         // 4. Confirm mobile OTP was successfully verified
-//         OtpVerification verifiedOtp =
-//                 otpRepository
-//                         .findTopByDestinationAndPurposeAndUsedTrueAndVerifiedAtIsNotNullOrderByCreatedAtDesc(
-//                                 request.getMobileNumber(),
-//                                 OtpPurpose.MOBILE_REGISTRATION
-//                         )
-//                         .orElse(null);
-// 
-//         if (verifiedOtp == null) {
-//             throw new IllegalArgumentException(
-//                     "Mobile number has not been verified"
-//             );
-//         }
-// 
-//         // 5. Create User
-//         User user = new User();
-// 
-//         user.setFullName(request.getFullName());
-//         user.setMobileNumber(request.getMobileNumber());
-//         user.setEmail(request.getEmail());
-//         user.setLocation(request.getLocation());
-//         user.setRole(request.getRole());
-// 
-//         // 6. NEVER store the raw password
-//         user.setPasswordHash(
-//                 passwordEncoder.encode(request.getPassword())
-//         );
-// 
-//         // 7. Registration defaults
-//         user.setActive(true);
-//         user.setMobileVerified(true);
-//         user.setEmailVerified(false);
-// 
-//         return userRepository.save(user);
-//     }
-// End commented by agent
 
     @Transactional
     public RegistrationResponse register(RegisterRequest request) {
         if (request.getRole() == UserRole.ADMIN) {
             throw new IllegalArgumentException("ADMIN registration is not allowed");
         }
+        passwordPolicyValidator.validate(request.getPassword());
 
         String normalizedMobile = MobileNumberNormalizer.normalizeToE164(request.getMobileNumber());
         String normalizedEmail = MobileNumberNormalizer.normalizeOptionalEmail(request.getEmail());
 
-        OtpVerification verifiedOtp = findVerifiedMobileOtp(normalizedMobile);
-        if (verifiedOtp == null) {
-            throw new IllegalArgumentException("Mobile number has not been verified");
-        }
-
-        if (normalizedEmail != null && roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new IllegalArgumentException("Email is already registered");
+        if (normalizedEmail == null) {
+            throw new IllegalArgumentException("Email is required");
         }
 
         String requestedLanguage = request.getPreferredLanguage();
@@ -168,11 +89,20 @@ public class RegistrationService {
 
         User user = userRepository.findByMobileNumber(normalizedMobile).orElse(null);
         if (user == null) {
+            if (userRepository.existsByEmailIgnoreCase(normalizedEmail)
+                    || roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+                throw new IllegalArgumentException("Email is already registered");
+            }
+
+            otpService.consumeVerifiedOtp(normalizedEmail, OtpPurpose.EMAIL_VERIFICATION);
+
             user = new User();
             user.setFullName(request.getFullName().trim());
             user.setMobileNumber(normalizedMobile);
+            user.setEmail(normalizedEmail);
+            user.setEmailVerified(true);
             user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-            user.setMobileVerified(true);
+            user.setMobileVerified(false);
             user.setIdentityStatus(IdentityStatus.ACTIVE);
             user.setPreferredLanguage(normalizedLanguage);
             user.setLanguagePreferenceExplicit(explicitLanguage);
@@ -189,9 +119,28 @@ public class RegistrationService {
                 user.setLanguagePreferenceExplicit(true);
                 user = userRepository.save(user);
             }
+            if (roleAccountRepository.existsByUserIdAndRole(user.getId(), request.getRole())) {
+                throw new IllegalArgumentException(
+                        "Role " + request.getRole() + " is already created for this mobile identity");
+            }
+            if (user.getEmail() != null) {
+                if (!user.getEmail().equalsIgnoreCase(normalizedEmail)) {
+                    throw new IllegalArgumentException("Email does not match the registered identity email");
+                }
+                otpService.consumeVerifiedOtp(normalizedEmail, OtpPurpose.EMAIL_VERIFICATION);
+            } else {
+                if (userRepository.existsByEmailIgnoreCase(normalizedEmail)
+                        || roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+                    throw new IllegalArgumentException("Email is already registered");
+                }
+                otpService.consumeVerifiedOtp(normalizedEmail, OtpPurpose.EMAIL_VERIFICATION);
+                user.setEmail(normalizedEmail);
+                user.setEmailVerified(true);
+                user = userRepository.save(user);
+            }
         }
 
-        return createRoleAccountAndProfile(user, request.getRole(), normalizedEmail, request);
+        return createRoleAccountAndProfile(user, request.getRole(), null, request);
     }
 
     @Transactional
@@ -205,12 +154,15 @@ public class RegistrationService {
         if (user.getIdentityStatus() != IdentityStatus.ACTIVE) {
             throw new IllegalArgumentException("User identity is not active");
         }
-        if (!Boolean.TRUE.equals(user.getMobileVerified())) {
-            throw new IllegalArgumentException("Mobile number has not been verified");
+
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new IllegalArgumentException("Identity email has not been verified");
         }
 
         String normalizedEmail = MobileNumberNormalizer.normalizeOptionalEmail(request.getEmail());
-        if (normalizedEmail != null && roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+        if (normalizedEmail != null
+                && (userRepository.existsByEmailIgnoreCase(normalizedEmail)
+                        || roleAccountRepository.existsByEmailIgnoreCase(normalizedEmail))) {
             throw new IllegalArgumentException("Email is already registered");
         }
 
@@ -234,8 +186,7 @@ public class RegistrationService {
             User user,
             UserRole role,
             String normalizedEmail,
-            RegisterRequest request
-    ) {
+            RegisterRequest request) {
         if (roleAccountRepository.existsByUserIdAndRole(user.getId(), role)) {
             throw new IllegalArgumentException("Role " + role + " is already created for this mobile identity");
         }
@@ -251,13 +202,14 @@ public class RegistrationService {
 
         Long profileId = createProfileForRole(user, roleAccount, request);
 
+        String responseEmail = roleAccount.getEmail() != null ? roleAccount.getEmail() : user.getEmail();
         return new RegistrationResponse(
                 user.getId(),
                 roleAccount.getId(),
                 profileId,
                 user.getFullName(),
                 user.getMobileNumber(),
-                roleAccount.getEmail(),
+                responseEmail,
                 roleAccount.getRole(),
                 LanguageSupport.normalizeOrDefault(user.getPreferredLanguage()),
                 "Registration successful"
@@ -323,16 +275,4 @@ public class RegistrationService {
         };
     }
 
-    private OtpVerification findVerifiedMobileOtp(String normalizedMobile) {
-        return otpRepository
-                .findTopByDestinationAndPurposeAndUsedTrueAndVerifiedAtIsNotNullOrderByCreatedAtDesc(
-                        normalizedMobile,
-                        OtpPurpose.MOBILE_REGISTRATION
-                )
-                .or(() -> otpRepository.findTopByDestinationAndPurposeAndUsedTrueAndVerifiedAtIsNotNullOrderByCreatedAtDesc(
-                        normalizedMobile,
-                        OtpPurpose.ADD_ROLE
-                ))
-                .orElse(null);
-    }
 }

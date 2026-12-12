@@ -45,7 +45,8 @@
       "viewAllArrow": "सभी देखें →",
       "viewDetails": "विवरण देखें",
       "details": "विवरण",
-      "saveDraft": "ड्राफ्ट सहेजें"
+      "saveDraft": "ड्राफ्ट सहेजें",
+      "loading": "लोड हो रहा है..."
     },
     "roles": {
       "farmer": "किसान",

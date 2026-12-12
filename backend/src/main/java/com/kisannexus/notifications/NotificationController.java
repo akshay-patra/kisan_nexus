@@ -2,6 +2,7 @@ package com.kisannexus.notifications;
 
 import com.kisannexus.authentication.AuthenticationFailedException;
 import com.kisannexus.common.enums.NotificationChannel;
+import com.kisannexus.security.AuthenticatedPrincipal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -84,10 +85,14 @@ public class NotificationController {
     }
 
     private Long requireUserId(Authentication authentication) {
-        if (authentication == null || !(authentication.getPrincipal() instanceof Long userId)) {
-            throw new AuthenticationFailedException("Not authenticated");
+        Object principal = authentication != null ? authentication.getPrincipal() : null;
+        if (principal instanceof AuthenticatedPrincipal ap && ap.userId() != null) {
+            return ap.userId();
         }
-        return userId;
+        if (principal instanceof Long userId) {
+            return userId;
+        }
+        throw new AuthenticationFailedException("Not authenticated");
     }
 
     private NotificationItemDto toDto(Notification notification) {

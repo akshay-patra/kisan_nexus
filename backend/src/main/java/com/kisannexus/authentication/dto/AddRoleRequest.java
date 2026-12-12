@@ -3,6 +3,7 @@ package com.kisannexus.authentication.dto;
 import com.kisannexus.common.enums.BuyerType;
 import com.kisannexus.common.enums.FarmingType;
 import com.kisannexus.common.enums.UserRole;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;

@@ -41,11 +41,6 @@ public class AggregationContribution {
     @JoinColumn(name = "farmer_id", nullable = false)
     private Farmer farmer;
 
-// Commented by agent, reason: Replaced Double contributedQuantity with BigDecimal and added unit, agreedPricePerUnit, contributionStatus, and createdAt
-//     @Column(nullable = false)
-//     private Double contributedQuantity;
-// End commented by agent
-
     @Column(name = "contributed_quantity", nullable = false, precision = 14, scale = 3)
     private BigDecimal contributedQuantity;
 
@@ -103,16 +98,6 @@ public class AggregationContribution {
     public void setFarmer(Farmer farmer) {
         this.farmer = farmer;
     }
-
-// Commented by agent, reason: Replaced Double contributedQuantity getter/setter with BigDecimal
-//     public Double getContributedQuantity() {
-//         return contributedQuantity;
-//     }
-// 
-//     public void setContributedQuantity(Double contributedQuantity) {
-//         this.contributedQuantity = contributedQuantity;
-//     }
-// End commented by agent
 
     public BigDecimal getContributedQuantity() {
         return contributedQuantity;

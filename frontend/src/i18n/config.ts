@@ -8,8 +8,6 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_COOKIE_NAME = "NEXT_LOCALE";
 export const LEGACY_LOCALE_COOKIE_NAME = "kisan_nexus_locale";
-export const LOCALE_STORAGE_KEY = "NEXT_LOCALE";
-export const LEGACY_LOCALE_STORAGE_KEY = "kisan_nexus_locale";
 export const LOCALE_COOKIE_MAX_AGE_SECONDS = 31536000; // 365 days (~1 year)
 
 export type TranslationDictionary = typeof en;
@@ -60,41 +58,16 @@ export function getMessages(locale: Locale): TranslationDictionary {
   return MESSAGES[locale] ?? MESSAGES[DEFAULT_LOCALE];
 }
 
-function readRawCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`));
-  if (!match) return null;
+export async function persistLocaleCookieViaApi(locale: Locale): Promise<void> {
+  if (!isValidLocale(locale)) return;
   try {
-    return decodeURIComponent(match[1]);
+    await fetch("/api/i18n/locale", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ locale: normalizeLocale(locale) }),
+    });
   } catch {
-    return match[1];
-  }
-}
-
-export function readBrowserLocaleCookie(): Locale | null {
-  const primary = readRawCookie(LOCALE_COOKIE_NAME);
-  if (isValidLocale(primary)) {
-    return primary.trim() as Locale;
-  }
-  const legacy = readRawCookie(LEGACY_LOCALE_COOKIE_NAME);
-  if (isValidLocale(legacy)) {
-    return legacy.trim() as Locale;
-  }
-  return null;
-}
-
-export function writePersistentLocaleCookie(locale: Locale): void {
-  if (!isValidLocale(locale) || typeof document === "undefined") return;
-  const safeLocale = normalizeLocale(locale);
-  const isHttps =
-    typeof window !== "undefined" && window.location.protocol === "https:";
-  const secureFlag = isHttps ? "; Secure" : "";
-
-  document.cookie = `${LOCALE_COOKIE_NAME}=${safeLocale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secureFlag}`;
-
-  // Clean up legacy Phase 2 cookie name if present so only NEXT_LOCALE remains authoritative.
-  if (readRawCookie(LEGACY_LOCALE_COOKIE_NAME) !== null) {
-    document.cookie = `${LEGACY_LOCALE_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
+    // Ignore transient network failures when updating locale cookie
   }
 }

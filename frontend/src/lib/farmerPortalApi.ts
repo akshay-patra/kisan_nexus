@@ -1,3 +1,6 @@
+import { apiClient } from "@/lib/api/apiClient";
+import { ApiError } from "@/lib/api/apiError";
+
 export interface FarmerProfileSummary {
   farmerId: number;
   userId: number;
@@ -295,30 +298,21 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    credentials: "include",
-    cache: "no-store",
-    ...init,
-    headers: {
-      Accept: "application/json",
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(init?.headers ?? {}),
-    },
-  });
-
-  if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const data = (await response.json()) as { message?: string };
-      if (data?.message) message = data.message;
-    } catch {
-      // keep fallback
+async function requestJson<T>(
+  url: string,
+  method: "GET" | "POST" = "GET"
+): Promise<T> {
+  try {
+    return await apiClient.request<T>(url, { method });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw new ApiRequestError(error.status, error.message);
     }
-    throw new ApiRequestError(response.status, message);
+    throw new ApiRequestError(
+      0,
+      error instanceof Error ? error.message : "Request failed"
+    );
   }
-
-  return (await response.json()) as T;
 }
 
 export function fetchFarmerDashboardOverview(): Promise<FarmerPortalOverviewData> {
@@ -334,15 +328,11 @@ export function fetchNotifications(): Promise<NotificationListResponse> {
 }
 
 export function markNotificationRead(id: number): Promise<NotificationItem> {
-  return requestJson<NotificationItem>(`/api/notifications/${id}/read`, {
-    method: "POST",
-  });
+  return requestJson<NotificationItem>(`/api/notifications/${id}/read`, "POST");
 }
 
 export function markAllNotificationsRead(): Promise<{ updatedCount: number }> {
-  return requestJson<{ updatedCount: number }>("/api/notifications/read-all", {
-    method: "POST",
-  });
+  return requestJson<{ updatedCount: number }>("/api/notifications/read-all", "POST");
 }
 
 export function formatShortDate(isoValue: string | null | undefined, locale: string): string {

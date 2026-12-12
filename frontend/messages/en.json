@@ -45,7 +45,8 @@
       "viewAllArrow": "View all →",
       "viewDetails": "View Details",
       "details": "Details",
-      "saveDraft": "Save Draft"
+      "saveDraft": "Save Draft",
+      "loading": "Loading..."
     },
     "roles": {
       "farmer": "Farmer",

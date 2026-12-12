@@ -5,6 +5,7 @@ import com.kisannexus.common.enums.RoleStatus;
 import com.kisannexus.common.enums.UserRole;
 import com.kisannexus.common.i18n.LanguageSupport;
 import com.kisannexus.common.util.MobileNumberNormalizer;
+import com.kisannexus.security.RefreshProperties;
 import com.kisannexus.users.RoleAccount;
 import com.kisannexus.users.RoleAccountRepository;
 import com.kisannexus.users.User;
@@ -21,7 +22,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
@@ -33,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ActiveProfiles("test")
+@Transactional
 class LanguagePreferenceIntegrationTest {
 
     @Autowired
@@ -47,6 +52,12 @@ class LanguagePreferenceIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private RefreshProperties refreshProperties;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -55,8 +66,6 @@ class LanguagePreferenceIntegrationTest {
                 .webAppContextSetup(this.context)
                 .apply(springSecurity())
                 .build();
-        roleAccountRepository.deleteAll();
-        userRepository.deleteAll();
     }
 
     private User createUser(String mobile, String email, String preferredLanguage, boolean explicit) {
@@ -64,7 +73,9 @@ class LanguagePreferenceIntegrationTest {
         User user = new User();
         user.setFullName("Test User");
         user.setMobileNumber(normalizedMobile);
-        user.setPasswordHash(passwordEncoder.encode("SecretPass123"));
+        user.setEmail(email);
+        user.setEmailVerified(true);
+        user.setPasswordHash(passwordEncoder.encode("SecretPass123!"));
         user.setIdentityStatus(IdentityStatus.ACTIVE);
         user.setMobileVerified(true);
         user.setPreferredLanguage(preferredLanguage);
@@ -76,105 +87,105 @@ class LanguagePreferenceIntegrationTest {
         roleAccount.setRole(UserRole.FARMER);
         roleAccount.setRoleStatus(RoleStatus.ACTIVE);
         roleAccount.setEmail(email);
-        roleAccount.setEmailVerified(false);
+        roleAccount.setEmailVerified(true);
         roleAccount.setProfileCompleted(true);
         roleAccountRepository.save(roleAccount);
         return user;
     }
 
-    private Cookie extractSessionCookie(MvcResult result) {
-        Cookie sessionCookie = result.getResponse().getCookie(LanguageSupport.SESSION_COOKIE_NAME);
-        assertNotNull(sessionCookie, "Expected KN_SESSION cookie on login response");
-        assertTrue(sessionCookie.isHttpOnly(), "KN_SESSION cookie must be HttpOnly");
-        return sessionCookie;
+    private String extractAccessToken(MvcResult result) throws Exception {
+        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
+        String token = root.path("accessToken").asText("");
+        assertFalse(token.isBlank(), "Expected accessToken in login response");
+        return token;
     }
 
     @Test
     void firstLoginWithNoExplicitAccountPreferenceAdoptsValidBrowserCookie() throws Exception {
-        createUser("9111111111", "first@test.com", "en", false);
+        createUser("9181111111", "first-lang@test.com", "en", false);
 
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                 .cookie(new Cookie(LanguageSupport.LOCALE_COOKIE_NAME, "hi"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
-                          "loginMethod": "mobile",
-                          "identifier": "9111111111",
-                          "password": "SecretPass123"
+                          "identifier": "9181111111",
+                          "password": "SecretPass123!"
                         }
                         """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.preferredLanguage").value("hi"))
-                .andExpect(jsonPath("$.languagePreferenceExplicit").value(true))
                 .andReturn();
 
         Cookie localeCookie = result.getResponse().getCookie(LanguageSupport.LOCALE_COOKIE_NAME);
         assertNotNull(localeCookie);
         assertEquals("hi", localeCookie.getValue());
 
-        User updated = userRepository.findByMobileNumber("+919111111111").orElseThrow();
+        String token = extractAccessToken(result);
+        mockMvc.perform(get("/api/user/language")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLanguage").value("hi"));
+
+        User updated = userRepository.findByMobileNumber("+919181111111").orElseThrow();
         assertEquals("hi", updated.getPreferredLanguage());
         assertTrue(updated.getLanguagePreferenceExplicit());
     }
 
     @Test
     void loginRestoresExplicitAccountPreferenceEvenOnCleanDeviceOrClearedCookies() throws Exception {
-        createUser("9222222222", "restore@test.com", "mr", true);
+        createUser("9182222222", "restore-lang@test.com", "mr", true);
 
-        // No NEXT_LOCALE cookie sent (simulates new device / cleared cookies)
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
-                          "loginMethod": "email",
-                          "identifier": "restore@test.com",
-                          "password": "SecretPass123"
+                          "identifier": "restore-lang@test.com",
+                          "password": "SecretPass123!"
                         }
                         """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.preferredLanguage").value("mr"))
                 .andReturn();
 
         Cookie localeCookie = result.getResponse().getCookie(LanguageSupport.LOCALE_COOKIE_NAME);
         assertNotNull(localeCookie);
         assertEquals("mr", localeCookie.getValue());
 
-        // Also ensure explicit English account preference is NOT overwritten by a Hindi browser cookie
-        createUser("9333333333", "expliciten@test.com", "en", true);
-        mockMvc.perform(post("/api/auth/login")
+        // Explicit English account preference is NOT overwritten by Hindi browser cookie
+        createUser("9183333333", "expliciten-lang@test.com", "en", true);
+        MvcResult enResult = mockMvc.perform(post("/api/auth/login")
                 .cookie(new Cookie(LanguageSupport.LOCALE_COOKIE_NAME, "hi"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
-                          "loginMethod": "mobile",
-                          "identifier": "9333333333",
-                          "password": "SecretPass123"
-                        }
-                        """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.preferredLanguage").value("en"));
-    }
-
-    @Test
-    void authenticatedUserUpdatesLanguageAndSkipsRedundantWrites() throws Exception {
-        createUser("9444444444", "update@test.com", "en", false);
-
-        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {
-                          "identifier": "9444444444",
-                          "password": "SecretPass123"
+                          "identifier": "9183333333",
+                          "password": "SecretPass123!"
                         }
                         """))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        Cookie sessionCookie = extractSessionCookie(loginResult);
+        assertEquals("en", enResult.getResponse().getCookie(LanguageSupport.LOCALE_COOKIE_NAME).getValue());
+    }
 
-        // Change to Hindi
+    @Test
+    void authenticatedUserUpdatesLanguageAndSkipsRedundantWrites() throws Exception {
+        createUser("9184444444", "update-lang@test.com", "en", false);
+
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "identifier": "9184444444",
+                          "password": "SecretPass123!"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String token = extractAccessToken(loginResult);
+
         MvcResult updateRes = mockMvc.perform(put("/api/user/language")
-                .cookie(sessionCookie)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         { "preferredLanguage": "hi" }
@@ -186,9 +197,8 @@ class LanguagePreferenceIntegrationTest {
 
         assertEquals("hi", updateRes.getResponse().getCookie(LanguageSupport.LOCALE_COOKIE_NAME).getValue());
 
-        // Same language again -> skips redundant DB update
         mockMvc.perform(put("/api/user/language")
-                .cookie(sessionCookie)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         { "preferredLanguage": "hi" }
@@ -197,9 +207,8 @@ class LanguagePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.preferredLanguage").value("hi"))
                 .andExpect(jsonPath("$.updated").value(false));
 
-        // Change Hindi -> Marathi
         mockMvc.perform(put("/api/user/language")
-                .cookie(sessionCookie)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         { "preferredLanguage": "mr" }
@@ -208,52 +217,55 @@ class LanguagePreferenceIntegrationTest {
                 .andExpect(jsonPath("$.preferredLanguage").value("mr"))
                 .andExpect(jsonPath("$.updated").value(true));
 
-        User persisted = userRepository.findByMobileNumber("+919444444444").orElseThrow();
+        User persisted = userRepository.findByMobileNumber("+919184444444").orElseThrow();
         assertEquals("mr", persisted.getPreferredLanguage());
     }
 
     @Test
-    void logoutClearsOnlySessionCookieAndPreservesNextLocaleAndDatabasePreference() throws Exception {
-        createUser("9555555555", "logout@test.com", "hi", true);
+    void logoutClearsOnlyAuthCookieAndPreservesNextLocaleAndDatabasePreference() throws Exception {
+        createUser("9185555555", "logout-lang@test.com", "hi", true);
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                 .cookie(new Cookie(LanguageSupport.LOCALE_COOKIE_NAME, "hi"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
-                          "identifier": "9555555555",
-                          "password": "SecretPass123"
+                          "identifier": "9185555555",
+                          "password": "SecretPass123!"
                         }
                         """))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        Cookie sessionCookie = extractSessionCookie(loginResult);
+        String token = extractAccessToken(loginResult);
+        Cookie refreshCookie = loginResult.getResponse().getCookie(refreshProperties.getCookieName());
+        assertNotNull(refreshCookie);
 
         MvcResult logoutResult = mockMvc.perform(post("/api/auth/logout")
-                .cookie(sessionCookie, new Cookie(LanguageSupport.LOCALE_COOKIE_NAME, "hi")))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .header(HttpHeaders.ORIGIN, refreshProperties.getAllowedOrigins().get(0))
+                .header(refreshProperties.getCsrfHeaderName(), "XMLHttpRequest")
+                .cookie(refreshCookie, new Cookie(LanguageSupport.LOCALE_COOKIE_NAME, "hi")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
                 .andReturn();
 
         List<String> setCookieHeaders = logoutResult.getResponse().getHeaders(HttpHeaders.SET_COOKIE);
-        assertEquals(1, setCookieHeaders.size(), "Logout should only emit session clear cookie");
-        assertTrue(setCookieHeaders.get(0).contains(LanguageSupport.SESSION_COOKIE_NAME + "=;"));
+        assertEquals(1, setCookieHeaders.size(), "Logout should only emit auth refresh clear cookie");
+        assertTrue(setCookieHeaders.get(0).contains(refreshProperties.getCookieName() + "=;"));
         assertTrue(setCookieHeaders.get(0).contains("Max-Age=0"));
         assertFalse(
                 setCookieHeaders.stream().anyMatch(h -> h.contains(LanguageSupport.LOCALE_COOKIE_NAME)),
                 "Logout must never delete or reset NEXT_LOCALE"
         );
 
-        User persisted = userRepository.findByMobileNumber("+919555555555").orElseThrow();
+        User persisted = userRepository.findByMobileNumber("+919185555555").orElseThrow();
         assertEquals("hi", persisted.getPreferredLanguage(), "DB preferredLanguage must be preserved after logout");
     }
 
     @Test
     void rejectsInvalidLanguagesAndUnauthenticatedOrTamperedRequests() throws Exception {
-        createUser("9666666666", "sec@test.com", "en", false);
+        createUser("9186666666", "sec-lang@test.com", "en", false);
 
-        // Unauthenticated requests -> 401
         mockMvc.perform(get("/api/auth/me"))
                 .andExpect(status().isUnauthorized());
 
@@ -262,40 +274,37 @@ class LanguagePreferenceIntegrationTest {
                 .content("{\"preferredLanguage\":\"hi\"}"))
                 .andExpect(status().isUnauthorized());
 
-        // Tampered session token -> 401
         mockMvc.perform(put("/api/user/language")
-                .cookie(new Cookie(LanguageSupport.SESSION_COOKIE_NAME, "ZmFrZS5wYXlsb2Fk.dGFtcGVyZWQ"))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.jwt.token")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"preferredLanguage\":\"hi\"}"))
                 .andExpect(status().isUnauthorized());
 
-        // Valid login + invalid language -> 400 Bad Request
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
-                          "identifier": "9666666666",
-                          "password": "SecretPass123"
+                          "identifier": "9186666666",
+                          "password": "SecretPass123!"
                         }
                         """))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        Cookie sessionCookie = extractSessionCookie(loginResult);
+        String token = extractAccessToken(loginResult);
 
         mockMvc.perform(put("/api/user/language")
-                .cookie(sessionCookie)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"preferredLanguage\":\"fr\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("Invalid language preference")));
 
-        // Wrong password -> 401
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
-                          "identifier": "9666666666",
+                          "identifier": "9186666666",
                           "password": "WrongPassword"
                         }
                         """))

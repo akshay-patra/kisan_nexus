@@ -24,6 +24,7 @@ import com.kisannexus.orders.OrderStatusHistory;
 import com.kisannexus.orders.OrderStatusHistoryRepository;
 import com.kisannexus.requirements.BuyerRequirement;
 import com.kisannexus.requirements.RequirementRepository;
+import com.kisannexus.security.AuthenticatedPrincipal;
 import com.kisannexus.supply.SupplyListing;
 import com.kisannexus.supply.SupplyListingImageRepository;
 import com.kisannexus.supply.SupplyRepository;
@@ -109,7 +110,14 @@ public class FarmerPortalService {
     }
 
     public Farmer requireAuthenticatedFarmer(Authentication authentication) {
-        if (authentication == null || !(authentication.getPrincipal() instanceof Long userId)) {
+        Long userId = null;
+        Object principal = authentication != null ? authentication.getPrincipal() : null;
+        if (principal instanceof AuthenticatedPrincipal ap) {
+            userId = ap.userId();
+        } else if (principal instanceof Long id) {
+            userId = id;
+        }
+        if (userId == null) {
             throw new AuthenticationFailedException("Not authenticated");
         }
         Farmer farmer = farmerRepository.findWithIdentityByUserId(userId)

@@ -14,4 +14,15 @@ public interface OtpService {
             String destination,
             OtpPurpose purpose
     );
+
+    OtpVerification consumeVerifiedOtp(
+            String destination,
+            OtpPurpose purpose
+    );
+
+    OtpVerification verifyAndConsumeOtp(
+            String destination,
+            String otp,
+            OtpPurpose purpose
+    );
 }

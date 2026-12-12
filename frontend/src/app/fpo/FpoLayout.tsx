@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { RequireAuth } from "@/components/auth/RequireAuth";
+import { useAuth } from "@/lib/auth/AuthContext";
 import {
   Bell,
   LayoutDashboard,
@@ -20,7 +22,7 @@ import {
   PanelLeftClose,
 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { useI18n, useTranslations } from "@/i18n/I18nProvider";
+import { useTranslations } from "@/i18n/I18nProvider";
 
 const navigation = [
   {
@@ -72,19 +74,24 @@ export default function FpoLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { authUser, logout } = useI18n();
-  const orgName = authUser?.role === "FPO" && authUser.fullName ? authUser.fullName : "Kisan Samruddhi FPO";
+  const [loggingOut, setLoggingOut] = useState(false);
   const t = useTranslations("fpo.layout");
   const tCommon = useTranslations("common");
 
+  const displayName = user?.fullName || "Kisan Samruddhi FPO";
+
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
     await logout();
     setMobileMenuOpen(false);
-    router.push("/login");
+    router.replace("/login");
   };
 
   return (
+    <RequireAuth allowedRoles={["FPO"]}>
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Overlay for mobile */}
       {mobileMenuOpen && (
@@ -158,7 +165,7 @@ export default function FpoLayout({
           </div>
         </nav>
 
-        {/* Organization & Logout */}
+        {/* Account & Logout */}
         <div className="border-t border-slate-200 p-4">
           <div className="mb-3 rounded-xl bg-slate-50 p-3">
             <p className="text-xs font-medium text-slate-500">
@@ -166,17 +173,19 @@ export default function FpoLayout({
             </p>
 
             <p className="mt-1 truncate text-sm font-semibold text-slate-900">
-              {orgName}
+              {displayName}
             </p>
+            <p className="text-xs text-slate-500">FPO</p>
           </div>
 
           <button
             type="button"
+            disabled={loggingOut}
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
           >
             <LogOut className="h-5 w-5" />
-            {tCommon("navigation.logout")}
+            {loggingOut ? tCommon("actions.loading") : tCommon("navigation.logout")}
           </button>
         </div>
       </aside>
@@ -236,5 +245,6 @@ export default function FpoLayout({
         </main>
       </div>
     </div>
+    </RequireAuth>
   );
 }

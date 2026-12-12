@@ -6,6 +6,7 @@ public enum QuantityUnit {
     TON,
     LITRE,
     PIECE,
+    DOZEN,
     BAG,
     BOX
 }

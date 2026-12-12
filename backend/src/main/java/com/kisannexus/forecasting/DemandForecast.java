@@ -2,15 +2,9 @@ package com.kisannexus.forecasting;
 
 import com.kisannexus.common.enums.QuantityUnit;
 import com.kisannexus.products.Product;
+
 import jakarta.persistence.*;
 
-// Commented by agent, reason: Switched forecast timestamps to Instant and numeric fields to BigDecimal; added geography, horizonDays, model metadata, ranges, and unique key
-// import java.time.LocalDate;
-// import java.time.LocalDateTime;
-// 
-// @Entity
-// @Table(name = "demand_forecasts")
-// End commented by agent
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -37,23 +31,6 @@ public class DemandForecast {
     @ManyToOne(optional = false)
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
-
-// Commented by agent, reason: Replaced Double predictedQuantity/confidence, raw String unit, and LocalDateTime generatedAt with BigDecimal, QuantityUnit, Instant, geography, horizonDays, model metadata, and confidence bounds
-//     @Column(nullable = false)
-//     private Double predictedQuantity;
-// 
-//     @Column(nullable = false, length = 20)
-//     private String unit;
-// 
-//     @Column
-//     private Double confidence;
-// 
-//     @Column(nullable = false)
-//     private LocalDate forecastDate;
-// 
-//     @Column(nullable = false)
-//     private LocalDateTime generatedAt;
-// End commented by agent
 
     @Column(nullable = false, length = 150)
     private String geography = "ALL";
@@ -97,9 +74,6 @@ public class DemandForecast {
 
     @PrePersist
     protected void onCreate() {
-// Commented by agent, reason: Switched generatedAt to Instant and initialized forecast defaults
-//         generatedAt = LocalDateTime.now();
-// End commented by agent
         if (generatedAt == null) {
             generatedAt = Instant.now();
         }
@@ -128,44 +102,6 @@ public class DemandForecast {
     public void setProduct(Product product) {
         this.product = product;
     }
-
-// Commented by agent, reason: Replaced Double and raw String unit getters/setters with BigDecimal, QuantityUnit, Instant, and model metadata
-//     public Double getPredictedQuantity() {
-//         return predictedQuantity;
-//     }
-// 
-//     public void setPredictedQuantity(Double predictedQuantity) {
-//         this.predictedQuantity = predictedQuantity;
-//     }
-// 
-//     public String getUnit() {
-//         return unit;
-//     }
-// 
-//     public void setUnit(String unit) {
-//         this.unit = unit;
-//     }
-// 
-//     public Double getConfidence() {
-//         return confidence;
-//     }
-// 
-//     public void setConfidence(Double confidence) {
-//         this.confidence = confidence;
-//     }
-// 
-//     public LocalDate getForecastDate() {
-//         return forecastDate;
-//     }
-// 
-//     public void setForecastDate(LocalDate forecastDate) {
-//         this.forecastDate = forecastDate;
-//     }
-// 
-//     public LocalDateTime getGeneratedAt() {
-//         return generatedAt;
-//     }
-// End commented by agent
 
     public String getGeography() {
         return geography;

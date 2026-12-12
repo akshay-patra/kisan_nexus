@@ -3,11 +3,9 @@ package com.kisannexus.orders;
 import com.kisannexus.buyers.Buyer;
 import com.kisannexus.common.enums.OrderStatus;
 import com.kisannexus.requirements.BuyerRequirement;
+
 import jakarta.persistence.*;
 
-// Commented by agent, reason: Switched Order timestamps to Instant and added BigDecimal financial fields, requirement FK, snapshots, and lifecycle dates
-// import java.time.LocalDateTime;
-// End commented by agent
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,25 +35,6 @@ public class Order {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "requirement_id")
     private BuyerRequirement requirement;
-
-// Commented by agent, reason: Replaced Double totalAmount, deliveryLocation, LocalDateTime createdAt, and unidirectional @JoinColumn items with BigDecimal money fields, address snapshot, lifecycle timestamps, and mappedBy="order"
-//     @Column(nullable = false)
-//     private Double totalAmount;
-// 
-//     @Enumerated(EnumType.STRING)
-//     @Column(nullable = false, length = 30)
-//     private OrderStatus status = OrderStatus.PENDING;
-// 
-//     @Column(length = 500)
-//     private String deliveryLocation;
-// 
-//     @Column(nullable = false)
-//     private LocalDateTime createdAt;
-// 
-//     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-//     @JoinColumn(name = "order_id")
-//     private List<OrderItem> items = new ArrayList<>();
-// End commented by agent
 
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal subtotal = BigDecimal.ZERO;
@@ -102,9 +81,6 @@ public class Order {
 
     @PrePersist
     protected void onCreate() {
-// Commented by agent, reason: Switched createdAt to Instant and added defaults for placedAt, updatedAt, currency, and fees
-//         createdAt = LocalDateTime.now();
-// End commented by agent
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
@@ -160,36 +136,6 @@ public class Order {
     public void setRequirement(BuyerRequirement requirement) {
         this.requirement = requirement;
     }
-
-// Commented by agent, reason: Replaced Double totalAmount, deliveryLocation, and LocalDateTime createdAt getters/setters with BigDecimal money fields and Instant lifecycle timestamps
-//     public Double getTotalAmount() {
-//         return totalAmount;
-//     }
-// 
-//     public void setTotalAmount(Double totalAmount) {
-//         this.totalAmount = totalAmount;
-//     }
-// 
-//     public OrderStatus getStatus() {
-//         return status;
-//     }
-// 
-//     public void setStatus(OrderStatus status) {
-//         this.status = status;
-//     }
-// 
-//     public String getDeliveryLocation() {
-//         return deliveryLocation;
-//     }
-// 
-//     public void setDeliveryLocation(String deliveryLocation) {
-//         this.deliveryLocation = deliveryLocation;
-//     }
-// 
-//     public LocalDateTime getCreatedAt() {
-//         return createdAt;
-//     }
-// End commented by agent
 
     public BigDecimal getSubtotal() {
         return subtotal;
