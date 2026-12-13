@@ -72,8 +72,7 @@ public class FinanceService {
             NotificationRepository notificationRepository,
             AuditLogRepository auditLogRepository,
             UserRepository userRepository,
-            PaymentGatewayProvider gatewayProvider
-    ) {
+            PaymentGatewayProvider gatewayProvider) {
         this.identityResolver = identityResolver;
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
@@ -194,8 +193,7 @@ public class FinanceService {
                 monthlyTrend,
                 cropBreakdown,
                 statusDist,
-                recentActivity
-        );
+                recentActivity);
     }
 
     // -------------------------------------------------------------------------
@@ -233,7 +231,8 @@ public class FinanceService {
     }
 
     /**
-     * Initiates a payment strictly from the backend order total (never trusts frontend amount).
+     * Initiates a payment strictly from the backend order total (never trusts
+     * frontend amount).
      * Idempotent when idempotencyKey is provided.
      */
     @Transactional
@@ -297,7 +296,8 @@ public class FinanceService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, gatewayProvider.configurationMessage());
         }
         if (!gatewayProvider.providerName().equalsIgnoreCase(req.provider().trim())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Webhook provider does not match configured provider");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Webhook provider does not match configured provider");
         }
         if (!Set.of(PaymentStatus.PROCESSING, PaymentStatus.SUCCESSFUL,
                 PaymentStatus.FAILED, PaymentStatus.CANCELLED).contains(req.status())) {
@@ -341,7 +341,8 @@ public class FinanceService {
                 || p.getStatus() == PaymentStatus.PARTIALLY_REFUNDED
                 || p.getStatus() == PaymentStatus.REFUNDED;
         if (alreadyVerified && req.status() != PaymentStatus.SUCCESSFUL) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "A verified payment cannot be downgraded by a later event");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A verified payment cannot be downgraded by a later event");
         }
         boolean newlyVerified = req.status() == PaymentStatus.SUCCESSFUL && !alreadyVerified;
 
@@ -412,7 +413,8 @@ public class FinanceService {
                 case PROCESSING -> processing = processing.add(s.getNetPayableAmount());
                 case COMPLETED -> completed = completed.add(s.getNetPayableAmount());
                 case FAILED -> failed = failed.add(s.getNetPayableAmount());
-                default -> { }
+                default -> {
+                }
             }
         }
 
@@ -423,8 +425,7 @@ public class FinanceService {
                 processing,
                 completed,
                 failed,
-                list.stream().map(this::toSettlementDto).toList()
-        );
+                list.stream().map(this::toSettlementDto).toList());
     }
 
     @Transactional
@@ -454,9 +455,11 @@ public class FinanceService {
         }
 
         Payment verifiedPayment = paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()).stream()
-                .filter(p -> p.getStatus() == PaymentStatus.SUCCESSFUL || p.getStatus() == PaymentStatus.PARTIALLY_REFUNDED)
+                .filter(p -> p.getStatus() == PaymentStatus.SUCCESSFUL
+                        || p.getStatus() == PaymentStatus.PARTIALLY_REFUNDED)
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Order must have a verified buyer payment before settlement"));
+                .orElseThrow(
+                        () -> new IllegalStateException("Order must have a verified buyer payment before settlement"));
 
         PlatformFeeConfig feeCfg = getDefaultFeeConfig();
         BigDecimal gross = verifiedPayment.getPaymentAmount().subtract(verifiedPayment.getRefundedAmount());
@@ -471,7 +474,8 @@ public class FinanceService {
         s.setSettlementReference("STL-" + UUID.randomUUID().toString().substring(0, 10).toUpperCase());
         s.setIdempotencyKey(trimToNull(request.idempotencyKey()));
         s.setFarmer(farmer);
-        s.setPayoutAccount(payoutAccountRepository.findFirstByFarmerIdAndPrimaryTrueOrderByCreatedAtDesc(farmer.getId()).orElse(null));
+        s.setPayoutAccount(payoutAccountRepository.findFirstByFarmerIdAndPrimaryTrueOrderByCreatedAtDesc(farmer.getId())
+                .orElse(null));
         s.setPeriodLabel(trimToNull(request.periodLabel()));
         s.setGrossAmount(gross);
         s.setPlatformFeeAmount(fee);
@@ -521,19 +525,20 @@ public class FinanceService {
     public String exportFarmerTransactionsCsv(AuthenticatedPrincipal principal) {
         Farmer farmer = identityResolver.requireActiveFarmer(principal);
         List<FinancialTransaction> list = transactionRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId());
-        StringBuilder sb = new StringBuilder("TransactionRef,OrderNumber,Category,Direction,Amount,Currency,Status,Date,Description\n");
+        StringBuilder sb = new StringBuilder(
+                "TransactionRef,OrderNumber,Category,Direction,Amount,Currency,Status,Date,Description\n");
         for (FinancialTransaction tx : list) {
             String orderNo = tx.getOrder() != null ? tx.getOrder().getOrderNumber() : "";
             String desc = tx.getDescription().replace("\"", "\"\"");
             sb.append(tx.getTransactionReference()).append(',')
-              .append(orderNo).append(',')
-              .append(tx.getCategory().name()).append(',')
-              .append(tx.getDirection().name()).append(',')
-              .append(tx.getAmount().toPlainString()).append(',')
-              .append(tx.getCurrency()).append(',')
-              .append(tx.getStatus()).append(',')
-              .append(tx.getCreatedAt()).append(',')
-              .append('"').append(desc).append('"').append('\n');
+                    .append(orderNo).append(',')
+                    .append(tx.getCategory().name()).append(',')
+                    .append(tx.getDirection().name()).append(',')
+                    .append(tx.getAmount().toPlainString()).append(',')
+                    .append(tx.getCurrency()).append(',')
+                    .append(tx.getStatus()).append(',')
+                    .append(tx.getCreatedAt()).append(',')
+                    .append('"').append(desc).append('"').append('\n');
         }
         return sb.toString();
     }
@@ -565,13 +570,16 @@ public class FinanceService {
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
         Farmer farmer = resolveOrderFarmer(order);
         String role = principal.activeRole();
-        if ("FARMER".equals(role) && !Objects.equals(farmer.getId(), identityResolver.requireActiveFarmer(principal).getId())) {
+        if ("FARMER".equals(role)
+                && !Objects.equals(farmer.getId(), identityResolver.requireActiveFarmer(principal).getId())) {
             throw new AccessDeniedException("Not authorized");
         }
-        if ("BUYER".equals(role) && !Objects.equals(order.getBuyer().getId(), identityResolver.requireActiveBuyer(principal).getId())) {
+        if ("BUYER".equals(role)
+                && !Objects.equals(order.getBuyer().getId(), identityResolver.requireActiveBuyer(principal).getId())) {
             throw new AccessDeniedException("Not authorized");
         }
-        Payment latest = paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()).stream().findFirst().orElse(null);
+        Payment latest = paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()).stream().findFirst()
+                .orElse(null);
         return toInvoiceDto(ensureInvoiceForOrder(order, latest, "ORDER_INVOICE"));
     }
 
@@ -601,10 +609,12 @@ public class FinanceService {
         Payment payment = paymentRepository.findByIdForUpdate(request.paymentId())
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
         String role = principal.activeRole();
-        if ("FARMER".equals(role) && !Objects.equals(payment.getFarmer().getId(), identityResolver.requireActiveFarmer(principal).getId())) {
+        if ("FARMER".equals(role) && !Objects.equals(payment.getFarmer().getId(),
+                identityResolver.requireActiveFarmer(principal).getId())) {
             throw new AccessDeniedException("Not authorized");
         }
-        if ("BUYER".equals(role) && !Objects.equals(payment.getBuyer().getId(), identityResolver.requireActiveBuyer(principal).getId())) {
+        if ("BUYER".equals(role) && !Objects.equals(payment.getBuyer().getId(),
+                identityResolver.requireActiveBuyer(principal).getId())) {
             throw new AccessDeniedException("Not authorized");
         }
 
@@ -626,13 +636,14 @@ public class FinanceService {
         BigDecimal pendingRefunds = refundRepository.findByPaymentIdOrderByCreatedAtDesc(payment.getId()).stream()
                 .filter(r -> Set.of(RefundStatus.REQUESTED, RefundStatus.UNDER_REVIEW,
                         RefundStatus.APPROVED, RefundStatus.PROCESSING).contains(r.getStatus()))
-                .map(Refund::getRefundAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(r -> r.getRefundAmount())
+                .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
         BigDecimal remaining = payment.getPaymentAmount()
                 .subtract(payment.getRefundedAmount())
                 .subtract(pendingRefunds);
         if (request.refundAmount().compareTo(remaining) > 0) {
-            throw new IllegalArgumentException("Refund amount exceeds remaining refundable balance (" + remaining + ")");
+            throw new IllegalArgumentException(
+                    "Refund amount exceeds remaining refundable balance (" + remaining + ")");
         }
 
         User actor = userRepository.findById(principal.userId()).orElseThrow();
@@ -679,10 +690,12 @@ public class FinanceService {
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
         Farmer farmer = resolveOrderFarmer(order);
         String role = principal.activeRole();
-        if ("FARMER".equals(role) && !Objects.equals(farmer.getId(), identityResolver.requireActiveFarmer(principal).getId())) {
+        if ("FARMER".equals(role)
+                && !Objects.equals(farmer.getId(), identityResolver.requireActiveFarmer(principal).getId())) {
             throw new AccessDeniedException("Not authorized");
         }
-        if ("BUYER".equals(role) && !Objects.equals(order.getBuyer().getId(), identityResolver.requireActiveBuyer(principal).getId())) {
+        if ("BUYER".equals(role)
+                && !Objects.equals(order.getBuyer().getId(), identityResolver.requireActiveBuyer(principal).getId())) {
             throw new AccessDeniedException("Not authorized");
         }
         User actor = userRepository.findById(principal.userId()).orElseThrow();
@@ -734,12 +747,14 @@ public class FinanceService {
 
     @Transactional
     @PreAuthorize("hasRole('FARMER')")
-    public PayoutAccountDto saveFarmerPayoutAccount(AuthenticatedPrincipal principal, SavePayoutAccountRequest request) {
+    public PayoutAccountDto saveFarmerPayoutAccount(AuthenticatedPrincipal principal,
+            SavePayoutAccountRequest request) {
         Farmer farmer = identityResolver.requireActiveFarmer(principal);
         String digits = request.accountNumber().trim();
         String last4 = digits.substring(digits.length() - 4);
         String masked = "X".repeat(Math.max(4, digits.length() - 4)) + last4;
-        String upiMasked = request.upiId() == null || request.upiId().isBlank() ? null : maskUpi(request.upiId().trim());
+        String upiMasked = request.upiId() == null || request.upiId().isBlank() ? null
+                : maskUpi(request.upiId().trim());
 
         for (PayoutAccount old : payoutAccountRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId())) {
             if (old.isPrimary()) {
@@ -780,7 +795,8 @@ public class FinanceService {
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
-    public PlatformFeeConfigDto updatePlatformFeeConfig(AuthenticatedPrincipal principal, UpdatePlatformFeeConfigRequest req) {
+    public PlatformFeeConfigDto updatePlatformFeeConfig(AuthenticatedPrincipal principal,
+            UpdatePlatformFeeConfigRequest req) {
         PlatformFeeConfig c = getDefaultFeeConfig();
         c.setPlatformFeePercent(req.platformFeePercent());
         c.setTaxPercent(req.taxPercent());
@@ -822,7 +838,8 @@ public class FinanceService {
             }
             p.setRefundedAmount(nextRefunded);
             p.setStatus(nextRefunded.compareTo(p.getPaymentAmount()) == 0
-                    ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED);
+                    ? PaymentStatus.REFUNDED
+                    : PaymentStatus.PARTIALLY_REFUNDED);
             paymentRepository.save(p);
 
             postLedgerEntry(p.getOrder(), p, null, p.getFarmer(), p.getBuyer(),
@@ -841,7 +858,8 @@ public class FinanceService {
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
-    public SettlementDto updateSettlementStatus(AuthenticatedPrincipal principal, Long settlementId, AdminSettlementUpdateRequest req) {
+    public SettlementDto updateSettlementStatus(AuthenticatedPrincipal principal, Long settlementId,
+            AdminSettlementUpdateRequest req) {
         if ((req.status() == SettlementStatus.PROCESSING || req.status() == SettlementStatus.COMPLETED)
                 && !gatewayProvider.supportsPayoutProcessing()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, gatewayProvider.configurationMessage());
@@ -872,7 +890,8 @@ public class FinanceService {
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
-    public FinancialDisputeDto decideDispute(AuthenticatedPrincipal principal, Long disputeId, AdminDisputeDecisionRequest req) {
+    public FinancialDisputeDto decideDispute(AuthenticatedPrincipal principal, Long disputeId,
+            AdminDisputeDecisionRequest req) {
         FinancialDispute d = disputeRepository.findById(disputeId)
                 .orElseThrow(() -> new IllegalArgumentException("Financial dispute not found"));
         User admin = userRepository.findById(principal.userId()).orElseThrow();
@@ -893,7 +912,8 @@ public class FinanceService {
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
-    public PayoutAccountDto verifyPayoutAccount(AuthenticatedPrincipal principal, Long accountId, AdminPayoutVerifyRequest req) {
+    public PayoutAccountDto verifyPayoutAccount(AuthenticatedPrincipal principal, Long accountId,
+            AdminPayoutVerifyRequest req) {
         PayoutAccount acc = payoutAccountRepository.findById(accountId)
                 .orElseThrow(() -> new IllegalArgumentException("Payout account not found"));
         acc.setVerificationStatus(req.status());
@@ -950,13 +970,15 @@ public class FinanceService {
             inv.setDocumentType(docType);
             inv.setSellerName(farmer.getRoleAccount().getUser().getFullName());
             inv.setBuyerName(order.getBuyer().getOrganizationName() != null
-                    ? order.getBuyer().getOrganizationName() : order.getBuyer().getName());
+                    ? order.getBuyer().getOrganizationName()
+                    : order.getBuyer().getName());
             inv.setGrossAmount(gross);
             inv.setFeeAmount(fee);
             inv.setTaxAmount(tax);
             inv.setTotalAmount(gross);
             inv.setCurrency(order.getCurrency() != null ? order.getCurrency() : "INR");
-            inv.setPaymentStatus(payment != null ? payment.getStatus().name() : (order.getPaymentStatus() != null ? order.getPaymentStatus() : "PENDING"));
+            inv.setPaymentStatus(payment != null ? payment.getStatus().name()
+                    : (order.getPaymentStatus() != null ? order.getPaymentStatus() : "PENDING"));
             return invoiceRepository.save(inv);
         });
     }
@@ -972,8 +994,7 @@ public class FinanceService {
             BigDecimal amount,
             String currency,
             String description,
-            String externalRef
-    ) {
+            String externalRef) {
         FinancialTransaction tx = new FinancialTransaction();
         tx.setTransactionReference("TXN-" + UUID.randomUUID().toString().substring(0, 10).toUpperCase());
         tx.setOrder(order);
@@ -998,8 +1019,7 @@ public class FinanceService {
         return new GatewayStatusDto(
                 supported,
                 gatewayProvider.providerName(),
-                gatewayProvider.configurationMessage()
-        );
+                gatewayProvider.configurationMessage());
     }
 
     private GatewayStatusDto payoutGatewayStatusDto() {
@@ -1009,20 +1029,20 @@ public class FinanceService {
                 gatewayProvider.providerName(),
                 supported
                         ? "Verified payout processing is available."
-                        : "Payout processing is unavailable because no verified payout adapter is integrated."
-        );
+                        : "Payout processing is unavailable because no verified payout adapter is integrated.");
     }
 
     private PaymentDto toPaymentDto(Payment p) {
         return new PaymentDto(
                 p.getId(), p.getPaymentReference(), p.getOrder().getId(), p.getOrder().getOrderNumber(),
-                p.getBuyer().getId(), p.getBuyer().getOrganizationName() != null ? p.getBuyer().getOrganizationName() : p.getBuyer().getName(),
+                p.getBuyer().getId(),
+                p.getBuyer().getOrganizationName() != null ? p.getBuyer().getOrganizationName()
+                        : p.getBuyer().getName(),
                 p.getFarmer().getId(), p.getFarmer().getRoleAccount().getUser().getFullName(),
                 p.getGrossOrderAmount(), p.getPaymentAmount(), p.getRefundedAmount(),
                 p.getCurrency(), p.getPaymentMethod(), p.getGatewayProvider(),
                 p.getGatewayOrderRef(), p.getGatewayPaymentRef(), p.getStatus(),
-                p.getFailureReason(), p.getInitiatedAt(), p.getVerifiedAt(), p.getCreatedAt()
-        );
+                p.getFailureReason(), p.getInitiatedAt(), p.getVerifiedAt(), p.getCreatedAt());
     }
 
     private SettlementDto toSettlementDto(Settlement s) {
@@ -1036,8 +1056,7 @@ public class FinanceService {
                 s.getGrossAmount(), s.getPlatformFeeAmount(), s.getDeductionAmount(),
                 s.getAdjustmentAmount(), s.getNetPayableAmount(), s.getCurrency(),
                 s.getPayoutProvider(), s.getPayoutReference(), s.getStatus(),
-                s.getFailureReason(), s.getInitiatedAt(), s.getCompletedAt(), s.getCreatedAt(), items
-        );
+                s.getFailureReason(), s.getInitiatedAt(), s.getCompletedAt(), s.getCreatedAt(), items);
     }
 
     private FinancialActivityItemDto toTxDto(FinancialTransaction tx) {
@@ -1048,17 +1067,16 @@ public class FinanceService {
         String cp = buyerView
                 ? (tx.getFarmer() != null ? tx.getFarmer().getRoleAccount().getUser().getFullName() : "Kisan Nexus")
                 : (tx.getBuyer() != null
-                    ? (tx.getBuyer().getOrganizationName() != null
-                        ? tx.getBuyer().getOrganizationName()
-                        : tx.getBuyer().getName())
-                    : "Kisan Nexus");
+                        ? (tx.getBuyer().getOrganizationName() != null
+                                ? tx.getBuyer().getOrganizationName()
+                                : tx.getBuyer().getName())
+                        : "Kisan Nexus");
         return new FinancialActivityItemDto(
                 tx.getId(), tx.getTransactionReference(),
                 tx.getOrder() != null ? tx.getOrder().getId() : null,
                 tx.getOrder() != null ? tx.getOrder().getOrderNumber() : null,
                 cp, tx.getCategory(), tx.getDirection(), tx.getAmount(),
-                tx.getCurrency(), tx.getDescription(), tx.getStatus(), tx.getCreatedAt()
-        );
+                tx.getCurrency(), tx.getDescription(), tx.getStatus(), tx.getCreatedAt());
     }
 
     private InvoiceDto toInvoiceDto(Invoice inv) {
@@ -1067,8 +1085,7 @@ public class FinanceService {
                 inv.getPayment() != null ? inv.getPayment().getId() : null,
                 inv.getDocumentType(), inv.getSellerName(), inv.getBuyerName(),
                 inv.getGrossAmount(), inv.getFeeAmount(), inv.getTaxAmount(),
-                inv.getTotalAmount(), inv.getCurrency(), inv.getPaymentStatus(), inv.getIssuedAt()
-        );
+                inv.getTotalAmount(), inv.getCurrency(), inv.getPaymentStatus(), inv.getIssuedAt());
     }
 
     private RefundDto toRefundDto(Refund r) {
@@ -1076,8 +1093,7 @@ public class FinanceService {
                 r.getId(), r.getRefundReference(), r.getPayment().getId(), r.getPayment().getPaymentReference(),
                 r.getOrder().getId(), r.getOrder().getOrderNumber(), r.getRefundAmount(),
                 r.getCurrency(), r.getReason(), r.getStatus(), r.getProviderRefundRef(),
-                r.getResolutionNote(), r.getResolvedAt(), r.getCreatedAt()
-        );
+                r.getResolutionNote(), r.getResolvedAt(), r.getCreatedAt());
     }
 
     private FinancialDisputeDto toDisputeDto(FinancialDispute d) {
@@ -1086,8 +1102,7 @@ public class FinanceService {
                 d.getPayment() != null ? d.getPayment().getId() : null,
                 d.getRaisedByRole(), d.getRaisedByUser().getFullName(),
                 d.getSubject(), d.getDescription(), d.getDisputedAmount(),
-                d.getStatus(), d.getResolutionNote(), d.getResolvedAt(), d.getCreatedAt()
-        );
+                d.getStatus(), d.getResolutionNote(), d.getResolvedAt(), d.getCreatedAt());
     }
 
     private PayoutAccountDto toPayoutDto(PayoutAccount a) {
@@ -1095,8 +1110,7 @@ public class FinanceService {
                 a.getId(), a.getAccountHolderName(), a.getBankName(), a.getIfscCode(),
                 a.getAccountNumberMasked(), a.getAccountNumberLast4(), a.getUpiIdMasked(),
                 a.getVerificationStatus(), a.getVerificationNote(), a.isPrimary(),
-                a.getVerifiedAt(), a.getCreatedAt(), a.getUpdatedAt()
-        );
+                a.getVerifiedAt(), a.getCreatedAt(), a.getUpdatedAt());
     }
 
     private void notifyUser(User user, String type, String title, String message) {
@@ -1119,13 +1133,15 @@ public class FinanceService {
     }
 
     private static String trimToNull(String val) {
-        if (val == null || val.isBlank()) return null;
+        if (val == null || val.isBlank())
+            return null;
         return val.trim();
     }
 
     private static String maskUpi(String upi) {
         int idx = upi.indexOf('@');
-        if (idx <= 1) return "***" + (idx >= 0 ? upi.substring(idx) : "");
+        if (idx <= 1)
+            return "***" + (idx >= 0 ? upi.substring(idx) : "");
         return upi.substring(0, 2) + "***" + upi.substring(idx);
     }
 

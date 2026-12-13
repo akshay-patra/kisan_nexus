@@ -263,7 +263,7 @@ public class CommunicationAndAccountService {
                 .orElseGet(() -> {
                     if ("BUYER".equals(principal.activeRole())
                             && !userPrefRepository.findByUserId(fRef.getRoleAccount().getUser().getId())
-                            .map(UserPreference::isAllowBuyerMessages).orElse(true)) {
+                            .map(pref -> pref.isAllowBuyerMessages()).orElse(true)) {
                         throw new AccessDeniedException("This supplier is not accepting new buyer conversations");
                     }
                     Conversation c = new Conversation();

@@ -182,8 +182,8 @@ public class BuyerSupplierNetworkService {
         }
 
         return metrics.values().stream()
-                .map(PerformanceAccumulator::toDto)
-                .sorted(Comparator.comparing(SupplierPerformanceDto::name, String.CASE_INSENSITIVE_ORDER))
+                .map(acc -> acc.toDto())
+                .sorted(Comparator.comparing((SupplierPerformanceDto dto) -> dto.name(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 

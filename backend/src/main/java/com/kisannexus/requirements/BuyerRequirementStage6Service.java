@@ -33,10 +33,9 @@ import java.util.stream.Collectors;
 public class BuyerRequirementStage6Service {
 
     private static final ZoneId MARKET_ZONE = ZoneId.of("Asia/Kolkata");
-    private static final List<SupplyStatus> ACTIVE_SUPPLY_STATUSES =
-            List.of(SupplyStatus.AVAILABLE, SupplyStatus.PARTIALLY_ALLOCATED);
-    private static final List<InquiryStatus> ACCEPTED_RESPONSE_STATUSES =
-            List.of(InquiryStatus.ACCEPTED);
+    private static final List<SupplyStatus> ACTIVE_SUPPLY_STATUSES = List.of(SupplyStatus.AVAILABLE,
+            SupplyStatus.PARTIALLY_ALLOCATED);
+    private static final List<InquiryStatus> ACCEPTED_RESPONSE_STATUSES = List.of(InquiryStatus.ACCEPTED);
 
     private final RequirementRepository requirementRepository;
     private final ProductRepository productRepository;
@@ -53,8 +52,7 @@ public class BuyerRequirementStage6Service {
             SupplyRepository supplyRepository,
             AuditLogRepository auditLogRepository,
             DomainIdentityResolver identityResolver,
-            MatchExplanationService matchExplanationService
-    ) {
+            MatchExplanationService matchExplanationService) {
         this.requirementRepository = requirementRepository;
         this.productRepository = productRepository;
         this.inquiryRepository = inquiryRepository;
@@ -88,8 +86,7 @@ public class BuyerRequirementStage6Service {
             @Size(max = 1000) String deliveryInstructions,
             @Size(max = 100) String deliveryWindow,
             @Size(max = 4000) String buyerNotes,
-            LocalDate expiresAt
-    ) {
+            LocalDate expiresAt) {
     }
 
     public enum RequirementAction {
@@ -108,8 +105,7 @@ public class BuyerRequirementStage6Service {
             String category,
             String variety,
             QuantityUnit baseUnit,
-            QualityGrade defaultGrade
-    ) {
+            QualityGrade defaultGrade) {
     }
 
     public record RequirementListItemDto(
@@ -132,8 +128,7 @@ public class BuyerRequirementStage6Service {
             LocalDate expiresAt,
             long responsesReceived,
             RequirementStatus status,
-            Instant createdAt
-    ) {
+            Instant createdAt) {
     }
 
     public record RequirementDetailsDto(
@@ -149,16 +144,14 @@ public class BuyerRequirementStage6Service {
             String deliveryInstructions,
             String deliveryWindow,
             String buyerNotes,
-            List<RequirementHistoryEventDto> timeline
-    ) {
+            List<RequirementHistoryEventDto> timeline) {
     }
 
     public record RequirementHistoryEventDto(
             String action,
             String actorName,
             String metadata,
-            Instant occurredAt
-    ) {
+            Instant occurredAt) {
     }
 
     public record PageResult<T>(
@@ -166,8 +159,7 @@ public class BuyerRequirementStage6Service {
             int page,
             int size,
             long totalElements,
-            int totalPages
-    ) {
+            int totalPages) {
     }
 
     public record RequirementPerformanceRowDto(
@@ -176,8 +168,7 @@ public class BuyerRequirementStage6Service {
             RequirementStatus status,
             LocalDate requiredBy,
             long responsesReceived,
-            long suitableMatches
-    ) {
+            long suitableMatches) {
     }
 
     public record RequirementPerformanceDto(
@@ -187,8 +178,7 @@ public class BuyerRequirementStage6Service {
             long requirementsWithSuitableMatches,
             long unmatchedRequirements,
             long closedOrExpiredRequirements,
-            List<RequirementPerformanceRowDto> requirements
-    ) {
+            List<RequirementPerformanceRowDto> requirements) {
     }
 
     public record MatchFactorDto(
@@ -196,8 +186,7 @@ public class BuyerRequirementStage6Service {
             double weight,
             double score,
             String status,
-            String explanation
-    ) {
+            String explanation) {
     }
 
     public record RequirementMatchDto(
@@ -223,8 +212,7 @@ public class BuyerRequirementStage6Service {
             MatchTier tier,
             String summary,
             List<MatchFactorDto> reasons,
-            String logisticsNote
-    ) {
+            String logisticsNote) {
     }
 
     @Transactional(readOnly = true)
@@ -238,8 +226,7 @@ public class BuyerRequirementStage6Service {
                         product.getCategory(),
                         product.getVariety(),
                         product.getBaseUnit(),
-                        product.getDefaultGrade()
-                ))
+                        product.getDefaultGrade()))
                 .toList();
     }
 
@@ -247,8 +234,7 @@ public class BuyerRequirementStage6Service {
     @PreAuthorize("hasAuthority('requirement:create')")
     public RequirementDetailsDto createDraft(
             AuthenticatedPrincipal principal,
-            RequirementDraftRequest request
-    ) {
+            RequirementDraftRequest request) {
         Buyer buyer = identityResolver.requireActiveBuyer(principal);
         BuyerRequirement requirement = new BuyerRequirement();
         requirement.setBuyer(buyer);
@@ -264,8 +250,7 @@ public class BuyerRequirementStage6Service {
     public RequirementDetailsDto updateStage6(
             AuthenticatedPrincipal principal,
             Long requirementId,
-            RequirementDraftRequest request
-    ) {
+            RequirementDraftRequest request) {
         Buyer buyer = identityResolver.requireActiveBuyer(principal);
         BuyerRequirement requirement = findOwnedRequirement(requirementId, principal);
         RequirementStatus status = effectiveStatus(requirement);
@@ -277,7 +262,8 @@ public class BuyerRequirementStage6Service {
         ensureNoAcceptedResponse(buyer, requirement);
         applyRequest(requirement, request);
         requirement = requirementRepository.save(requirement);
-        recordAudit(buyer, requirement, "BUYER_REQUIREMENT_UPDATED", "\"status\":\"" + requirement.getStatus().name() + "\"");
+        recordAudit(buyer, requirement, "BUYER_REQUIREMENT_UPDATED",
+                "\"status\":\"" + requirement.getStatus().name() + "\"");
         return detail(buyer, requirement);
     }
 
@@ -285,8 +271,7 @@ public class BuyerRequirementStage6Service {
     @PreAuthorize("hasAuthority('requirement:update:own')")
     public RequirementDetailsDto publish(
             AuthenticatedPrincipal principal,
-            Long requirementId
-    ) {
+            Long requirementId) {
         Buyer buyer = identityResolver.requireActiveBuyer(principal);
         BuyerRequirement requirement = findOwnedRequirement(requirementId, principal);
         if (requirement.getStatus() != RequirementStatus.DRAFT) {
@@ -304,8 +289,7 @@ public class BuyerRequirementStage6Service {
     public RequirementDetailsDto updateStatus(
             AuthenticatedPrincipal principal,
             Long requirementId,
-            StatusUpdateRequest request
-    ) {
+            StatusUpdateRequest request) {
         Buyer buyer = identityResolver.requireActiveBuyer(principal);
         BuyerRequirement requirement = findOwnedRequirement(requirementId, principal);
         if (request == null || request.action() == null) {
@@ -352,8 +336,7 @@ public class BuyerRequirementStage6Service {
                 buyer,
                 requirement,
                 "BUYER_REQUIREMENT_STATUS_CHANGED",
-                "\"from\":\"" + oldStatus.name() + "\",\"to\":\"" + nextStatus.name() + "\""
-        );
+                "\"from\":\"" + oldStatus.name() + "\",\"to\":\"" + nextStatus.name() + "\"");
         return detail(buyer, requirement);
     }
 
@@ -365,8 +348,7 @@ public class BuyerRequirementStage6Service {
             String statusFilter,
             String sort,
             int page,
-            int size
-    ) {
+            int size) {
         Buyer buyer = identityResolver.requireActiveBuyer(principal);
         if (page < 0 || size < 1) {
             throw new IllegalArgumentException("Page must be zero or greater and size must be positive");
@@ -380,8 +362,7 @@ public class BuyerRequirementStage6Service {
                 .stream()
                 .map(requirement -> toListItem(
                         requirement,
-                        responseCounts.getOrDefault(requirement.getId(), 0L)
-                ))
+                        responseCounts.getOrDefault(requirement.getId(), 0L)))
                 .filter(item -> matchesStatusFilter(item, normalizedStatus))
                 .filter(item -> matchesQuery(item, normalizedQuery))
                 .sorted(comparatorFor(sort))
@@ -398,8 +379,7 @@ public class BuyerRequirementStage6Service {
     @PreAuthorize("hasAuthority('requirement:read:own')")
     public RequirementDetailsDto getDetails(
             AuthenticatedPrincipal principal,
-            Long requirementId
-    ) {
+            Long requirementId) {
         Buyer buyer = identityResolver.requireActiveBuyer(principal);
         return detail(buyer, findOwnedRequirement(requirementId, principal));
     }
@@ -408,8 +388,7 @@ public class BuyerRequirementStage6Service {
     @PreAuthorize("hasAuthority('requirement:read:own')")
     public List<RequirementMatchDto> findMatches(
             AuthenticatedPrincipal principal,
-            Long requirementId
-    ) {
+            Long requirementId) {
         identityResolver.requireActiveBuyer(principal);
         BuyerRequirement requirement = findOwnedRequirement(requirementId, principal);
         if (!isActive(effectiveStatus(requirement)) || requirement.getProduct() == null) {
@@ -435,9 +414,7 @@ public class BuyerRequirementStage6Service {
                                 ACTIVE_SUPPLY_STATUSES,
                                 LocalDate.now(MARKET_ZONE),
                                 RoleStatus.ACTIVE,
-                                IdentityStatus.ACTIVE
-                        )
-                );
+                                IdentityStatus.ACTIVE));
             }
         }
 
@@ -456,8 +433,7 @@ public class BuyerRequirementStage6Service {
                 if (requirement.getProduct() != null) {
                     suitableMatches = countSuitableMatches(
                             requirement,
-                            suppliesByProduct.getOrDefault(requirement.getProduct().getId(), List.of())
-                    );
+                            suppliesByProduct.getOrDefault(requirement.getProduct().getId(), List.of()));
                 }
                 if (suitableMatches > 0) {
                     matchedCount++;
@@ -475,10 +451,10 @@ public class BuyerRequirementStage6Service {
                     status,
                     requirement.getRequiredBy(),
                     responses,
-                    suitableMatches
-            ));
+                    suitableMatches));
         }
-        rows.sort(Comparator.comparing(RequirementPerformanceRowDto::requirementId).reversed());
+
+        rows.sort(Comparator.comparing((RequirementPerformanceRowDto r) -> r.requirementId()).reversed());
         return new RequirementPerformanceDto(
                 requirements.size(),
                 activeCount,
@@ -486,8 +462,7 @@ public class BuyerRequirementStage6Service {
                 matchedCount,
                 activeCount - matchedCount,
                 closedOrExpiredCount,
-                rows
-        );
+                rows);
     }
 
     private RequirementDetailsDto detail(Buyer buyer, BuyerRequirement requirement) {
@@ -509,31 +484,27 @@ public class BuyerRequirementStage6Service {
                 requirement.getDeliveryInstructions(),
                 requirement.getDeliveryWindow(),
                 requirement.getBuyerNotes(),
-                history(buyer, requirement)
-        );
+                history(buyer, requirement));
     }
 
     private List<RequirementHistoryEventDto> history(Buyer buyer, BuyerRequirement requirement) {
         List<AuditLog> entries = auditLogRepository.findByEntityTypeAndEntityIdOrderByOccurredAtDesc(
                 "BUYER_REQUIREMENT",
-                requirement.getId()
-        );
+                requirement.getId());
         List<RequirementHistoryEventDto> events = entries.stream()
                 .map(entry -> new RequirementHistoryEventDto(
                         entry.getAction(),
                         entry.getActorUser() != null ? entry.getActorUser().getFullName() : "System",
                         entry.getMetadataJson(),
-                        entry.getOccurredAt()
-                ))
-                .sorted(Comparator.comparing(RequirementHistoryEventDto::occurredAt))
+                        entry.getOccurredAt()))
+                .sorted(Comparator.comparing((RequirementHistoryEventDto e) -> e.occurredAt()))
                 .collect(Collectors.toCollection(ArrayList::new));
         if (entries.stream().noneMatch(entry -> "BUYER_REQUIREMENT_CREATED".equals(entry.getAction()))) {
             events.add(0, new RequirementHistoryEventDto(
                     "BUYER_REQUIREMENT_CREATED",
                     buyer.getOrganizationName() != null ? buyer.getOrganizationName() : buyer.getName(),
                     "\"status\":\"" + requirement.getStatus().name() + "\"",
-                    requirement.getCreatedAt()
-            ));
+                    requirement.getCreatedAt()));
         }
         return List.copyOf(events);
     }
@@ -633,16 +604,14 @@ public class BuyerRequirementStage6Service {
 
     private List<RequirementMatchDto> evaluateMatches(
             BuyerRequirement requirement,
-            List<SupplyListing> listings
-    ) {
+            List<SupplyListing> listings) {
         return listings.stream()
                 .map(listing -> Map.entry(
                         listing,
-                        matchExplanationService.evaluate(listing, requirement, LocalDate.now(MARKET_ZONE))
-                ))
+                        matchExplanationService.evaluate(listing, requirement, LocalDate.now(MARKET_ZONE))))
                 .filter(entry -> entry.getValue().tier() != MatchTier.NOT_SUITABLE)
                 .map(entry -> toMatchDto(entry.getKey(), entry.getValue()))
-                .sorted(Comparator.comparing(RequirementMatchDto::ruleBasedFitScore).reversed())
+                .sorted(Comparator.comparing((RequirementMatchDto m) -> m.ruleBasedFitScore()).reversed())
                 .toList();
     }
 
@@ -660,8 +629,7 @@ public class BuyerRequirementStage6Service {
 
     private RequirementMatchDto toMatchDto(
             SupplyListing listing,
-            MatchExplanationService.EvaluatedMatch evaluation
-    ) {
+            MatchExplanationService.EvaluatedMatch evaluation) {
         Farmer farmer = listing.getFarmer();
         String district = clean(farmer.getDistrict());
         String state = clean(farmer.getState());
@@ -676,8 +644,7 @@ public class BuyerRequirementStage6Service {
                         factor.status(),
                         "LOCATION".equals(factor.factor())
                                 ? "Regional alignment only; no route distance or delivery feasibility is evaluated."
-                                : factor.detail()
-                ))
+                                : factor.detail()))
                 .toList();
         return new RequirementMatchDto(
                 listing.getId(),
@@ -704,8 +671,7 @@ public class BuyerRequirementStage6Service {
                 evaluation.tier(),
                 evaluation.summary(),
                 factors,
-                "Approximate regional alignment only; logistics and delivery feasibility are not assessed."
-        );
+                "Approximate regional alignment only; logistics and delivery feasibility are not assessed.");
     }
 
     private List<SupplyListing> currentSupplyFor(BuyerRequirement requirement) {
@@ -714,8 +680,7 @@ public class BuyerRequirementStage6Service {
                 ACTIVE_SUPPLY_STATUSES,
                 LocalDate.now(MARKET_ZONE),
                 RoleStatus.ACTIVE,
-                IdentityStatus.ACTIVE
-        );
+                IdentityStatus.ACTIVE);
     }
 
     private Map<Long, Long> responseCounts(Buyer buyer) {
@@ -752,8 +717,7 @@ public class BuyerRequirementStage6Service {
                 requirement.getExpiresAt(),
                 responses,
                 effectiveStatus(requirement),
-                requirement.getCreatedAt()
-        );
+                requirement.getCreatedAt());
     }
 
     private BuyerRequirement findOwnedRequirement(Long requirementId, AuthenticatedPrincipal principal) {
@@ -765,8 +729,7 @@ public class BuyerRequirementStage6Service {
         if (inquiryRepository.existsByBuyerIdAndRequirementIdAndStatusIn(
                 buyer.getId(),
                 requirement.getId(),
-                ACCEPTED_RESPONSE_STATUSES
-        )) {
+                ACCEPTED_RESPONSE_STATUSES)) {
             throw new IllegalStateException("This requirement cannot be changed after a supplier response is accepted");
         }
     }
@@ -831,22 +794,37 @@ public class BuyerRequirementStage6Service {
     private Comparator<RequirementListItemDto> comparatorFor(String sort) {
         String value = normalize(sort);
         return switch (value.isEmpty() ? "NEWEST" : value) {
+            // Commented by agent, reason: Replace unbound method references with lambdas to
+            // satisfy null type safety checks
+            // case "OLDEST" -> Comparator.comparing(
+            // RequirementListItemDto::createdAt,
+            // Comparator.nullsLast(Comparator.naturalOrder())
+            // );
+            // case "DELIVERY_SOON" -> Comparator.comparing(
+            // RequirementListItemDto::requiredBy,
+            // Comparator.nullsLast(Comparator.naturalOrder())
+            // );
+            // case "QUANTITY_HIGH" -> Comparator.comparing(
+            // RequirementListItemDto::requestedQuantity,
+            // Comparator.nullsLast(Comparator.reverseOrder())
+            // );
+            // case "NEWEST" -> Comparator.comparing(
+            // RequirementListItemDto::createdAt,
+            // Comparator.nullsLast(Comparator.reverseOrder())
+            // );
+            // End commented by agent
             case "OLDEST" -> Comparator.comparing(
-                    RequirementListItemDto::createdAt,
-                    Comparator.nullsLast(Comparator.naturalOrder())
-            );
+                    (RequirementListItemDto item) -> item.createdAt(),
+                    Comparator.nullsLast(Comparator.naturalOrder()));
             case "DELIVERY_SOON" -> Comparator.comparing(
-                    RequirementListItemDto::requiredBy,
-                    Comparator.nullsLast(Comparator.naturalOrder())
-            );
+                    (RequirementListItemDto item) -> item.requiredBy(),
+                    Comparator.nullsLast(Comparator.naturalOrder()));
             case "QUANTITY_HIGH" -> Comparator.comparing(
-                    RequirementListItemDto::requestedQuantity,
-                    Comparator.nullsLast(Comparator.reverseOrder())
-            );
+                    (RequirementListItemDto item) -> item.requestedQuantity(),
+                    Comparator.nullsLast(Comparator.reverseOrder()));
             case "NEWEST" -> Comparator.comparing(
-                    RequirementListItemDto::createdAt,
-                    Comparator.nullsLast(Comparator.reverseOrder())
-            );
+                    (RequirementListItemDto item) -> item.createdAt(),
+                    Comparator.nullsLast(Comparator.reverseOrder()));
             default -> throw new IllegalArgumentException("Unsupported requirement sort order");
         };
     }
