@@ -502,6 +502,9 @@ export default function Register() {
     );
   }
 
+  // Commented by agent, reason: Use canonical Tailwind v4 classes max-w-360, lg:max-h-195, aspect-16/10, sm:aspect-video, lg:max-w-125, xl:max-w-135, max-w-140, rounded-3xl, sm:rounded-4xl, lg:max-w-155
+  // max-w-[1440px], lg:max-h-[780px], aspect-[16/10], sm:aspect-[16/9], lg:max-w-[500px], xl:max-w-[540px], max-w-[560px], rounded-[24px], sm:rounded-[32px], lg:max-w-[620px]
+  // End commented by agent
   return (
     <main className="relative min-h-screen w-full overflow-x-hidden bg-[#0E3524] text-slate-900">
       {/* Mobile / Tablet Ambient Emerald Backdrop (avoids portrait background distortion) */}
@@ -546,9 +549,9 @@ export default function Register() {
       </div>
 
       {/* Main Viewport Content */}
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1440px] flex-col justify-between gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10 lg:py-3.5 xl:px-12">
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-360 flex-col justify-between gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-10 lg:py-3.5 xl:px-12">
         {/* Left Side — Header + Mobile Hero Card (< lg) / Desktop Floating Copy (lg+) */}
-        <section className="flex flex-col justify-between text-white lg:min-h-[calc(100vh-2.25rem)] lg:max-h-[780px] lg:flex-1 lg:py-1">
+        <section className="flex flex-col justify-between text-white lg:min-h-[calc(100vh-2.25rem)] lg:max-h-195 lg:flex-1 lg:py-1">
           {/* Section A: Top Brand Identity + Language Switcher */}
           <div
             className="kn-reg-fade-up flex items-center justify-between gap-2 sm:gap-3"
@@ -584,7 +587,7 @@ export default function Register() {
             className="kn-reg-fade-up mt-3 overflow-hidden rounded-2xl border border-emerald-400/25 bg-[#0A2F1F] shadow-[0_18px_42px_-12px_rgba(3,18,12,0.75)] sm:mt-4 sm:rounded-3xl lg:hidden"
             style={{ "--reg-delay": "70ms" } as React.CSSProperties}
           >
-            <div className="relative aspect-[16/10] w-full overflow-hidden sm:aspect-[16/9]">
+            <div className="relative aspect-16/10 w-full overflow-hidden sm:aspect-video">
               <Image
                 src="/Farmer’s Market Handshake Banner.png"
                 alt="Farmer and buyer shaking hands at Kisan Nexus agricultural marketplace"
@@ -636,7 +639,7 @@ export default function Register() {
           </div>
 
           {/* Desktop Lower-Left Marketplace Messaging (preserved verbatim on lg+) */}
-          <div className="hidden lg:mt-auto lg:block lg:max-w-[500px] xl:max-w-[540px]">
+          <div className="hidden lg:mt-auto lg:block lg:max-w-125 xl:max-w-135">
             <p
               className="kn-reg-fade-up mb-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)] sm:text-xs"
               style={{ "--reg-delay": "90ms" } as React.CSSProperties}
@@ -691,7 +694,7 @@ export default function Register() {
         {/* Section C / Desktop Right Side — Refined Emerald Glassmorphic Registration Card */}
         <section
           aria-label={t("formAriaLabel")}
-          className="kn-reg-card-in w-full max-w-[560px] self-center rounded-[24px] border border-[#A8F5C7]/30 bg-[#0B3B25]/58 p-4 shadow-[0_28px_80px_-14px_rgba(4,24,16,0.62)] ring-1 ring-white/15 backdrop-blur-lg sm:rounded-[32px] sm:p-6 lg:w-[44%] lg:max-w-[620px] lg:shrink-0 lg:bg-[#0B3B25]/48 lg:px-7 lg:py-4.5 xl:px-8 xl:py-5"
+          className="kn-reg-card-in w-full max-w-140 self-center rounded-3xl border border-[#A8F5C7]/30 bg-[#0B3B25]/58 p-4 shadow-[0_28px_80px_-14px_rgba(4,24,16,0.62)] ring-1 ring-white/15 backdrop-blur-lg sm:rounded-4xl sm:p-6 lg:w-[44%] lg:max-w-155 lg:shrink-0 lg:bg-[#0B3B25]/48 lg:px-7 lg:py-4.5 xl:px-8 xl:py-5"
         >
           <div
             className="kn-reg-field-in mb-2.5"

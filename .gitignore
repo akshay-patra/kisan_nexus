@@ -43,5 +43,9 @@ Thumbs.db
 
 # Miscellaneous
 cookies.txt
-storage/
-backend/storage/
+# Commented by agent, reason: Replaced unanchored storage/ rules with root-anchored /uploads/ rules so com.kisannexus.common.storage Java package is tracked by Git
+# storage/
+# backend/storage/
+# End commented by agent
+/uploads/
+/backend/uploads/

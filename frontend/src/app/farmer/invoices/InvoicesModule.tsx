@@ -59,6 +59,9 @@ export default function InvoicesModule() {
     }
   }
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing class min-w-55 instead of min-w-[220px]
+  // <label className="min-w-[220px] flex-1 block text-xs font-semibold text-[#64748B]">
+  // End commented by agent
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -92,7 +95,7 @@ export default function InvoicesModule() {
       )}
 
       <form onSubmit={(e) => void handleGenerate(e)} className="flex flex-wrap items-end gap-3 rounded-2xl border border-[#E5EAE5] bg-white p-5 print:hidden">
-        <label className="min-w-[220px] flex-1 block text-xs font-semibold text-[#64748B]">
+        <label className="min-w-55 flex-1 block text-xs font-semibold text-[#64748B]">
           {t("farmer.stage8.invoices.generateTitle")} ({t("farmer.stage8.common.order")} ID)
           <input
             type="number"

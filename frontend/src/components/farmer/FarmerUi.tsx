@@ -343,10 +343,13 @@ export function FarmerDataTable<T>({
     return <FarmerEmptyState title={emptyTitle} subtitle={emptySubtitle} />;
   }
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing class min-w-160 instead of min-w-[640px]
+  // <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+  // End commented by agent
   return (
     <div className="overflow-hidden rounded-2xl border border-[#E5EAE5] bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+        <table className="w-full min-w-160 border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-[#E5EAE5] bg-[#F6F8F5] text-xs font-semibold uppercase tracking-wider text-[#64748B]">
               {columns.map((col) => (

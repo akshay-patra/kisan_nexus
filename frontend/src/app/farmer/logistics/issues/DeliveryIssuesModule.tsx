@@ -107,6 +107,9 @@ export default function DeliveryIssuesModule() {
     }
   }
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing class min-w-50 instead of min-w-[200px]
+  // className="min-w-[200px] flex-1 rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] px-3 py-1.5 text-sm text-[#17251F]"
+  // End commented by agent
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -262,7 +265,7 @@ export default function DeliveryIssuesModule() {
                           value={resolutionText}
                           onChange={(e) => setResolutionText(e.target.value)}
                           placeholder={t("farmer.stage7.logistics.resolutionRemarks")}
-                          className="min-w-[200px] flex-1 rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] px-3 py-1.5 text-sm text-[#17251F]"
+                          className="min-w-50 flex-1 rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] px-3 py-1.5 text-sm text-[#17251F]"
                         />
                         <button
                           type="button"

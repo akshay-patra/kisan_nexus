@@ -16,6 +16,9 @@ export function LanguageSwitcher({
 
   const isGlass = variant === "glass";
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing class min-w-24 instead of min-w-[96px]
+  // className={`h-9 min-w-[96px] cursor-pointer ...`}
+  // End commented by agent
   return (
     <div className={`relative inline-flex items-center gap-1.5 ${className}`}>
       <div className="relative inline-flex items-center">
@@ -29,7 +32,7 @@ export function LanguageSwitcher({
           aria-label={t("selectAriaLabel")}
           value={locale}
           onChange={(e) => setLocale(e.target.value as Locale)}
-          className={`h-9 min-w-[96px] cursor-pointer appearance-none rounded-xl border pr-7 pl-8 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 ${
+          className={`h-9 min-w-24 cursor-pointer appearance-none rounded-xl border pr-7 pl-8 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 ${
             isGlass
               ? "border-white/25 bg-[#09271A]/55 text-white backdrop-blur-md hover:bg-[#09271A]/75 focus-visible:ring-emerald-300/60 [&>option]:bg-[#0E3524] [&>option]:text-white"
               : "border-[#dce7dc] bg-white text-[#24502f] shadow-2xs hover:bg-[#eaf2e9] focus-visible:ring-[#176b3a]/40"

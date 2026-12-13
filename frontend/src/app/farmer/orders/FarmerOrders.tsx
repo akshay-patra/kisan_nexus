@@ -87,6 +87,9 @@ export default function FarmerOrders() {
   const safePage = Math.min(page, totalPages);
   const pageItems = activeOrders.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing class min-w-55 instead of min-w-[220px]
+  // <div className="relative min-w-[220px] flex-1">
+  // End commented by agent
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -152,7 +155,7 @@ export default function FarmerOrders() {
       )}
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E3EFE7] bg-white p-4">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative min-w-55 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718078]" />
           <input
             type="text"

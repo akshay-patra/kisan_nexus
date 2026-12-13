@@ -78,12 +78,15 @@ export default function FarmerDashboard() {
       meta: `${pt.ordersCount} ${t("table.orders")}`,
     })) ?? [];
 
+  // Commented by agent, reason: Use canonical Tailwind v4 gradient class bg-linear-to-br instead of bg-gradient-to-br
+  // <section className="overflow-hidden rounded-2xl border border-[#E5EAE5] bg-gradient-to-br from-white via-[#F6F8F5] to-[#EAF7EF]/60 p-5 shadow-[0_2px_12px_-4px_rgba(23,75,53,0.06)] sm:p-6">
+  // End commented by agent
   return (
     <FarmerPortalGate loading={loading} error={error} onRetry={reload}>
       {data && farmer && kpis && supplySummary && orderSummary && earningsSummary && (
         <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
           {/* A1. Welcome Header + Profile Completion */}
-          <section className="overflow-hidden rounded-2xl border border-[#E5EAE5] bg-gradient-to-br from-white via-[#F6F8F5] to-[#EAF7EF]/60 p-5 shadow-[0_2px_12px_-4px_rgba(23,75,53,0.06)] sm:p-6">
+          <section className="overflow-hidden rounded-2xl border border-[#E5EAE5] bg-linear-to-br from-white via-[#F6F8F5] to-[#EAF7EF]/60 p-5 shadow-[0_2px_12px_-4px_rgba(23,75,53,0.06)] sm:p-6">
             <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
               <div className="flex items-start gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#174B35] text-lg font-bold text-white shadow-xs">

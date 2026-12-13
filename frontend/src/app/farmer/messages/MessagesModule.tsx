@@ -105,6 +105,9 @@ export default function MessagesModule() {
     if (selected) await openConv(selected.id);
   }
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing classes min-h-105, max-h-85, min-w-50, max-w-45
+  // min-h-[420px], max-h-[340px], min-w-[200px], max-w-[180px]
+  // End commented by agent
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -182,7 +185,7 @@ export default function MessagesModule() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-[#E5EAE5] bg-white p-5 lg:col-span-2 flex flex-col justify-between min-h-[420px]">
+        <div className="rounded-2xl border border-[#E5EAE5] bg-white p-5 lg:col-span-2 flex flex-col justify-between min-h-105">
           {!selected ? (
             <div className="m-auto text-center">
               <MessageSquare className="mx-auto h-10 w-10 text-[#168653]/50" />
@@ -205,7 +208,7 @@ export default function MessagesModule() {
                 </button>
               </div>
 
-              <div className="my-4 flex-1 space-y-3 overflow-y-auto max-h-[340px]">
+              <div className="my-4 flex-1 space-y-3 overflow-y-auto max-h-85">
                 {selected.messages.map((m) => (
                   <div
                     key={m.id}
@@ -243,13 +246,13 @@ export default function MessagesModule() {
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value)}
                   placeholder={t("farmer.stage9.messages.typePlaceholder")}
-                  className="min-w-[200px] flex-1 rounded-xl border border-[#D4E6DA] bg-[#F6F8F5] px-3 py-2 text-sm"
+                  className="min-w-50 flex-1 rounded-xl border border-[#D4E6DA] bg-[#F6F8F5] px-3 py-2 text-sm"
                 />
                 <input
                   type="file"
                   accept="image/*,.pdf"
                   onChange={(e) => setAttachment(e.target.files?.[0] ?? null)}
-                  className="text-xs text-[#64748B] max-w-[180px]"
+                  className="text-xs text-[#64748B] max-w-45"
                 />
                 <button
                   type="submit"

@@ -196,6 +196,9 @@ export default function Login({
   }
 
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing class max-w-114 instead of max-w-[456px]
+  // className="kn-login-card-in w-full max-w-[456px] rounded-[28px] border border-white/65 bg-white/62 p-6 shadow-[0_30px_80px_-16px_rgba(6,28,18,0.48)] ring-1 ring-[#123D2B]/10 backdrop-blur-md sm:p-8"
+  // End commented by agent
   return (
     <main className="relative min-h-screen w-screen max-w-full overflow-x-hidden bg-[#12372A] text-slate-900">
       {/* Top-Right Language Selector */}
@@ -243,7 +246,7 @@ export default function Login({
       <div className="relative z-10 flex min-h-screen w-full items-center justify-center px-4 py-8 sm:px-6">
         <section
           aria-label={t("sectionAriaLabel")}
-          className="kn-login-card-in w-full max-w-[456px] rounded-[28px] border border-white/65 bg-white/62 p-6 shadow-[0_30px_80px_-16px_rgba(6,28,18,0.48)] ring-1 ring-[#123D2B]/10 backdrop-blur-md sm:p-8"
+          className="kn-login-card-in w-full max-w-114 rounded-[28px] border border-white/65 bg-white/62 p-6 shadow-[0_30px_80px_-16px_rgba(6,28,18,0.48)] ring-1 ring-[#123D2B]/10 backdrop-blur-md sm:p-8"
         >
           {/* Brand Lockup */}
           <div
