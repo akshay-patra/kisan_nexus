@@ -1,5 +1,7 @@
 package com.kisannexus.authorization;
 
+import com.kisannexus.buyers.BuyerStage4Service;
+import com.kisannexus.buyers.dto.BuyerStage4Dtos;
 import com.kisannexus.orders.OrderService;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import com.kisannexus.supply.SupplyStage5Service;
@@ -18,10 +20,16 @@ public class AdminController {
 
     private final AdminService adminService;
     private final SupplyStage5Service supplyStage5Service;
+    private final BuyerStage4Service buyerStage4Service;
 
-    public AdminController(AdminService adminService, SupplyStage5Service supplyStage5Service) {
+    public AdminController(
+            AdminService adminService,
+            SupplyStage5Service supplyStage5Service,
+            BuyerStage4Service buyerStage4Service
+    ) {
         this.adminService = adminService;
         this.supplyStage5Service = supplyStage5Service;
+        this.buyerStage4Service = buyerStage4Service;
     }
 
     @GetMapping("/dashboard")
@@ -82,6 +90,28 @@ public class AdminController {
     ) {
         return ResponseEntity.ok(
                 supplyStage5Service.applyAdminVerificationDecision(principal, listingId, request)
+        );
+    }
+
+    @PatchMapping("/buyers/{buyerId}/verify")
+    public ResponseEntity<BuyerStage4Dtos.BuyerFullProfileDto> verifyBuyerAccount(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long buyerId,
+            @Valid @RequestBody BuyerStage4Dtos.AdminBuyerVerificationDecisionRequest request
+    ) {
+        return ResponseEntity.ok(
+                buyerStage4Service.adminDecideBuyerVerification(principal, buyerId, request)
+        );
+    }
+
+    @PatchMapping("/buyers/documents/{docId}/review")
+    public ResponseEntity<BuyerStage4Dtos.BuyerDocumentDto> reviewBuyerDocument(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long docId,
+            @Valid @RequestBody BuyerStage4Dtos.AdminBuyerVerificationDecisionRequest request
+    ) {
+        return ResponseEntity.ok(
+                buyerStage4Service.adminReviewBuyerDocument(principal, docId, request)
         );
     }
 }

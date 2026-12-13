@@ -752,7 +752,7 @@ public class FarmerStage4Service {
             case LAND_RECORD, LEASE_AGREEMENT -> "LAND";
             case FARM_DOCUMENT, FPO_REGISTRATION_CERT -> "FARM";
             case BANK_PROOF -> "BANK";
-            case CERTIFICATE, FSSAI_LICENSE, GST_CERT -> "CERTIFICATES";
+            case CERTIFICATE, FSSAI_LICENSE, GST_CERT, INCORPORATION_CERT, UDYAM_REGISTRATION -> "CERTIFICATES";
             case OTHER -> "OTHER";
         };
     }

@@ -9,6 +9,8 @@ public enum VerificationDocumentType {
     FPO_REGISTRATION_CERT,
     GST_CERT,
     FSSAI_LICENSE,
+    INCORPORATION_CERT,
+    UDYAM_REGISTRATION,
     BANK_PROOF,
     CERTIFICATE,
     OTHER

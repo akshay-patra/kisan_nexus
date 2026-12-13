@@ -79,6 +79,45 @@ public class Buyer {
     @Column(name = "profile_public", nullable = false)
     private Boolean profilePublic = Boolean.TRUE;
 
+    @Column(name = "trade_name", length = 150)
+    private String tradeName;
+
+    @Column(name = "business_category", length = 80)
+    private String businessCategory;
+
+    @Column(name = "year_established")
+    private Integer yearEstablished;
+
+    @Column(name = "website_url", length = 300)
+    private String websiteUrl;
+
+    @Column(name = "registration_number", length = 120)
+    private String registrationNumber;
+
+    @Column(name = "tax_id", length = 60)
+    private String taxId;
+
+    @Column(name = "primary_contact_name", length = 150)
+    private String primaryContactName;
+
+    @Column(name = "contact_designation", length = 120)
+    private String contactDesignation;
+
+    @Column(name = "business_phone", length = 25)
+    private String businessPhone;
+
+    @Column(name = "alternate_contact", length = 150)
+    private String alternateContact;
+
+    @Column(name = "communication_preference", length = 40)
+    private String communicationPreference;
+
+    @Column(name = "operational_location", length = 255)
+    private String operationalLocation;
+
+    @Column(name = "logo_storage_key", length = 500)
+    private String logoStorageKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -253,4 +292,31 @@ public class Buyer {
     public void setProfilePublic(Boolean profilePublic) {
         this.profilePublic = profilePublic;
     }
+
+    public String getTradeName() { return tradeName; }
+    public void setTradeName(String tradeName) { this.tradeName = tradeName; }
+    public String getBusinessCategory() { return businessCategory; }
+    public void setBusinessCategory(String businessCategory) { this.businessCategory = businessCategory; }
+    public Integer getYearEstablished() { return yearEstablished; }
+    public void setYearEstablished(Integer yearEstablished) { this.yearEstablished = yearEstablished; }
+    public String getWebsiteUrl() { return websiteUrl; }
+    public void setWebsiteUrl(String websiteUrl) { this.websiteUrl = websiteUrl; }
+    public String getRegistrationNumber() { return registrationNumber; }
+    public void setRegistrationNumber(String registrationNumber) { this.registrationNumber = registrationNumber; }
+    public String getTaxId() { return taxId; }
+    public void setTaxId(String taxId) { this.taxId = taxId; }
+    public String getPrimaryContactName() { return primaryContactName; }
+    public void setPrimaryContactName(String primaryContactName) { this.primaryContactName = primaryContactName; }
+    public String getContactDesignation() { return contactDesignation; }
+    public void setContactDesignation(String contactDesignation) { this.contactDesignation = contactDesignation; }
+    public String getBusinessPhone() { return businessPhone; }
+    public void setBusinessPhone(String businessPhone) { this.businessPhone = businessPhone; }
+    public String getAlternateContact() { return alternateContact; }
+    public void setAlternateContact(String alternateContact) { this.alternateContact = alternateContact; }
+    public String getCommunicationPreference() { return communicationPreference; }
+    public void setCommunicationPreference(String communicationPreference) { this.communicationPreference = communicationPreference; }
+    public String getOperationalLocation() { return operationalLocation; }
+    public void setOperationalLocation(String operationalLocation) { this.operationalLocation = operationalLocation; }
+    public String getLogoStorageKey() { return logoStorageKey; }
+    public void setLogoStorageKey(String logoStorageKey) { this.logoStorageKey = logoStorageKey; }
 }
