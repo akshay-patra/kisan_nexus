@@ -16,6 +16,10 @@ public interface SupplyListingImageRepository extends JpaRepository<SupplyListin
 
     boolean existsByListingFarmerIdAndSha256Hash(Long farmerId, String sha256Hash);
 
+    boolean existsByListingId(Long listingId);
+
+    boolean existsByListingIdAndEvidenceSourceIgnoreCase(Long listingId, String evidenceSource);
+
     @Query("SELECT i.listing.id, COUNT(i) FROM SupplyListingImage i WHERE i.listing.id IN :listingIds GROUP BY i.listing.id")
     List<Object[]> countImagesByListingIds(@Param("listingIds") Collection<Long> listingIds);
 }

@@ -17,6 +17,7 @@ import com.kisannexus.finance.FinancialDisputeRepository;
 import com.kisannexus.notifications.Notification;
 import com.kisannexus.notifications.NotificationRepository;
 import com.kisannexus.orders.Order;
+import com.kisannexus.orders.OrderGuard;
 import com.kisannexus.orders.OrderIssue;
 import com.kisannexus.orders.OrderIssueRepository;
 import com.kisannexus.orders.OrderRepository;
@@ -41,6 +42,9 @@ import static com.kisannexus.communication.Stage9Dtos.*;
 @Service
 public class CommunicationAndAccountService {
 
+    public record AttachmentContent(byte[] bytes, String contentType, String fileName) {
+    }
+
     private final DomainIdentityResolver identityResolver;
     private final NotificationRepository notificationRepository;
     private final NotificationPreferenceRepository notifPrefRepository;
@@ -57,6 +61,7 @@ public class CommunicationAndAccountService {
     private final FarmerRepository farmerRepository;
     private final BuyerRepository buyerRepository;
     private final OrderRepository orderRepository;
+    private final OrderGuard orderGuard;
     private final SupplyRepository supplyRepository;
     private final UserRepository userRepository;
     private final AuditLogRepository auditLogRepository;
@@ -81,6 +86,7 @@ public class CommunicationAndAccountService {
             FarmerRepository farmerRepository,
             BuyerRepository buyerRepository,
             OrderRepository orderRepository,
+            OrderGuard orderGuard,
             SupplyRepository supplyRepository,
             UserRepository userRepository,
             AuditLogRepository auditLogRepository,
@@ -104,6 +110,7 @@ public class CommunicationAndAccountService {
         this.farmerRepository = farmerRepository;
         this.buyerRepository = buyerRepository;
         this.orderRepository = orderRepository;
+        this.orderGuard = orderGuard;
         this.supplyRepository = supplyRepository;
         this.userRepository = userRepository;
         this.auditLogRepository = auditLogRepository;
@@ -222,21 +229,50 @@ public class CommunicationAndAccountService {
 
         final Farmer fRef = farmer;
         final Buyer bRef = buyer;
+        if (farmer.getRoleAccount().getRoleStatus() != RoleStatus.ACTIVE
+                || farmer.getRoleAccount().getUser().getIdentityStatus() != IdentityStatus.ACTIVE
+                || buyer.getRoleAccount().getRoleStatus() != RoleStatus.ACTIVE
+                || buyer.getRoleAccount().getUser().getIdentityStatus() != IdentityStatus.ACTIVE) {
+            throw new IllegalArgumentException("Conversation participant is not active");
+        }
+
+        SupplyListing linkedSupply = null;
+        if (req.supplyListingId() != null) {
+            linkedSupply = supplyRepository.findById(req.supplyListingId())
+                    .orElseThrow(() -> new IllegalArgumentException("Supply listing not found"));
+            if (!Objects.equals(linkedSupply.getFarmer().getId(), farmer.getId())) {
+                throw new AccessDeniedException("Supply listing does not belong to this supplier");
+            }
+        }
+        Order linkedOrder = null;
+        if (req.orderId() != null) {
+            linkedOrder = orderRepository.findById(req.orderId())
+                    .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+            boolean buyerOwnsOrder = Objects.equals(linkedOrder.getBuyer().getId(), buyer.getId());
+            boolean farmerSuppliesOrder = linkedOrder.getItems().stream()
+                    .anyMatch(item -> item.getSupplyListing() != null
+                            && Objects.equals(item.getSupplyListing().getFarmer().getId(), farmer.getId()));
+            if (!buyerOwnsOrder || !farmerSuppliesOrder) {
+                throw new AccessDeniedException("Order does not belong to these conversation participants");
+            }
+        }
+        final SupplyListing supplyRef = linkedSupply;
+        final Order orderRef = linkedOrder;
+
         Conversation conv = conversationRepository.findByFarmerIdAndBuyerId(fRef.getId(), bRef.getId())
                 .orElseGet(() -> {
+                    if ("BUYER".equals(principal.activeRole())
+                            && !userPrefRepository.findByUserId(fRef.getRoleAccount().getUser().getId())
+                            .map(UserPreference::isAllowBuyerMessages).orElse(true)) {
+                        throw new AccessDeniedException("This supplier is not accepting new buyer conversations");
+                    }
                     Conversation c = new Conversation();
                     c.setConversationReference("MSG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
                     c.setFarmer(fRef);
                     c.setBuyer(bRef);
                     c.setSubject(trimToNull(req.subject()));
-                    if (req.supplyListingId() != null) {
-                        SupplyListing s = supplyRepository.findById(req.supplyListingId()).orElse(null);
-                        c.setSupplyListing(s);
-                    }
-                    if (req.orderId() != null) {
-                        Order o = orderRepository.findById(req.orderId()).orElse(null);
-                        c.setOrder(o);
-                    }
+                    c.setSupplyListing(supplyRef);
+                    c.setOrder(orderRef);
                     c.setStatus(ConversationStatus.ACTIVE);
                     return conversationRepository.save(c);
                 });
@@ -284,9 +320,9 @@ public class CommunicationAndAccountService {
         m.setIdempotencyKey(trimToNull(req.idempotencyKey()));
         m.setBody(req.body().trim());
         if (attachment != null && !attachment.isEmpty()) {
-            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedImage(attachment, "chat-attachments");
+            PrivateStorageService.StoredFileResult stored = storageService.storeDocument(attachment, "chat-attachments");
             m.setAttachmentStorageKey(stored.storageKey());
-            m.setAttachmentName(attachment.getOriginalFilename());
+            m.setAttachmentName(stored.originalFileName());
             m.setAttachmentContentType(stored.contentType());
         }
         m = messageRepository.save(m);
@@ -301,7 +337,8 @@ public class CommunicationAndAccountService {
                 ? c.getBuyer().getRoleAccount().getUser()
                 : c.getFarmer().getRoleAccount().getUser();
         notifyUser(recipient, "NEW_MESSAGE", "MESSAGES",
-                "New message from " + sender.getFullName(), preview, "/farmer/messages");
+                "New message from " + sender.getFullName(), preview,
+                "FARMER".equals(principal.activeRole()) ? "/buyer/messages" : "/farmer/messages");
 
         return toMessageDto(m);
     }
@@ -325,6 +362,22 @@ public class CommunicationAndAccountService {
         messageRepository.save(m);
         recordAudit(userRepository.findById(principal.userId()).orElseThrow(),
                 "MESSAGE_REPORTED", "CONVERSATION_MESSAGE", m.getId());
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('FARMER','BUYER')")
+    public AttachmentContent loadConversationAttachment(AuthenticatedPrincipal principal, Long messageId) {
+        ConversationMessage message = messageRepository.findById(messageId)
+                .orElseThrow(() -> new IllegalArgumentException("Message not found"));
+        requireParticipantConversation(principal, message.getConversation().getId());
+        if (message.getAttachmentStorageKey() == null) {
+            throw new IllegalArgumentException("Message has no attachment");
+        }
+        return new AttachmentContent(
+                storageService.loadFileBytes(message.getAttachmentStorageKey()),
+                message.getAttachmentContentType(),
+                message.getAttachmentName()
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -399,7 +452,11 @@ public class CommunicationAndAccountService {
         t.setCategory(req.category().trim());
         t.setRelatedModule(trimToNull(req.relatedModule()));
         if (req.relatedOrderId() != null) {
-            t.setRelatedOrder(orderRepository.findById(req.relatedOrderId()).orElse(null));
+            if (!orderGuard.canAccess(req.relatedOrderId(), principal)) {
+                throw new AccessDeniedException("Related order is not accessible");
+            }
+            t.setRelatedOrder(orderRepository.findById(req.relatedOrderId())
+                    .orElseThrow(() -> new IllegalArgumentException("Related order not found")));
         }
         t.setSubject(req.subject().trim());
         t.setDescription(req.description().trim());
@@ -408,7 +465,7 @@ public class CommunicationAndAccountService {
 
         notifyUser(user, "SUPPORT_TICKET_CREATED", "SUPPORT",
                 "Support ticket created: " + t.getTicketReference(),
-                t.getSubject(), "/farmer/support");
+                t.getSubject(), "BUYER".equals(principal.activeRole()) ? "/buyer/support" : "/farmer/support");
         recordAudit(user, "SUPPORT_TICKET_CREATED", "SUPPORT_TICKET", t.getId());
         return toTicketDto(t);
     }
@@ -429,7 +486,10 @@ public class CommunicationAndAccountService {
         m.setMessage(req.message().trim());
         ticketMessageRepository.save(m);
 
-        if ("FARMER".equals(principal.activeRole()) && (t.getStatus() == SupportTicketStatus.RESOLVED || t.getStatus() == SupportTicketStatus.WAITING_FOR_FARMER)) {
+        if (("FARMER".equals(principal.activeRole()) || "BUYER".equals(principal.activeRole()))
+                && (t.getStatus() == SupportTicketStatus.RESOLVED
+                || t.getStatus() == SupportTicketStatus.WAITING_FOR_FARMER
+                || t.getStatus() == SupportTicketStatus.CLOSED)) {
             t.setStatus(SupportTicketStatus.REOPENED);
         }
         ticketRepository.save(t);
@@ -458,7 +518,8 @@ public class CommunicationAndAccountService {
         t = ticketRepository.save(t);
         notifyUser(t.getUser(), "SUPPORT_TICKET_UPDATED", "SUPPORT",
                 "Ticket " + t.getTicketReference() + " updated",
-                "Status: " + t.getStatus().name(), "/farmer/support");
+                "Status: " + t.getStatus().name(),
+                "BUYER".equals(t.getUserRole()) ? "/buyer/support" : "/farmer/support");
         recordAudit(admin, "SUPPORT_TICKET_" + req.status().name(), "SUPPORT_TICKET", t.getId());
         return toTicketDto(t);
     }
@@ -491,6 +552,33 @@ public class CommunicationAndAccountService {
             ));
         }
         out.sort((a, b) -> b.createdAt().compareTo(a.createdAt()));
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('BUYER')")
+    public List<UnifiedComplaintDto> listUnifiedBuyerComplaints(AuthenticatedPrincipal principal) {
+        Buyer buyer = identityResolver.requireActiveBuyer(principal);
+        List<UnifiedComplaintDto> out = new ArrayList<>();
+        for (OrderIssue issue : orderIssueRepository.findByBuyerIdWithDetails(buyer.getId())) {
+            out.add(new UnifiedComplaintDto(
+                    "ORDER_ISSUE", issue.getId(), "ISS-" + issue.getId(),
+                    issue.getOrder().getId(), issue.getOrder().getOrderNumber(),
+                    issue.getCategory().name(), issue.getCategory().name(),
+                    issue.getDescription(), issue.getStatus().name(),
+                    issue.getResolutionRemarks(), issue.getCreatedAt()
+            ));
+        }
+        for (FinancialDispute dispute : financialDisputeRepository.findByBuyerIdOrderByCreatedAtDesc(buyer.getId())) {
+            out.add(new UnifiedComplaintDto(
+                    "FINANCIAL_DISPUTE", dispute.getId(), dispute.getDisputeReference(),
+                    dispute.getOrder().getId(), dispute.getOrder().getOrderNumber(),
+                    "FINANCIAL_DISPUTE", dispute.getSubject(),
+                    dispute.getDescription(), dispute.getStatus().name(),
+                    dispute.getResolutionNote(), dispute.getCreatedAt()
+            ));
+        }
+        out.sort((left, right) -> right.createdAt().compareTo(left.createdAt()));
         return out;
     }
 

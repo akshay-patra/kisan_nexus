@@ -22,6 +22,7 @@ export type OfferEventType =
 export type OrderStatus =
   | "PENDING"
   | "CONFIRMED"
+  | "AGGREGATING"
   | "PREPARING"
   | "READY_FOR_PICKUP"
   | "PICKUP_SCHEDULED"
@@ -48,8 +49,20 @@ export type ShipmentStatus =
   | "DELAYED"
   | "CANCELLED";
 
+export type PickupStatus =
+  | "REQUESTED"
+  | "RESCHEDULE_REQUESTED"
+  | "CONFIRMED"
+  | "COMPLETED"
+  | "CANCELLED";
+
 export type ShipmentEventType =
   | "CREATED"
+  | "PICKUP_REQUESTED"
+  | "PICKUP_RESCHEDULE_REQUESTED"
+  | "PICKUP_CONFIRMED"
+  | "PICKUP_RESCHEDULED"
+  | "PICKUP_CANCELLED"
   | "PICKUP_STARTED"
   | "PICKED_UP"
   | "IN_TRANSIT"
@@ -189,8 +202,9 @@ export interface ShipmentEventDto {
 export interface ShipmentDto {
   id: number;
   orderId: number;
-  trackingReference: string;
+  trackingReference: string | null;
   shipmentStatus: ShipmentStatus;
+  pickupStatus: PickupStatus | null;
   origin: string;
   destination: string;
   collectionCentre: string | null;
@@ -302,6 +316,10 @@ export interface CounterOfferPayload {
   proposedQuantity?: number;
   deliveryTerms?: string;
   message: string;
+}
+
+export interface OfferDecisionPayload {
+  note?: string;
 }
 
 export interface UpdatePreparationPayload {

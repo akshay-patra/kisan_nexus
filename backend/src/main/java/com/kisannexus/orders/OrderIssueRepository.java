@@ -28,4 +28,14 @@ public interface OrderIssueRepository extends JpaRepository<OrderIssue, Long> {
         ORDER BY i.createdAt DESC
         """)
     List<OrderIssue> findByFarmerIdWithDetails(@Param("farmerId") Long farmerId);
+
+    @Query("""
+        SELECT i
+        FROM OrderIssue i
+        JOIN FETCH i.order o
+        JOIN FETCH i.reportedByUser u
+        WHERE o.buyer.id = :buyerId
+        ORDER BY i.createdAt DESC
+        """)
+    List<OrderIssue> findByBuyerIdWithDetails(@Param("buyerId") Long buyerId);
 }

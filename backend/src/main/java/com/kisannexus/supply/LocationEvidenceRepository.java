@@ -7,4 +7,6 @@ import java.util.List;
 public interface LocationEvidenceRepository extends JpaRepository<LocationEvidence, Long> {
 
     List<LocationEvidence> findBySupplyListingIdOrderByServerReceivedAtDesc(Long supplyListingId);
+
+    boolean existsBySupplyListingId(Long supplyListingId);
 }

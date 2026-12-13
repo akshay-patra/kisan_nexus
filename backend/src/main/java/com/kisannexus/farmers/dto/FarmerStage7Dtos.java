@@ -176,6 +176,7 @@ public final class FarmerStage7Dtos {
             Long orderId,
             String trackingReference,
             ShipmentStatus shipmentStatus,
+            PickupStatus pickupStatus,
             String origin,
             String destination,
             String collectionCentre,

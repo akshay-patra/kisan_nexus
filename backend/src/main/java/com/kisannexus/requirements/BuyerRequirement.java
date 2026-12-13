@@ -30,25 +30,37 @@ public class BuyerRequirement {
     @JoinColumn(name = "buyer_id", nullable = false)
     private Buyer buyer;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "product_id", nullable = false)
+    @ManyToOne
+    @JoinColumn(name = "product_id")
     private Product product;
 
-    @Column(name = "requested_quantity", nullable = false, precision = 14, scale = 3)
+    @Column(name = "requested_quantity", precision = 14, scale = 3)
     private BigDecimal requestedQuantity;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(length = 20)
     private QuantityUnit unit;
 
     @Column(name = "target_price_per_unit", precision = 12, scale = 2)
     private BigDecimal targetPricePerUnit;
 
+    @Column(name = "target_price_min_per_unit", precision = 12, scale = 2)
+    private BigDecimal targetPriceMinPerUnit;
+
+    @Column(name = "target_price_max_per_unit", precision = 12, scale = 2)
+    private BigDecimal targetPriceMaxPerUnit;
+
+    @Column(name = "minimum_acceptable_quantity", precision = 14, scale = 3)
+    private BigDecimal minimumAcceptableQuantity;
+
+    @Column(name = "price_preference", length = 24)
+    private String pricePreference;
+
     @Column(nullable = false, length = 3)
     private String currency = "INR";
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "min_quality", nullable = false, length = 20)
+    @Column(name = "min_quality", length = 20)
     private QualityGrade minQuality;
 
     @Enumerated(EnumType.STRING)
@@ -58,8 +70,17 @@ public class BuyerRequirement {
     @Column(name = "delivery_location", length = 500)
     private String deliveryLocation;
 
-    @Column(name = "required_by", nullable = false)
+    @Column(name = "required_by")
     private LocalDate requiredBy;
+
+    @Column(name = "delivery_from")
+    private LocalDate deliveryFrom;
+
+    @Column(name = "delivery_address", length = 1000)
+    private String deliveryAddress;
+
+    @Column(name = "delivery_instructions", length = 1000)
+    private String deliveryInstructions;
 
     @Column(name = "delivery_window", length = 100)
     private String deliveryWindow;
@@ -69,6 +90,18 @@ public class BuyerRequirement {
 
     @Column(name = "packaging_requirements", length = 300)
     private String packagingRequirements;
+
+    @Column(name = "quality_specifications", length = 1000)
+    private String qualitySpecifications;
+
+    @Column(name = "moisture_max_percent", precision = 5, scale = 2)
+    private BigDecimal moistureMaxPercent;
+
+    @Column(name = "quality_inspection_required", nullable = false)
+    private Boolean qualityInspectionRequired = false;
+
+    @Column(name = "buyer_notes", columnDefinition = "TEXT")
+    private String buyerNotes;
 
     @Column(name = "delivery_or_pickup_mode", length = 40)
     private String deliveryOrPickupMode;
@@ -151,6 +184,38 @@ public class BuyerRequirement {
         this.targetPricePerUnit = targetPricePerUnit;
     }
 
+    public BigDecimal getTargetPriceMinPerUnit() {
+        return targetPriceMinPerUnit;
+    }
+
+    public void setTargetPriceMinPerUnit(BigDecimal targetPriceMinPerUnit) {
+        this.targetPriceMinPerUnit = targetPriceMinPerUnit;
+    }
+
+    public BigDecimal getTargetPriceMaxPerUnit() {
+        return targetPriceMaxPerUnit;
+    }
+
+    public void setTargetPriceMaxPerUnit(BigDecimal targetPriceMaxPerUnit) {
+        this.targetPriceMaxPerUnit = targetPriceMaxPerUnit;
+    }
+
+    public BigDecimal getMinimumAcceptableQuantity() {
+        return minimumAcceptableQuantity;
+    }
+
+    public void setMinimumAcceptableQuantity(BigDecimal minimumAcceptableQuantity) {
+        this.minimumAcceptableQuantity = minimumAcceptableQuantity;
+    }
+
+    public String getPricePreference() {
+        return pricePreference;
+    }
+
+    public void setPricePreference(String pricePreference) {
+        this.pricePreference = pricePreference;
+    }
+
     public String getCurrency() {
         return currency;
     }
@@ -191,6 +256,30 @@ public class BuyerRequirement {
         this.requiredBy = requiredBy;
     }
 
+    public LocalDate getDeliveryFrom() {
+        return deliveryFrom;
+    }
+
+    public void setDeliveryFrom(LocalDate deliveryFrom) {
+        this.deliveryFrom = deliveryFrom;
+    }
+
+    public String getDeliveryAddress() {
+        return deliveryAddress;
+    }
+
+    public void setDeliveryAddress(String deliveryAddress) {
+        this.deliveryAddress = deliveryAddress;
+    }
+
+    public String getDeliveryInstructions() {
+        return deliveryInstructions;
+    }
+
+    public void setDeliveryInstructions(String deliveryInstructions) {
+        this.deliveryInstructions = deliveryInstructions;
+    }
+
     public String getDeliveryWindow() {
         return deliveryWindow;
     }
@@ -229,6 +318,38 @@ public class BuyerRequirement {
 
     public void setPackagingRequirements(String packagingRequirements) {
         this.packagingRequirements = packagingRequirements;
+    }
+
+    public String getQualitySpecifications() {
+        return qualitySpecifications;
+    }
+
+    public void setQualitySpecifications(String qualitySpecifications) {
+        this.qualitySpecifications = qualitySpecifications;
+    }
+
+    public BigDecimal getMoistureMaxPercent() {
+        return moistureMaxPercent;
+    }
+
+    public void setMoistureMaxPercent(BigDecimal moistureMaxPercent) {
+        this.moistureMaxPercent = moistureMaxPercent;
+    }
+
+    public Boolean getQualityInspectionRequired() {
+        return qualityInspectionRequired;
+    }
+
+    public void setQualityInspectionRequired(Boolean qualityInspectionRequired) {
+        this.qualityInspectionRequired = qualityInspectionRequired;
+    }
+
+    public String getBuyerNotes() {
+        return buyerNotes;
+    }
+
+    public void setBuyerNotes(String buyerNotes) {
+        this.buyerNotes = buyerNotes;
     }
 
     public String getDeliveryOrPickupMode() {

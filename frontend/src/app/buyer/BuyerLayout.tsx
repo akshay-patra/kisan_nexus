@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import {
+  FormEvent,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { useAuth } from "@/lib/auth/AuthContext";
 import {
@@ -36,6 +42,19 @@ import {
 } from "@/lib/buyerPortalApi";
 import { formatShortDate } from "@/lib/farmerPortalApi";
 
+function subscribeToHashChange(onStoreChange: () => void) {
+  window.addEventListener("hashchange", onStoreChange);
+  window.addEventListener("popstate", onStoreChange);
+  return () => {
+    window.removeEventListener("hashchange", onStoreChange);
+    window.removeEventListener("popstate", onStoreChange);
+  };
+}
+
+function getHashSnapshot() {
+  return window.location.hash;
+}
+
 export default function BuyerLayout({
   children,
 }: {
@@ -43,12 +62,18 @@ export default function BuyerLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const hash = useSyncExternalStore(
+    subscribeToHashChange,
+    getHashSnapshot,
+    () => ""
+  );
   const { user, logout: authLogout } = useAuth();
   const { locale } = useI18n();
   const tPortal = useTranslations("buyer.portal");
   const tCommon = useTranslations("common");
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hashOverride, setHashOverride] = useState<string | null>(null);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -69,6 +94,16 @@ export default function BuyerLayout({
     unreadCount: 0,
     loading: false,
   });
+
+  useEffect(() => {
+    const clearHashOverride = () => setHashOverride(null);
+    window.addEventListener("hashchange", clearHashOverride);
+    window.addEventListener("popstate", clearHashOverride);
+    return () => {
+      window.removeEventListener("hashchange", clearHashOverride);
+      window.removeEventListener("popstate", clearHashOverride);
+    };
+  }, []);
 
   const activeUserId = user?.userId ?? null;
   const displayName = user?.fullName || tCommon("roles.buyer");
@@ -216,7 +251,8 @@ export default function BuyerLayout({
     router.replace("/login");
   };
 
-  const activeMatch = resolveActiveBuyerNavMatch(pathname);
+  const activeHash = hashOverride ?? hash;
+  const activeMatch = resolveActiveBuyerNavMatch(pathname, activeHash);
   const currentPageTitle = activeMatch.item
     ? tPortal(activeMatch.item.labelKey)
     : tPortal("items.dashboard");
@@ -354,7 +390,7 @@ export default function BuyerLayout({
                       .filter((item) => item.implemented)
                       .map((item) => {
                         const Icon = item.icon;
-                        const active = isBuyerNavItemActive(pathname, item.href);
+                        const active = isBuyerNavItemActive(pathname, item.href, activeHash);
 
                         if (item.action === "logout") {
                           return (
@@ -378,6 +414,12 @@ export default function BuyerLayout({
                             title={tPortal(item.labelKey)}
                             aria-label={tPortal(item.labelKey)}
                             aria-current={active ? "page" : undefined}
+                            onClick={() => {
+                              const hashIndex = item.href?.indexOf("#") ?? -1;
+                              setHashOverride(
+                                hashIndex >= 0 ? item.href?.slice(hashIndex) ?? null : null
+                              );
+                            }}
                             className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
                               active
                                 ? "bg-[#087C53] text-white"
@@ -417,7 +459,8 @@ export default function BuyerLayout({
                     <div className="space-y-1 rounded-xl border border-[#C3E3D0] bg-[#E8F5ED] p-1.5 shadow-[inset_0_1px_2px_rgba(16,61,48,0.06)]">
                       {group.items.map((item) => {
                         const Icon = item.icon;
-                        const active = isBuyerNavItemActive(pathname, item.href);
+                        const itemHref = item.href;
+                        const active = isBuyerNavItemActive(pathname, itemHref, activeHash);
 
                         if (item.action === "logout") {
                           return (
@@ -434,20 +477,31 @@ export default function BuyerLayout({
                           );
                         }
 
-                        if (!item.implemented || !item.href) {
+                        if (!item.implemented || !itemHref) {
+                          const disabledReason = item.disabledReasonKey
+                            ? tPortal(item.disabledReasonKey)
+                            : null;
+
                           return (
-                            <div
-                              key={item.id}
-                              aria-disabled="true"
-                              className="flex min-h-9 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-[#64748B]/80 opacity-75 cursor-not-allowed select-none"
-                            >
-                              <span className="flex min-w-0 items-center gap-2.5">
-                                <Icon className="h-3.5 w-3.5 shrink-0 text-[#64748B]/70" />
-                                <span className="truncate">{tPortal(item.labelKey)}</span>
-                              </span>
-                              <span className="shrink-0 rounded-full border border-[#C3E3D0] bg-white/80 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#64748B]">
-                                {tPortal("unavailableBadge")}
-                              </span>
+                            <div key={item.id}>
+                              <div
+                                aria-disabled="true"
+                                title={disabledReason ?? undefined}
+                                className="flex min-h-9 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-[#64748B]/80 opacity-75 cursor-not-allowed select-none"
+                              >
+                                <span className="flex min-w-0 items-center gap-2.5">
+                                  <Icon className="h-3.5 w-3.5 shrink-0 text-[#64748B]/70" />
+                                  <span className="truncate">{tPortal(item.labelKey)}</span>
+                                </span>
+                                <span className="shrink-0 rounded-full border border-[#C3E3D0] bg-white/80 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#64748B]">
+                                  {tPortal("unavailableBadge")}
+                                </span>
+                              </div>
+                              {disabledReason && (
+                                <p className="px-3 pb-2 text-[11px] leading-4 text-[#64748B]">
+                                  {disabledReason}
+                                </p>
+                              )}
                             </div>
                           );
                         }
@@ -455,9 +509,13 @@ export default function BuyerLayout({
                         return (
                           <Link
                             key={item.id}
-                            href={item.href}
+                            href={itemHref}
                             aria-current={active ? "page" : undefined}
-                            onClick={() => setMobileMenuOpen(false)}
+                            onClick={() => {
+                              const hashIndex = itemHref.indexOf("#");
+                              setHashOverride(hashIndex >= 0 ? itemHref.slice(hashIndex) : null);
+                              setMobileMenuOpen(false);
+                            }}
                             className={`group flex min-h-9.5 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#168653] ${
                               active
                                 ? "bg-[#087C53] font-semibold text-white shadow-xs"

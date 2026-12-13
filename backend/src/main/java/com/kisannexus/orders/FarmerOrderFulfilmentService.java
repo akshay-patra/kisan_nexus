@@ -30,6 +30,9 @@ import java.util.*;
 @Service
 public class FarmerOrderFulfilmentService {
 
+    public record IssueEvidenceContent(byte[] bytes, String contentType) {
+    }
+
     private final DomainIdentityResolver domainIdentityResolver;
     private final OrderRepository orderRepository;
     private final OrderStatusHistoryRepository statusHistoryRepository;
@@ -87,7 +90,7 @@ public class FarmerOrderFulfilmentService {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
         List<Order> orders = orderRepository.findDistinctByFarmerRoleAccountId(farmer.getRoleAccount().getId());
         orders.sort(Comparator.comparing((Order o) -> o.getPlacedAt()).reversed());
-        return buildDashboard(orders);
+        return buildDashboard(orders, false);
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +99,7 @@ public class FarmerOrderFulfilmentService {
         Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
         List<Order> orders = orderRepository.findByBuyerRoleAccountId(buyer.getRoleAccount().getId());
         orders.sort(Comparator.comparing((Order o) -> o.getPlacedAt()).reversed());
-        return buildDashboard(orders);
+        return buildDashboard(orders, true);
     }
 
     @Transactional(readOnly = true)
@@ -104,7 +107,7 @@ public class FarmerOrderFulfilmentService {
     public OrderDetailDto getOrderDetailForFarmer(AuthenticatedPrincipal principal, Long orderId) {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
         Order order = requireFarmerOrder(orderId, farmer);
-        return toOrderDetailDto(order);
+        return toOrderDetailDto(order, false);
     }
 
     @Transactional(readOnly = true)
@@ -113,7 +116,36 @@ public class FarmerOrderFulfilmentService {
         Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
         Order order = orderRepository.findByIdAndBuyerRoleAccountId(orderId, buyer.getRoleAccount().getId())
                 .orElseThrow(() -> new AccessDeniedException("Order is not accessible"));
-        return toOrderDetailDto(order);
+        return toOrderDetailDto(order, true);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAuthority('order:cancel:own')")
+    public OrderDetailDto buyerCancelOrder(AuthenticatedPrincipal principal, Long orderId) {
+        Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
+        Order order = orderRepository.findByIdAndBuyerRoleAccountId(orderId, buyer.getRoleAccount().getId())
+                .orElseThrow(() -> new AccessDeniedException("Order is not accessible"));
+
+        OrderStatus nextStatus;
+        String note;
+        if (order.getStatus() == OrderStatus.PENDING) {
+            nextStatus = OrderStatus.CANCELLED;
+            note = "Buyer cancelled the order before supplier confirmation";
+        } else if (Set.of(
+                OrderStatus.CONFIRMED,
+                OrderStatus.PREPARING,
+                OrderStatus.READY_FOR_PICKUP,
+                OrderStatus.PICKUP_SCHEDULED
+        ).contains(order.getStatus())) {
+            nextStatus = OrderStatus.CANCELLATION_REQUESTED;
+            note = "Buyer requested order cancellation";
+        } else {
+            throw new IllegalStateException("Order cannot be cancelled in its current status");
+        }
+
+        User buyerUser = userRepository.findById(principal.userId()).orElseThrow();
+        order = transitionService.transition(order, nextStatus, buyerUser, UserRole.BUYER, note);
+        return toOrderDetailDto(order, true);
     }
 
     // -------------------------------------------------------------------------
@@ -176,7 +208,7 @@ public class FarmerOrderFulfilmentService {
         }
 
         recordAudit(actor, "ORDER_PREPARATION_UPDATED", "ORDER", order.getId());
-        return toOrderDetailDto(order);
+        return toOrderDetailDto(order, false);
     }
 
     // -------------------------------------------------------------------------
@@ -192,26 +224,40 @@ public class FarmerOrderFulfilmentService {
     ) {
         User actor = userRepository.findById(principal.userId()).orElseThrow();
         UserRole role = UserRole.valueOf(principal.activeRole());
+        if (role != UserRole.BUYER && role != UserRole.FARMER) {
+            throw new AccessDeniedException("Only the buyer or responsible farmer can arrange pickup");
+        }
         final Order initialOrder = requireParticipantOrder(orderId, principal, role);
         Order order = initialOrder;
 
-        if (order.getStatus() == OrderStatus.CANCELLED
-                || order.getStatus() == OrderStatus.COMPLETED
-                || order.getStatus() == OrderStatus.DELIVERED) {
+        if (!Set.of(OrderStatus.CONFIRMED, OrderStatus.AGGREGATING, OrderStatus.PREPARING,
+                OrderStatus.READY_FOR_PICKUP, OrderStatus.PICKUP_SCHEDULED).contains(order.getStatus())) {
             throw new IllegalStateException("Cannot schedule pickup for order in status " + order.getStatus());
+        }
+        if (!request.plannedPickupAt().isAfter(Instant.now())) {
+            throw new IllegalArgumentException("Pickup must be scheduled for a future time");
+        }
+        if (request.estimatedDeliveryAt() != null
+                && !request.estimatedDeliveryAt().isAfter(request.plannedPickupAt())) {
+            throw new IllegalArgumentException("Estimated delivery must be after the planned pickup");
         }
 
         Shipment shipment = shipmentRepository.findByOrderId(order.getId()).stream().findFirst()
                 .orElseGet(() -> {
                     Shipment s = new Shipment();
                     s.setOrder(initialOrder);
-                    s.setOrigin("Farmer location");
+                    s.setOrigin("Pickup location not recorded");
                     s.setDestination(initialOrder.getDeliveryAddressSnapshot());
-                    s.setTrackingReference("TRK-" + initialOrder.getOrderNumber());
                     return s;
                 });
 
-        boolean isReschedule = shipment.getPlannedPickupAt() != null;
+        PickupStatus existingPickupStatus = shipment.getPickupStatus();
+        if (role == UserRole.BUYER && existingPickupStatus == PickupStatus.CONFIRMED) {
+            throw new IllegalStateException("A confirmed pickup must be rescheduled by the supplier");
+        }
+        boolean isReschedule = existingPickupStatus == PickupStatus.RESCHEDULE_REQUESTED
+                || (role == UserRole.BUYER && existingPickupStatus == PickupStatus.REQUESTED)
+                || (role == UserRole.FARMER && existingPickupStatus == PickupStatus.CONFIRMED);
         if (isReschedule) {
             shipment.setRescheduleCount((shipment.getRescheduleCount() != null ? shipment.getRescheduleCount() : 0) + 1);
         }
@@ -219,18 +265,29 @@ public class FarmerOrderFulfilmentService {
         shipment.setPickupWindow(request.pickupWindow().trim());
         shipment.setCollectionCentre(trimToNull(request.collectionCentre()));
         shipment.setPickupInstructions(trimToNull(request.pickupInstructions()));
-        shipment.setCarrierName(trimToNull(request.carrierName()));
-        shipment.setVehicleType(trimToNull(request.vehicleType()));
-        shipment.setVehicleNumber(trimToNull(request.vehicleNumber()));
-        shipment.setEstimatedDeliveryAt(request.estimatedDeliveryAt());
-        shipment.setShipmentStatus(ShipmentStatus.PICKUP_SCHEDULED);
+        boolean buyerRequest = role == UserRole.BUYER;
+        if (buyerRequest) {
+            shipment.setPickupStatus(isReschedule ? PickupStatus.RESCHEDULE_REQUESTED : PickupStatus.REQUESTED);
+        } else {
+            shipment.setCarrierName(trimToNull(request.carrierName()));
+            shipment.setVehicleType(trimToNull(request.vehicleType()));
+            shipment.setVehicleNumber(trimToNull(request.vehicleNumber()));
+            shipment.setEstimatedDeliveryAt(request.estimatedDeliveryAt());
+            shipment.setPickupStatus(PickupStatus.CONFIRMED);
+            shipment.setShipmentStatus(ShipmentStatus.PICKUP_SCHEDULED);
+        }
         shipment = shipmentRepository.save(shipment);
 
         ShipmentEvent ev = new ShipmentEvent();
         ev.setShipment(shipment);
-        ev.setEventType(ShipmentEventType.PICKUP_STARTED);
-        ev.setLocationText(shipment.getCollectionCentre() != null ? shipment.getCollectionCentre() : shipment.getOrigin());
-        ev.setDescription((isReschedule ? "Pickup rescheduled: " : "Pickup scheduled: ") + shipment.getPickupWindow());
+        ev.setEventType(buyerRequest
+                ? (isReschedule ? ShipmentEventType.PICKUP_RESCHEDULE_REQUESTED : ShipmentEventType.PICKUP_REQUESTED)
+                : (isReschedule ? ShipmentEventType.PICKUP_RESCHEDULED : ShipmentEventType.PICKUP_CONFIRMED));
+        ev.setLocationText(shipment.getCollectionCentre());
+        ev.setDescription((buyerRequest
+                ? (isReschedule ? "Pickup reschedule requested: " : "Pickup requested: ")
+                : (isReschedule ? "Pickup rescheduled and confirmed: " : "Pickup scheduled and confirmed: "))
+                + shipment.getPickupWindow() + " (" + shipment.getPlannedPickupAt() + ")");
         ev.setCreatedByUser(actor);
         shipmentEventRepository.save(ev);
 
@@ -246,14 +303,62 @@ public class FarmerOrderFulfilmentService {
             }
             order = transitionService.transition(order, OrderStatus.PICKUP_SCHEDULED, actor, UserRole.FARMER,
                     "Pickup scheduled for " + shipment.getPickupWindow());
-        } else {
-            notifyCounterparty(order, role, "PICKUP_SCHEDULED",
-                    "Pickup scheduled for " + order.getOrderNumber(),
+        } else if (role == UserRole.BUYER) {
+            notifyCounterparty(order, role, buyerRequest ? "PICKUP_REQUESTED" : "PICKUP_CONFIRMED",
+                    (buyerRequest ? "Pickup requested for " : "Pickup confirmed for ") + order.getOrderNumber(),
                     "Window: " + shipment.getPickupWindow());
         }
 
+        if (role == UserRole.FARMER) {
+            notifyCounterparty(order, role, isReschedule ? "PICKUP_RESCHEDULED" : "PICKUP_CONFIRMED",
+                    (isReschedule ? "Pickup rescheduled for " : "Pickup confirmed for ") + order.getOrderNumber(),
+                    "Window: " + shipment.getPickupWindow());
+        }
         recordAudit(actor, isReschedule ? "PICKUP_RESCHEDULED" : "PICKUP_SCHEDULED", "ORDER", order.getId());
-        return toOrderDetailDto(order);
+        return toOrderDetailDto(order, role == UserRole.BUYER);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAnyAuthority('order:status:farmer', 'order:create')")
+    public OrderDetailDto cancelPickup(AuthenticatedPrincipal principal, Long orderId) {
+        UserRole role = UserRole.valueOf(principal.activeRole());
+        if (role != UserRole.BUYER && role != UserRole.FARMER) {
+            throw new AccessDeniedException("Only the buyer or responsible farmer can cancel pickup");
+        }
+        Order order = requireParticipantOrder(orderId, principal, role);
+        Shipment shipment = shipmentRepository.findByOrderId(orderId).stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("Pickup request not found"));
+        PickupStatus pickupStatus = shipment.getPickupStatus();
+        boolean buyerCanCancel = role == UserRole.BUYER
+                && (pickupStatus == PickupStatus.REQUESTED || pickupStatus == PickupStatus.RESCHEDULE_REQUESTED);
+        boolean farmerCanCancel = role == UserRole.FARMER && pickupStatus == PickupStatus.CONFIRMED;
+        if (!buyerCanCancel && !farmerCanCancel) {
+            throw new IllegalStateException("Pickup cannot be cancelled in its current state");
+        }
+
+        User actor = userRepository.findById(principal.userId()).orElseThrow();
+        shipment.setPickupStatus(PickupStatus.CANCELLED);
+        if (shipment.getShipmentStatus() == ShipmentStatus.PICKUP_SCHEDULED) {
+            shipment.setShipmentStatus(ShipmentStatus.PLANNED);
+        }
+        shipmentRepository.save(shipment);
+        if (role == UserRole.FARMER && order.getStatus() == OrderStatus.PICKUP_SCHEDULED) {
+            order = transitionService.transition(order, OrderStatus.READY_FOR_PICKUP, actor, role,
+                    "Pickup arrangement cancelled");
+        }
+
+        ShipmentEvent event = new ShipmentEvent();
+        event.setShipment(shipment);
+        event.setEventType(ShipmentEventType.PICKUP_CANCELLED);
+        event.setLocationText(shipment.getCollectionCentre());
+        event.setDescription("Pickup cancelled by " + role.name());
+        event.setCreatedByUser(actor);
+        shipmentEventRepository.save(event);
+
+        notifyCounterparty(order, role, "PICKUP_CANCELLED", "Pickup cancelled for " + order.getOrderNumber(),
+                "The pickup arrangement was cancelled by the " + role.name().toLowerCase(Locale.ROOT) + ".");
+        recordAudit(actor, "PICKUP_CANCELLED", "ORDER", order.getId());
+        return toOrderDetailDto(order, role == UserRole.BUYER);
     }
 
     @Transactional
@@ -298,13 +403,18 @@ public class FarmerOrderFulfilmentService {
             case PICKED_UP -> {
                 shipment.setActualPickupAt(now);
                 shipment.setShipmentStatus(ShipmentStatus.IN_TRANSIT);
+                shipment.setPickupStatus(PickupStatus.COMPLETED);
                 if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED || order.getStatus() == OrderStatus.READY_FOR_PICKUP) {
                     order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER,
                             "Produce picked up");
                 }
             }
             case IN_TRANSIT, ARRIVED_HUB, OUT_FOR_DELIVERY -> {
+                if (shipment.getActualPickupAt() == null) {
+                    shipment.setActualPickupAt(now);
+                }
                 shipment.setShipmentStatus(ShipmentStatus.IN_TRANSIT);
+                shipment.setPickupStatus(PickupStatus.COMPLETED);
                 if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED) {
                     order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER, "Picked up");
                 }
@@ -316,6 +426,7 @@ public class FarmerOrderFulfilmentService {
             case DELIVERED -> {
                 shipment.setDeliveredAt(now);
                 shipment.setShipmentStatus(ShipmentStatus.DELIVERED);
+                shipment.setPickupStatus(PickupStatus.COMPLETED);
                 if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED) {
                     order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER, "Picked up");
                 }
@@ -328,7 +439,13 @@ public class FarmerOrderFulfilmentService {
                 }
             }
             case DELAY_REPORTED -> shipment.setShipmentStatus(ShipmentStatus.DELAYED);
-            case CANCELLED -> shipment.setShipmentStatus(ShipmentStatus.CANCELLED);
+            case PICKUP_REQUESTED, PICKUP_RESCHEDULE_REQUESTED, PICKUP_CONFIRMED,
+                    PICKUP_RESCHEDULED, PICKUP_CANCELLED ->
+                    throw new IllegalArgumentException("Pickup events must use the pickup coordination workflow");
+            case CANCELLED -> {
+                shipment.setShipmentStatus(ShipmentStatus.CANCELLED);
+                shipment.setPickupStatus(PickupStatus.CANCELLED);
+            }
             case CREATED, PICKUP_STARTED -> {
             }
         }
@@ -343,7 +460,11 @@ public class FarmerOrderFulfilmentService {
         shipmentEventRepository.save(ev);
 
         recordAudit(actor, "DELIVERY_MILESTONE_" + request.eventType().name(), "ORDER", order.getId());
-        return toOrderDetailDto(order);
+        notifyCounterparty(order, UserRole.FARMER, "DELIVERY_" + request.eventType().name(),
+                "Delivery update for " + order.getOrderNumber(),
+                request.description() != null && !request.description().isBlank()
+                        ? request.description().trim() : request.eventType().name().replace('_', ' '));
+        return toOrderDetailDto(order, false);
     }
 
     @Transactional
@@ -359,6 +480,10 @@ public class FarmerOrderFulfilmentService {
 
         if (order.getStatus() != OrderStatus.DELIVERED && order.getStatus() != OrderStatus.IN_TRANSIT) {
             throw new IllegalStateException("Order must be IN_TRANSIT or DELIVERED before buyer confirmation");
+        }
+        if (order.getItems().size() != 1) {
+            throw new IllegalStateException(
+                    "Order-level delivery confirmation supports one order item only; record quantities per item instead");
         }
 
         User buyerUser = userRepository.findById(principal.userId()).orElseThrow();
@@ -389,7 +514,7 @@ public class FarmerOrderFulfilmentService {
                 "Buyer confirmed receipt of " + request.deliveredQuantity() + " " + order.getItems().get(0).getUnit());
 
         recordAudit(buyerUser, "BUYER_CONFIRMED_RECEIPT", "ORDER", order.getId());
-        return toOrderDetailDto(order);
+        return toOrderDetailDto(order, true);
     }
 
     @Transactional
@@ -403,7 +528,14 @@ public class FarmerOrderFulfilmentService {
         Order order = requireParticipantOrder(orderId, principal, role);
         User actor = userRepository.findById(principal.userId()).orElseThrow();
         order = transitionService.transition(order, request.nextStatus(), actor, role, request.note());
-        return toOrderDetailDto(order);
+        if (request.nextStatus() == OrderStatus.CANCELLED) {
+            shipmentRepository.findByOrderId(orderId).forEach(shipment -> {
+                shipment.setShipmentStatus(ShipmentStatus.CANCELLED);
+                shipment.setPickupStatus(PickupStatus.CANCELLED);
+                shipmentRepository.save(shipment);
+            });
+        }
+        return toOrderDetailDto(order, role == UserRole.BUYER);
     }
 
     // -------------------------------------------------------------------------
@@ -501,6 +633,9 @@ public class FarmerOrderFulfilmentService {
         issueEventRepository.save(ev);
 
         recordAudit(actor, "ORDER_ISSUE_" + request.status().name(), "ORDER_ISSUE", issue.getId());
+        notifyCounterparty(issue.getOrder(), role, "ORDER_ISSUE_UPDATED",
+                "Issue updated on order " + issue.getOrder().getOrderNumber(),
+                request.status().name().replace('_', ' ') + ": " + request.resolutionRemarks().trim());
         return toIssueDto(issue);
     }
 
@@ -523,11 +658,27 @@ public class FarmerOrderFulfilmentService {
         );
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('order:read:own')")
+    public IssueEvidenceContent loadIssueEvidence(AuthenticatedPrincipal principal, Long issueId) {
+        OrderIssue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new IllegalArgumentException("Order issue not found"));
+        UserRole role = UserRole.valueOf(principal.activeRole());
+        requireParticipantOrder(issue.getOrder().getId(), principal, role);
+        if (issue.getEvidenceStorageKey() == null) {
+            throw new IllegalArgumentException("No evidence is attached to this issue");
+        }
+        return new IssueEvidenceContent(
+                storageService.loadFileBytes(issue.getEvidenceStorageKey()),
+                issue.getEvidenceContentType()
+        );
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
-    private OrdersDashboardResponse buildDashboard(List<Order> orders) {
+    private OrdersDashboardResponse buildDashboard(List<Order> orders, boolean buyerView) {
         int pending = 0, confirmed = 0, preparing = 0, pickupSched = 0, inTransit = 0, delivered = 0, completed = 0, cancelled = 0;
         List<OrderDetailDto> dtos = new ArrayList<>();
         for (Order o : orders) {
@@ -543,7 +694,7 @@ public class FarmerOrderFulfilmentService {
                 case CANCELLATION_REQUESTED, DELIVERY_FAILED, DISPUTED, ON_HOLD -> {
                 }
             }
-            dtos.add(toOrderDetailDto(o));
+            dtos.add(toOrderDetailDto(o, buyerView));
         }
         return new OrdersDashboardResponse(
                 new OrdersOverviewSummaryDto(orders.size(), pending, confirmed, preparing,
@@ -552,7 +703,7 @@ public class FarmerOrderFulfilmentService {
         );
     }
 
-    public OrderDetailDto toOrderDetailDto(Order o) {
+    public OrderDetailDto toOrderDetailDto(Order o, boolean buyerView) {
         List<OrderItemDto> itemDtos = o.getItems().stream().map(i -> new OrderItemDto(
                 i.getId(),
                 i.getSupplyListing() != null ? i.getSupplyListing().getId() : null,
@@ -571,7 +722,7 @@ public class FarmerOrderFulfilmentService {
                         h.getPreviousStatus(),
                         h.getNewStatus(),
                         h.getChangedByUser() != null ? h.getChangedByUser().getFullName() : "System",
-                        h.getNote(),
+                        buyerView ? null : h.getNote(),
                         h.getChangedAt()
                 )).toList();
 
@@ -600,11 +751,12 @@ public class FarmerOrderFulfilmentService {
                         o.getId(),
                         s.getTrackingReference(),
                         s.getShipmentStatus(),
-                        s.getOrigin(),
+                        s.getPickupStatus(),
+                        buyerView ? null : s.getOrigin(),
                         s.getDestination(),
-                        s.getCollectionCentre(),
+                        buyerView ? null : s.getCollectionCentre(),
                         s.getPickupWindow(),
-                        s.getPickupInstructions(),
+                        buyerView ? null : s.getPickupInstructions(),
                         s.getCarrierName(),
                         s.getVehicleType(),
                         s.getVehicleNumber(),
@@ -615,7 +767,7 @@ public class FarmerOrderFulfilmentService {
                         s.getRescheduleCount(),
                         s.getDeliveredQuantity(),
                         s.getQuantityDiscrepancy(),
-                        s.getDeliveryRemarks(),
+                        buyerView ? null : s.getDeliveryRemarks(),
                         s.getDeliveryProofStorageKey() != null,
                         s.getReceiverConfirmedAt(),
                         shipmentEventRepository.findByShipmentIdOrderByEventTimeAsc(s.getId()).stream()
@@ -623,8 +775,8 @@ public class FarmerOrderFulfilmentService {
                                         e.getId(),
                                         e.getEventType(),
                                         e.getEventTime(),
-                                        e.getLocationText(),
-                                        e.getDescription(),
+                                        buyerView ? null : e.getLocationText(),
+                                        buyerView ? null : e.getDescription(),
                                         e.getCreatedByUser() != null ? e.getCreatedByUser().getFullName() : "System"
                                 )).toList()
                 )).orElse(null);

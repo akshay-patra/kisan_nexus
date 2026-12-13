@@ -1,332 +1,596 @@
 "use client";
 
-import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
-  CheckCircle2,
+  ArrowRight,
+  Check,
+  ClipboardCheck,
   Info,
-  MapPin,
-  Package,
-  Sparkles,
+  LoaderCircle,
+  Save,
 } from "lucide-react";
-import { useI18n, useTranslations } from "@/i18n/I18nProvider";
+import { BuyerButton, BuyerSectionHeader, BuyerStatusBadge } from "@/components/buyer/BuyerUi";
+import { useTranslations } from "@/i18n/I18nProvider";
+import {
+  createBuyerRequirementDraft,
+  fetchBuyerRequirementDetails,
+  fetchBuyerRequirementProducts,
+  publishBuyerRequirement,
+  updateBuyerRequirementStage6,
+  type BuyerRequirementDetailsDto,
+  type BuyerRequirementDraftPayload,
+  type BuyerRequirementProductDto,
+} from "@/lib/buyerPortalApi";
+
+const STEPS = [
+  "stepProduct",
+  "stepQuality",
+  "stepPricing",
+  "stepDelivery",
+  "stepAdditional",
+  "stepReview",
+] as const;
+
+const INITIAL_FORM: BuyerRequirementDraftPayload = {
+  productId: null,
+  requestedQuantity: null,
+  unit: "KG",
+  targetPricePerUnit: null,
+  targetPriceMinPerUnit: null,
+  targetPriceMaxPerUnit: null,
+  minQuality: null,
+  maxQuality: null,
+  varietyPreference: "",
+  qualitySpecifications: "",
+  moistureMaxPercent: null,
+  packagingRequirements: "",
+  qualityInspectionRequired: false,
+  minimumAcceptableQuantity: null,
+  pricePreference: "NEGOTIABLE",
+  deliveryLocation: "",
+  deliveryAddress: "",
+  deliveryFrom: "",
+  requiredBy: "",
+  deliveryOrPickupMode: "FLEXIBLE",
+  deliveryInstructions: "",
+  deliveryWindow: "",
+  buyerNotes: "",
+  expiresAt: "",
+};
+
+const UNITS = ["KG", "QUINTAL", "TON", "LITRE", "PIECE", "DOZEN", "BAG", "BOX"];
+const GRADES = ["A", "B", "C"];
 
 export default function CreateBuyerRequirement() {
-  const [submitted, setSubmitted] = useState(false);
-  const { translateProduce, translateQuality } = useI18n();
   const t = useTranslations("buyer.createRequirement");
-  const tCommon = useTranslations("common");
+  const [products, setProducts] = useState<BuyerRequirementProductDto[]>([]);
+  const [form, setForm] = useState<BuyerRequirementDraftPayload>(INITIAL_FORM);
+  const [step, setStep] = useState(0);
+  const [requirementId, setRequirementId] = useState<number | null>(null);
+  const [savedStatus, setSavedStatus] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitted(true);
-  }
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const search = new URLSearchParams(window.location.search);
+      const rawId = Number(search.get("id"));
+      const editId = Number.isSafeInteger(rawId) && rawId > 0 ? rawId : null;
+      try {
+        const [catalog, details] = await Promise.all([
+          fetchBuyerRequirementProducts(),
+          editId ? fetchBuyerRequirementDetails(editId) : Promise.resolve(null),
+        ]);
+        if (cancelled) return;
+        setProducts(catalog);
+        if (details) {
+          setRequirementId(editId);
+          setSavedStatus(details.overview.status);
+          setForm(fromDetails(details));
+        }
+      } catch (loadError) {
+        if (!cancelled) {
+          setError(loadError instanceof Error ? loadError.message : t("loadingRequirement"));
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
 
-  if (submitted) {
+  const categories = useMemo(
+    () => [...new Set(products.map((product) => product.category).filter((value): value is string => Boolean(value)))],
+    [products]
+  );
+  const selectedProduct = products.find((product) => product.id === form.productId) ?? null;
+  const category = selectedProduct?.category ?? "";
+  const categoryProducts = products.filter((product) => !category || product.category === category);
+  const stepTitles = STEPS.map((key) => t(key));
+
+  const update = <K extends keyof BuyerRequirementDraftPayload>(
+    key: K,
+    value: BuyerRequirementDraftPayload[K]
+  ) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    setError(null);
+    setSuccess(null);
+  };
+
+  const selectProduct = (value: string) => {
+    const productId = value ? Number(value) : null;
+    const product = products.find((item) => item.id === productId);
+    setForm((current) => ({
+      ...current,
+      productId,
+      varietyPreference: current.varietyPreference || product?.variety || "",
+      unit: product?.baseUnit || current.unit || "KG",
+      minQuality: current.minQuality || product?.defaultGrade || null,
+    }));
+    setError(null);
+    setSuccess(null);
+  };
+
+  const validationKey = (targetStep: number): string | null => {
+    if (targetStep === 0) {
+      if (!form.productId) return "productRequiredError";
+      if (!form.requestedQuantity || form.requestedQuantity <= 0) return "quantityError";
+      if (!form.unit) return "stepRequiredError";
+    }
+    if (targetStep === 1 && !form.minQuality) return "qualityError";
+    if (targetStep === 2) {
+      const minimum = form.targetPriceMinPerUnit;
+      const maximum = form.targetPriceMaxPerUnit;
+      if (minimum != null && maximum != null && minimum > maximum) return "priceRangeError";
+    }
+    if (targetStep === 3) {
+      if (!form.deliveryLocation?.trim()) return "locationError";
+      if (!form.requiredBy || form.requiredBy < localDateToday()) return "dateError";
+      if (form.deliveryFrom && form.deliveryFrom > form.requiredBy) return "dateError";
+      if (form.expiresAt && form.expiresAt < localDateToday()) return "dateError";
+    }
+    if (targetStep === 1 && form.moistureMaxPercent != null
+      && (form.moistureMaxPercent < 0 || form.moistureMaxPercent > 100)) {
+      return "moistureError";
+    }
+    return null;
+  };
+
+  const goNext = () => {
+    const issue = validationKey(step);
+    if (issue) {
+      setError(t(issue));
+      return;
+    }
+    setError(null);
+    setStep((current) => Math.min(STEPS.length - 1, current + 1));
+  };
+
+  const saveDraft = async () => {
+    setSubmitting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const saved = requirementId
+        ? await updateBuyerRequirementStage6(requirementId, form)
+        : await createBuyerRequirementDraft(form);
+      setRequirementId(saved.overview.id);
+      setSavedStatus(saved.overview.status);
+      setSuccess(t(requirementId ? "requirementUpdated" : "draftSaved"));
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : t("draftSaved"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const publish = async () => {
+    for (let index = 0; index <= 3; index += 1) {
+      const issue = validationKey(index);
+      if (issue) {
+        setStep(index);
+        setError(t(issue));
+        return;
+      }
+    }
+    setSubmitting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      let id = requirementId;
+      let status = savedStatus;
+      if (id) {
+        const updated = await updateBuyerRequirementStage6(id, form);
+        status = updated.overview.status;
+      } else {
+        const saved = await createBuyerRequirementDraft(form);
+        id = saved.overview.id;
+        status = saved.overview.status;
+        setRequirementId(id);
+      }
+      if (status === "DRAFT" && id) {
+        const published = await publishBuyerRequirement(id);
+        setSavedStatus(published.overview.status);
+      } else {
+        setSavedStatus(status);
+      }
+      setSuccess(t("published"));
+    } catch (publishError) {
+      setError(publishError instanceof Error ? publishError.message : t("publishRequirement"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 px-6 py-10 lg:px-8">
-        <div className="mx-auto max-w-2xl">
-          <div className="rounded-2xl border border-green-200 bg-white p-8 text-center shadow-sm">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-green-600">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
-
-            <h1 className="mt-5 text-2xl font-bold text-slate-900">
-              {t("successTitle")}
-            </h1>
-
-            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">
-              {t("successDescription")}
-            </p>
-
-            <div className="mt-6 rounded-xl bg-green-50 p-4 text-left">
-              <div className="flex gap-3">
-                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
-
-                <div>
-                  <p className="font-semibold text-green-900">
-                    {t("smartMatchingTitle")}
-                  </p>
-
-                  <p className="mt-1 text-sm text-green-800">
-                    {t("smartMatchingDescription")}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
-              <Link
-                href="/buyer/requirements"
-                className="rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white hover:bg-green-700"
-              >
-                {t("viewRequirements")}
-              </Link>
-
-              <Link
-                href="/buyer/marketplace"
-                className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                {t("browseMarketplace")}
-              </Link>
-            </div>
-          </div>
+      <main className="mx-auto max-w-[1080px] p-4 sm:p-6 lg:p-8">
+        <div className="flex items-center gap-2 rounded-2xl bg-white p-6 text-sm text-[#64748B]">
+          <LoaderCircle className="h-4 w-4 animate-spin" />
+          {requirementId ? t("loadingRequirement") : t("loadingProducts")}
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="px-6 py-5 lg:px-8">
-          <Link
-            href="/buyer/dashboard"
-            className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900"
-          >
+    <main className="mx-auto max-w-[1080px] space-y-5 p-4 sm:p-6 lg:p-8">
+      <BuyerSectionHeader
+        eyebrow={t("eyebrow")}
+        title={t("heading")}
+        subtitle={t("subtitle")}
+        action={
+          <BuyerButton href="/buyer/requirements" variant="secondary" size="sm">
             <ArrowLeft className="h-4 w-4" />
-            {t("backToDashboard")}
-          </Link>
+            {t("viewRequirements")}
+          </BuyerButton>
+        }
+      />
 
-          <div className="mt-5">
-            <p className="text-sm font-medium text-green-600">
-              {t("eyebrow")}
-            </p>
-
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              {t("heading")}
-            </h1>
-
-            <p className="mt-1 text-sm text-slate-500">
-              {t("subtitle")}
-            </p>
-          </div>
+      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {success && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#168653]/25 bg-[#EAF7EF] p-3 text-sm text-[#174B35]">
+          <span>{success}</span>
+          {requirementId && (
+            <BuyerButton href={`/buyer/requirements/${requirementId}`} variant="secondary" size="sm">
+              {t("viewRequirements")}
+            </BuyerButton>
+          )}
         </div>
-      </header>
-
-      <div className="px-6 py-8 lg:px-8">
-        <form
-          onSubmit={handleSubmit}
-          className="mx-auto max-w-4xl space-y-6"
-        >
-          {/* Product */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-600">
-                <Package className="h-5 w-5" />
-              </div>
-
-              <div>
-                <h2 className="font-bold text-slate-900">
-                  {t("productSectionTitle")}
-                </h2>
-
-                <p className="text-sm text-slate-500">
-                  {t("productSectionSubtitle")}
-                </p>
-              </div>
+      )}
+      {products.length === 0 ? (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+          {t("productRequiredError")}
+        </div>
+      ) : (
+        <>
+          <div className="space-y-4 rounded-2xl border border-[#E5EAE5] bg-white p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-[#64748B]">
+                {t("stepNumber", { current: step + 1 })}
+              </p>
+              {savedStatus && <BuyerStatusBadge status={savedStatus} />}
             </div>
-
-            <div className="grid gap-5 md:grid-cols-2">
-              <Field label={t("productLabel")} required>
-                <select
-                  required
-                  className="input"
-                  defaultValue=""
+            <div className="h-2 overflow-hidden rounded-full bg-[#EAF7EF]">
+              <div
+                className="h-full rounded-full bg-[#168653] transition-all"
+                style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+              />
+            </div>
+            <nav aria-label={t("heading")} className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {stepTitles.map((title, index) => (
+                <button
+                  type="button"
+                  key={title}
+                  onClick={() => index <= step && setStep(index)}
+                  disabled={index > step}
+                  aria-current={index === step ? "step" : undefined}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-xl border px-2 py-2 text-left text-[10px] font-semibold sm:text-xs ${
+                    index === step
+                      ? "border-[#168653]/40 bg-[#EAF7EF] text-[#174B35]"
+                      : index < step
+                        ? "border-[#E5EAE5] bg-white text-[#475569]"
+                        : "cursor-not-allowed border-[#E5EAE5] bg-[#F6F8F5] text-[#94A3B8]"
+                  }`}
                 >
-                  <option value="" disabled>
-                    {t("productPlaceholder")}
-                  </option>
-                  <option value="Tomatoes">{translateProduce("Tomatoes")}</option>
-                  <option value="Onions">{translateProduce("Onions")}</option>
-                  <option value="Potatoes">{translateProduce("Potatoes")}</option>
-                  <option value="Green Chilli">{translateProduce("Green Chilli")}</option>
-                  <option value="Wheat">{translateProduce("Wheat")}</option>
-                  <option value="Cauliflower">{translateProduce("Cauliflower")}</option>
-                </select>
-              </Field>
+                  {index < step ? <Check className="h-3.5 w-3.5 shrink-0" /> : <span>{index + 1}.</span>}
+                  <span>{title}</span>
+                </button>
+              ))}
+            </nav>
 
-              <Field label={t("requiredQualityLabel")} required>
-                <select
-                  required
-                  className="input"
-                  defaultValue=""
-                >
-                  <option value="" disabled>
-                    {t("requiredQualityPlaceholder")}
-                  </option>
-                  <option value="Premium">{translateQuality("Premium")}</option>
-                  <option value="Grade A">{translateQuality("Grade A")}</option>
-                  <option value="Grade B">{translateQuality("Grade B")}</option>
-                </select>
-              </Field>
-
-              <Field label={t("quantityRequiredLabel")} required>
-                <div className="flex">
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    placeholder="1000"
-                    className="input rounded-r-none"
-                  />
-
-                  <select className="w-28 rounded-r-xl border border-l-0 border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 outline-none">
-                    <option value="kg">{tCommon("units.kg")}</option>
-                    <option value="tonnes">{tCommon("units.tonnes")}</option>
-                  </select>
+            <section className="min-h-[320px] space-y-4 pt-3">
+              <h2 className="text-base font-bold text-[#174B35]">{stepTitles[step]}</h2>
+              {step === 0 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t("categoryLabel")}>
+                    <select
+                      value={category}
+                      onChange={(event) => {
+                        const nextProduct = products.find((product) => product.category === event.target.value);
+                        setForm((current) => ({
+                          ...current,
+                          productId: nextProduct?.id ?? null,
+                          varietyPreference: nextProduct?.variety ?? "",
+                          unit: nextProduct?.baseUnit ?? "KG",
+                          minQuality: nextProduct?.defaultGrade ?? null,
+                        }));
+                      }}
+                      className={inputClass}
+                    >
+                      <option value="">{t("productPlaceholder")}</option>
+                      {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+                    </select>
+                  </Field>
+                  <Field label={t("productLabel")}>
+                    <select value={form.productId ?? ""} onChange={(event) => selectProduct(event.target.value)} className={inputClass}>
+                      <option value="">{t("productPlaceholder")}</option>
+                      {categoryProducts.map((product) => (
+                        <option key={product.id} value={product.id}>{product.name}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t("varietyLabel")}>
+                    <input value={form.varietyPreference ?? ""} onChange={(event) => update("varietyPreference", event.target.value)} maxLength={120} className={inputClass} />
+                  </Field>
+                  <Field label={t("quantityRequiredLabel")}>
+                    <input
+                      type="number"
+                      min="0.001"
+                      step="0.001"
+                      value={form.requestedQuantity ?? ""}
+                      onChange={(event) => update("requestedQuantity", numberOrNull(event.target.value))}
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label={t("unitLabel")}>
+                    <select value={form.unit ?? "KG"} onChange={(event) => update("unit", event.target.value)} className={inputClass}>
+                      {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                    </select>
+                  </Field>
                 </div>
-              </Field>
-
-              <Field label={t("targetPriceLabel")}>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                    ₹
-                  </span>
-
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="30"
-                    className="input pl-9"
-                  />
-
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-slate-400">
-                    {tCommon("units.perKgSpaced")}
-                  </span>
+              )}
+              {step === 1 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t("requiredQualityLabel")}>
+                    <select value={form.minQuality ?? ""} onChange={(event) => update("minQuality", event.target.value || null)} className={inputClass}>
+                      <option value="">{t("requiredQualityPlaceholder")}</option>
+                      {GRADES.map((grade) => <option key={grade} value={grade}>Grade {grade}</option>)}
+                    </select>
+                  </Field>
+                  <Field label={t("maxQualityLabel")}>
+                    <select value={form.maxQuality ?? ""} onChange={(event) => update("maxQuality", event.target.value || null)} className={inputClass}>
+                      <option value="">—</option>
+                      {GRADES.map((grade) => <option key={grade} value={grade}>Grade {grade}</option>)}
+                    </select>
+                  </Field>
+                  <Field label={t("qualitySpecificationsLabel")} className="sm:col-span-2">
+                    <textarea rows={3} value={form.qualitySpecifications ?? ""} onChange={(event) => update("qualitySpecifications", event.target.value)} maxLength={1000} className={inputClass} />
+                  </Field>
+                  <Field label={t("moistureMaxLabel")}>
+                    <input type="number" min="0" max="100" step="0.01" value={form.moistureMaxPercent ?? ""} onChange={(event) => update("moistureMaxPercent", numberOrNull(event.target.value))} className={inputClass} />
+                  </Field>
+                  <Field label={t("packagingLabel")}>
+                    <input value={form.packagingRequirements ?? ""} onChange={(event) => update("packagingRequirements", event.target.value)} maxLength={300} className={inputClass} />
+                  </Field>
+                  <label className="flex items-center gap-2 text-sm text-[#475569] sm:col-span-2">
+                    <input type="checkbox" checked={Boolean(form.qualityInspectionRequired)} onChange={(event) => update("qualityInspectionRequired", event.target.checked)} className="h-4 w-4 accent-[#168653]" />
+                    {t("inspectionRequiredLabel")}
+                  </label>
                 </div>
-              </Field>
-            </div>
-          </section>
+              )}
+              {step === 2 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t("targetPriceLabel")}>
+                    <input type="number" min="0.01" step="0.01" value={form.targetPricePerUnit ?? ""} onChange={(event) => update("targetPricePerUnit", numberOrNull(event.target.value))} className={inputClass} />
+                  </Field>
+                  <Field label={t("pricePreferenceLabel")}>
+                    <select value={form.pricePreference ?? "NEGOTIABLE"} onChange={(event) => update("pricePreference", event.target.value as "FIXED" | "NEGOTIABLE")} className={inputClass}>
+                      <option value="FIXED">{t("fixedPrice")}</option>
+                      <option value="NEGOTIABLE">{t("negotiablePrice")}</option>
+                    </select>
+                  </Field>
+                  <Field label={t("minimumPriceLabel")}>
+                    <input type="number" min="0.01" step="0.01" value={form.targetPriceMinPerUnit ?? ""} onChange={(event) => update("targetPriceMinPerUnit", numberOrNull(event.target.value))} className={inputClass} />
+                  </Field>
+                  <Field label={t("maximumPriceLabel")}>
+                    <input type="number" min="0.01" step="0.01" value={form.targetPriceMaxPerUnit ?? ""} onChange={(event) => update("targetPriceMaxPerUnit", numberOrNull(event.target.value))} className={inputClass} />
+                  </Field>
+                  <Field label={t("minimumAcceptableQuantityLabel")}>
+                    <input type="number" min="0.001" step="0.001" value={form.minimumAcceptableQuantity ?? ""} onChange={(event) => update("minimumAcceptableQuantity", numberOrNull(event.target.value))} className={inputClass} />
+                  </Field>
+                  <p className="rounded-xl bg-[#F6F8F5] p-3 text-xs leading-5 text-[#64748B] sm:col-span-2">
+                    {t("targetPriceLabel")}: {form.targetPricePerUnit ? `₹${form.targetPricePerUnit} / ${form.unit}` : "—"}
+                  </p>
+                </div>
+              )}
+              {step === 3 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t("deliveryLocationLabel")}>
+                    <input value={form.deliveryLocation ?? ""} onChange={(event) => update("deliveryLocation", event.target.value)} maxLength={500} placeholder={t("deliveryLocationPlaceholder")} className={inputClass} />
+                  </Field>
+                  <Field label={t("deliveryAddressLabel")}>
+                    <textarea rows={2} value={form.deliveryAddress ?? ""} onChange={(event) => update("deliveryAddress", event.target.value)} maxLength={1000} className={inputClass} />
+                  </Field>
+                  <Field label={t("deliveryFromLabel")}>
+                    <input type="date" value={form.deliveryFrom ?? ""} onChange={(event) => update("deliveryFrom", event.target.value)} className={inputClass} />
+                  </Field>
+                  <Field label={t("requiredByLabel")}>
+                    <input type="date" min={localDateToday()} value={form.requiredBy ?? ""} onChange={(event) => update("requiredBy", event.target.value)} className={inputClass} />
+                  </Field>
+                  <Field label={t("deliveryModeLabel")}>
+                    <select value={form.deliveryOrPickupMode ?? "FLEXIBLE"} onChange={(event) => update("deliveryOrPickupMode", event.target.value as "PICKUP" | "DELIVERY" | "FLEXIBLE")} className={inputClass}>
+                      <option value="PICKUP">{t("pickupOption")}</option>
+                      <option value="DELIVERY">{t("deliveryOption")}</option>
+                      <option value="FLEXIBLE">{t("flexibleOption")}</option>
+                    </select>
+                  </Field>
+                  <Field label={t("deliveryInstructionsLabel")} className="sm:col-span-2">
+                    <textarea rows={2} value={form.deliveryInstructions ?? ""} onChange={(event) => update("deliveryInstructions", event.target.value)} maxLength={1000} className={inputClass} />
+                  </Field>
+                </div>
+              )}
+              {step === 4 && (
+                <div className="space-y-4">
+                  <Field label={t("expiryLabel")}>
+                    <input type="date" min={localDateToday()} value={form.expiresAt ?? ""} onChange={(event) => update("expiresAt", event.target.value)} className={inputClass} />
+                  </Field>
+                  <Field label={t("notesLabel")}>
+                    <textarea rows={4} value={form.buyerNotes ?? ""} onChange={(event) => update("buyerNotes", event.target.value)} maxLength={4000} className={inputClass} />
+                  </Field>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <InfoNote icon={Info} text={t("unsupportedPayment")} />
+                    <InfoNote icon={Info} text={t("unsupportedAttachments")} />
+                  </div>
+                </div>
+              )}
+              {step === 5 && (
+                <div className="space-y-4">
+                  <p className="text-sm text-[#64748B]">{t("reviewSubtitle")}</p>
+                  <div className="grid gap-3 rounded-2xl bg-[#F6F8F5] p-4 sm:grid-cols-2">
+                    <ReviewItem label={t("productLabel")} value={selectedProduct?.name} />
+                    <ReviewItem label={t("categoryLabel")} value={selectedProduct?.category} />
+                    <ReviewItem label={t("varietyLabel")} value={form.varietyPreference} />
+                    <ReviewItem label={t("quantityRequiredLabel")} value={`${form.requestedQuantity ?? "—"} ${form.unit ?? ""}`} />
+                    <ReviewItem label={t("requiredQualityLabel")} value={form.minQuality ? `Grade ${form.minQuality}` : null} />
+                    <ReviewItem label={t("maxQualityLabel")} value={form.maxQuality ? `Grade ${form.maxQuality}` : null} />
+                    <ReviewItem label={t("qualitySpecificationsLabel")} value={form.qualitySpecifications} />
+                    <ReviewItem label={t("moistureMaxLabel")} value={form.moistureMaxPercent == null ? null : `${form.moistureMaxPercent}%`} />
+                    <ReviewItem label={t("packagingLabel")} value={form.packagingRequirements} />
+                    <ReviewItem label={t("targetPriceLabel")} value={form.targetPricePerUnit == null ? null : `₹${form.targetPricePerUnit} / ${form.unit}`} />
+                    <ReviewItem label={t("minimumPriceLabel")} value={form.targetPriceMinPerUnit == null ? null : `₹${form.targetPriceMinPerUnit} / ${form.unit}`} />
+                    <ReviewItem label={t("maximumPriceLabel")} value={form.targetPriceMaxPerUnit == null ? null : `₹${form.targetPriceMaxPerUnit} / ${form.unit}`} />
+                    <ReviewItem label={t("deliveryLocationLabel")} value={form.deliveryLocation} />
+                    <ReviewItem label={t("deliveryAddressLabel")} value={form.deliveryAddress} />
+                    <ReviewItem label={t("requiredByLabel")} value={form.requiredBy} />
+                    <ReviewItem label={t("deliveryModeLabel")} value={form.deliveryOrPickupMode} />
+                    <ReviewItem label={t("expiryLabel")} value={form.expiresAt} />
+                    <ReviewItem label={t("notesLabel")} value={form.buyerNotes} />
+                  </div>
+                  <p className="rounded-xl border border-[#E5EAE5] bg-white p-3 text-xs text-[#64748B]">{t("editBeforePublish")}</p>
+                </div>
+              )}
+            </section>
 
-          {/* Delivery */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <MapPin className="h-5 w-5" />
+            <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EAE5] pt-4">
+              <BuyerButton variant="secondary" size="sm" disabled={step === 0 || submitting} onClick={() => setStep((current) => Math.max(0, current - 1))}>
+                <ArrowLeft className="h-4 w-4" />
+                {t("previous")}
+              </BuyerButton>
+              <div className="flex flex-wrap gap-2">
+                <BuyerButton variant="secondary" size="sm" disabled={submitting} onClick={() => void saveDraft()}>
+                  <Save className="h-4 w-4" />
+                  {requirementId && savedStatus !== "DRAFT" ? t("saveChanges") : t("saveDraft")}
+                </BuyerButton>
+                {step < 5 ? (
+                  <BuyerButton size="sm" disabled={submitting} onClick={goNext}>
+                    {t("next")}
+                    <ArrowRight className="h-4 w-4" />
+                  </BuyerButton>
+                ) : (
+                  <BuyerButton size="sm" disabled={submitting || (requirementId !== null && savedStatus !== "DRAFT") } onClick={() => void publish()}>
+                    <ClipboardCheck className="h-4 w-4" />
+                    {submitting ? t("loadingRequirement") : t("publishRequirement")}
+                  </BuyerButton>
+                )}
               </div>
-
-              <div>
-                <h2 className="font-bold text-slate-900">
-                  {t("deliverySectionTitle")}
-                </h2>
-
-                <p className="text-sm text-slate-500">
-                  {t("deliverySectionSubtitle")}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-5 md:grid-cols-2">
-              <Field label={t("deliveryLocationLabel")} required>
-                <input
-                  required
-                  type="text"
-                  placeholder={t("deliveryLocationPlaceholder")}
-                  className="input"
-                />
-              </Field>
-
-              <Field label={t("requiredByLabel")} required>
-                <input
-                  required
-                  type="date"
-                  className="input"
-                />
-              </Field>
-            </div>
-          </section>
-
-          {/* Additional */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="font-bold text-slate-900">
-              {t("additionalTitle")}
-            </h2>
-
-            <p className="mt-1 text-sm text-slate-500">
-              {t("additionalSubtitle")}
-            </p>
-
-            <textarea
-              rows={5}
-              placeholder={t("additionalPlaceholder")}
-              className="mt-5 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-green-500"
-            />
-          </section>
-
-          {/* Intelligence */}
-          <section className="rounded-2xl border border-green-100 bg-green-50 p-5">
-            <div className="flex gap-3">
-              <Info className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
-
-              <div>
-                <h3 className="font-semibold text-green-900">
-                  {t("infoTitle")}
-                </h3>
-
-                <p className="mt-1 text-sm leading-6 text-green-800">
-                  {t("infoDescription")}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <Link
-              href="/buyer/dashboard"
-              className="rounded-xl border border-slate-200 bg-white px-6 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              {tCommon("actions.cancel")}
-            </Link>
-
-            <button
-              type="submit"
-              className="rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-700"
-            >
-              {t("submit")}
-            </button>
+            </footer>
           </div>
-        </form>
-      </div>
+        </>
+      )}
+    </main>
+  );
+}
 
-      <style jsx>{`
-        .input {
-          width: 100%;
-          border-radius: 0.75rem;
-          border: 1px solid rgb(226 232 240);
-          background: white;
-          padding: 0.75rem 1rem;
-          font-size: 0.875rem;
-          outline: none;
-        }
+const inputClass = "min-h-10 w-full rounded-xl border border-[#E5EAE5] bg-white px-3 py-2 text-sm text-[#1E2933] outline-none focus:border-[#168653] focus:ring-2 focus:ring-[#EAF7EF]";
 
-        .input:focus {
-          border-color: rgb(34 197 94);
-        }
-      `}</style>
+function Field({
+  label,
+  children,
+  className = "",
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`block space-y-1.5 text-xs font-semibold text-[#475569] ${className}`}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function ReviewItem({ label, value }: { label: string; value: string | number | null | undefined }) {
+  return (
+    <div className="min-w-0 rounded-xl bg-white px-3 py-2.5">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">{label}</p>
+      <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium text-[#174B35]">
+        {value || "—"}
+      </p>
     </div>
   );
 }
 
-function Field({
-  label,
-  required,
-  children,
+function InfoNote({
+  icon: Icon,
+  text,
 }: {
-  label: string;
-  required?: boolean;
-  children: React.ReactNode;
+  icon: typeof Info;
+  text: string;
 }) {
   return (
-    <div>
-      <label className="mb-2 block text-sm font-medium text-slate-700">
-        {label}
-
-        {required && <span className="ml-1 text-red-500">*</span>}
-      </label>
-
-      {children}
+    <div className="flex gap-2 rounded-xl bg-[#F6F8F5] p-3 text-xs leading-5 text-[#64748B]">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#168653]" />
+      {text}
     </div>
   );
+}
+
+function numberOrNull(value: string): number | null {
+  if (!value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function localDateToday(): string {
+  const today = new Date();
+  const offset = today.getTimezoneOffset();
+  return new Date(today.getTime() - offset * 60_000).toISOString().slice(0, 10);
+}
+
+function fromDetails(details: BuyerRequirementDetailsDto): BuyerRequirementDraftPayload {
+  const item = details.overview;
+  return {
+    productId: item.productId,
+    requestedQuantity: item.requestedQuantity,
+    unit: item.unit,
+    targetPricePerUnit: item.targetPricePerUnit,
+    targetPriceMinPerUnit: item.targetPriceMinPerUnit,
+    targetPriceMaxPerUnit: item.targetPriceMaxPerUnit,
+    minQuality: item.minQuality,
+    maxQuality: item.maxQuality,
+    varietyPreference: item.variety ?? "",
+    qualitySpecifications: details.qualitySpecifications ?? "",
+    moistureMaxPercent: details.moistureMaxPercent,
+    packagingRequirements: details.packagingRequirements ?? "",
+    qualityInspectionRequired: details.qualityInspectionRequired,
+    minimumAcceptableQuantity: details.minimumAcceptableQuantity,
+    pricePreference: details.pricePreference as "FIXED" | "NEGOTIABLE" | null,
+    deliveryLocation: item.deliveryLocation ?? "",
+    deliveryAddress: details.deliveryAddress ?? "",
+    deliveryFrom: item.deliveryFrom ?? "",
+    requiredBy: item.requiredBy ?? "",
+    deliveryOrPickupMode: details.deliveryOrPickupMode as "PICKUP" | "DELIVERY" | "FLEXIBLE" | null,
+    deliveryInstructions: details.deliveryInstructions ?? "",
+    deliveryWindow: details.deliveryWindow ?? "",
+    buyerNotes: details.buyerNotes ?? "",
+    expiresAt: item.expiresAt ?? "",
+  };
 }

@@ -27,6 +27,15 @@ public class BuyerFinanceController {
         return ResponseEntity.ok(financeService.listBuyerPayments(principal));
     }
 
+    @GetMapping("/transactions")
+    public ResponseEntity<TransactionPageDto> listTransactions(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ResponseEntity.ok(financeService.listBuyerTransactions(principal, page, size));
+    }
+
     @PostMapping("/payments/initiate")
     public ResponseEntity<PaymentDto> initiatePayment(
             @AuthenticationPrincipal AuthenticatedPrincipal principal,

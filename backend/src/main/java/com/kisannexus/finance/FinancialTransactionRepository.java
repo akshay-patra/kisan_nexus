@@ -9,5 +9,6 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
     List<FinancialTransaction> findByFarmerIdOrderByCreatedAtDesc(Long farmerId);
     Page<FinancialTransaction> findByFarmerId(Long farmerId, Pageable pageable);
     List<FinancialTransaction> findByBuyerIdOrderByCreatedAtDesc(Long buyerId);
+    Page<FinancialTransaction> findByBuyerId(Long buyerId, Pageable pageable);
     List<FinancialTransaction> findByOrderIdOrderByCreatedAtDesc(Long orderId);
 }

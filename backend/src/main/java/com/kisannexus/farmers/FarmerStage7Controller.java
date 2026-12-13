@@ -138,6 +138,14 @@ public class FarmerStage7Controller {
         return ResponseEntity.ok(fulfilmentService.schedulePickup(principal, orderId, request));
     }
 
+    @PostMapping("/orders/{orderId}/pickup/cancel")
+    public ResponseEntity<OrderDetailDto> cancelPickup(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long orderId
+    ) {
+        return ResponseEntity.ok(fulfilmentService.cancelPickup(principal, orderId));
+    }
+
     @PostMapping(value = "/orders/{orderId}/milestones", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OrderDetailDto> recordMilestoneJson(
             @AuthenticationPrincipal AuthenticatedPrincipal principal,
@@ -222,5 +230,18 @@ public class FarmerStage7Controller {
             @Valid @RequestBody ResolveOrderIssueRequest request
     ) {
         return ResponseEntity.ok(fulfilmentService.updateOrResolveIssue(principal, issueId, request));
+    }
+
+    @GetMapping("/issues/{issueId}/evidence")
+    public ResponseEntity<byte[]> getIssueEvidence(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long issueId
+    ) {
+        FarmerOrderFulfilmentService.IssueEvidenceContent evidence =
+                fulfilmentService.loadIssueEvidence(principal, issueId);
+        MediaType type = evidence.contentType() != null
+                ? MediaType.parseMediaType(evidence.contentType())
+                : MediaType.APPLICATION_OCTET_STREAM;
+        return ResponseEntity.ok().contentType(type).cacheControl(CacheControl.noStore()).body(evidence.bytes());
     }
 }

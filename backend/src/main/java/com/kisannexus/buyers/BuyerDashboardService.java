@@ -20,6 +20,7 @@ import com.kisannexus.security.AuthenticatedPrincipal;
 import com.kisannexus.supply.SupplyListing;
 import com.kisannexus.supply.SupplyListingImageRepository;
 import com.kisannexus.supply.SupplyRepository;
+import com.kisannexus.supply.SupplyService;
 import com.kisannexus.users.User;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -225,9 +227,12 @@ public class BuyerDashboardService {
                 deliveriesCompletedTotal
         );
 
+        LocalDate today = LocalDate.now(IST);
         List<SupplyListing> activeSupplies = supplyRepository.findByStatusIn(
                 List.of(SupplyStatus.AVAILABLE, SupplyStatus.PARTIALLY_ALLOCATED)
-        );
+        ).stream()
+                .filter(s -> SupplyService.isMarketplaceAvailable(s, today))
+                .toList();
         List<Long> topListingIds = activeSupplies.stream()
                 .sorted(Comparator
                         .comparing((SupplyListing s) -> s.getVerificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED ? 0 : 1)
@@ -439,14 +444,22 @@ public class BuyerDashboardService {
                 .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
 
         BigDecimal amountPaid = payments.stream()
-                .filter(p -> p.status() == PaymentStatus.SUCCESSFUL || p.status() == PaymentStatus.PARTIALLY_REFUNDED)
-                .map(p -> safeDecimal(p.paymentAmount()).subtract(safeDecimal(p.refundedAmount())))
+                .filter(p -> p.status() == PaymentStatus.SUCCESSFUL
+                        || p.status() == PaymentStatus.PARTIALLY_REFUNDED
+                        || p.status() == PaymentStatus.REFUNDED)
+                .map(p -> safeDecimal(p.paymentAmount()))
+                .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
+
+        BigDecimal amountRefunded = payments.stream()
+                .map(p -> safeDecimal(p.refundedAmount()))
                 .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
 
         BigDecimal pendingPayment = totalOrderVal.subtract(amountPaid).max(BigDecimal.ZERO);
 
         int completedTx = (int) payments.stream()
-                .filter(p -> p.status() == PaymentStatus.SUCCESSFUL || p.status() == PaymentStatus.PARTIALLY_REFUNDED)
+                .filter(p -> p.status() == PaymentStatus.SUCCESSFUL
+                        || p.status() == PaymentStatus.PARTIALLY_REFUNDED
+                        || p.status() == PaymentStatus.REFUNDED)
                 .count();
         int pendingTx = (int) payments.stream()
                 .filter(p -> p.status() == PaymentStatus.CREATED
@@ -475,14 +488,15 @@ public class BuyerDashboardService {
         }
 
         for (PaymentDto p : payments) {
-            if ((p.status() != PaymentStatus.SUCCESSFUL && p.status() != PaymentStatus.PARTIALLY_REFUNDED)
+            if ((p.status() != PaymentStatus.SUCCESSFUL
+                    && p.status() != PaymentStatus.PARTIALLY_REFUNDED
+                    && p.status() != PaymentStatus.REFUNDED)
                     || p.createdAt() == null) {
                 continue;
             }
             YearMonth ym = YearMonth.from(p.createdAt().atZone(IST));
             if (ym.isBefore(cutoff)) continue;
-            BigDecimal net = safeDecimal(p.paymentAmount()).subtract(safeDecimal(p.refundedAmount()));
-            paidByMonth.merge(ym, net, (a, b) -> a.add(b));
+            paidByMonth.merge(ym, safeDecimal(p.paymentAmount()), (a, b) -> a.add(b));
         }
 
         TreeSet<YearMonth> allMonths = new TreeSet<>(orderSumByMonth.keySet());
@@ -501,10 +515,13 @@ public class BuyerDashboardService {
         return new BuyerFinancialSummaryDto(
                 totalOrderVal,
                 amountPaid,
+                amountRefunded,
                 pendingPayment,
                 completedTx,
                 pendingTx,
-                paymentGatewayProvider.isConfigured(),
+                paymentGatewayProvider.isConfigured()
+                        && paymentGatewayProvider.supportsPaymentInitiation()
+                        && paymentGatewayProvider.supportsProviderWebhookVerification(),
                 paymentGatewayProvider.configurationMessage(),
                 "INR",
                 series

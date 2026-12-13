@@ -1,6 +1,7 @@
 package com.kisannexus.logistics;
 
 import com.kisannexus.common.enums.ShipmentStatus;
+import com.kisannexus.common.enums.PickupStatus;
 import com.kisannexus.orders.Order;
 import com.kisannexus.users.User;
 import jakarta.persistence.*;
@@ -58,6 +59,10 @@ public class Shipment {
     @Enumerated(EnumType.STRING)
     @Column(name = "shipment_status", nullable = false, length = 30)
     private ShipmentStatus shipmentStatus = ShipmentStatus.PLANNED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pickup_status", length = 30)
+    private PickupStatus pickupStatus;
 
     @Column(name = "tracking_reference", unique = true, length = 100)
     private String trackingReference;
@@ -210,6 +215,14 @@ public class Shipment {
 
     public void setShipmentStatus(ShipmentStatus shipmentStatus) {
         this.shipmentStatus = shipmentStatus;
+    }
+
+    public PickupStatus getPickupStatus() {
+        return pickupStatus;
+    }
+
+    public void setPickupStatus(PickupStatus pickupStatus) {
+        this.pickupStatus = pickupStatus;
     }
 
     public String getTrackingReference() {

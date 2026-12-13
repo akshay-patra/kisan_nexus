@@ -148,13 +148,13 @@ export default function BuyerDashboard() {
       id: "orders",
       label: tStage3("ordersConfirmed"),
       count: pipeline?.ordersConfirmed ?? 0,
-      href: "/buyer/orders",
+      href: "#buyer-orders-section",
     },
     {
       id: "deliv",
       label: tStage3("deliveriesDone"),
       count: pipeline?.deliveriesCompleted ?? 0,
-      href: "/buyer/orders",
+      href: "#buyer-deliveries-section",
     },
   ];
 
@@ -193,16 +193,14 @@ export default function BuyerDashboard() {
               <ShoppingBag className="h-4 w-4 text-[#168653]" />
               {tStage2("exploreAction")}
             </BuyerButton>
-            <div
-              aria-disabled="true"
-              className="inline-flex min-h-10.5 cursor-not-allowed select-none items-center gap-2 rounded-xl border border-[#E5EAE5] bg-[#F6F8F5] px-3.5 py-2 text-xs font-semibold text-[#64748B]"
+            <BuyerButton
+              href="/buyer/marketplace#marketplace-results"
+              variant="secondary"
+              size="md"
             >
               <Scale className="h-4 w-4" />
-              <span>{tStage2("compareAction")}</span>
-              <span className="rounded-full border border-[#E5EAE5] bg-white px-2 py-0.5 text-[10px] font-bold uppercase">
-                {tStage2("soonTag")}
-              </span>
-            </div>
+              {tStage2("compareAction")}
+            </BuyerButton>
             <button
               type="button"
               onClick={() => void loadOverview(spendRange)}
@@ -235,7 +233,7 @@ export default function BuyerDashboard() {
             awaiting: String(kpis?.awaitingResponseRequirementsCount ?? 0),
           })}
           icon={ClipboardList}
-          href="/buyer/requirements"
+          href="#buyer-requirements-section"
           loading={loading}
         />
         <BuyerKpiCard
@@ -254,7 +252,7 @@ export default function BuyerDashboard() {
           value={kpis?.ordersInProgressCount ?? 0}
           subtext={tStage3("ordersInProgressDesc")}
           icon={Package}
-          href="/buyer/orders"
+          href="#buyer-orders-section"
           loading={loading}
         />
         <BuyerKpiCard
@@ -296,7 +294,10 @@ export default function BuyerDashboard() {
       </section>
 
       {/* 4. Purchase Requirements Overview */}
-      <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4">
+      <section
+        id="buyer-requirements-section"
+        className="scroll-mt-24 rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4"
+      >
         <BuyerSectionHeader
           title={tStage3("reqsTitle")}
           subtitle={tStage3("reqsSubtitle")}
@@ -467,7 +468,13 @@ export default function BuyerDashboard() {
                         {formatInr(offer.proposedTotalValue, offer.currency)}
                       </p>
                     </div>
-                    <BuyerButton href={`/buyer/offers?offerId=${offer.offerId}`} variant="secondary" size="sm">
+                    <BuyerButton
+                      variant="secondary"
+                      size="sm"
+                      disabled
+                      title={tStage3("reviewOfferUnavailable")}
+                      aria-label={tStage3("reviewOfferUnavailable")}
+                    >
                       {tStage3("reviewOffer")}
                     </BuyerButton>
                   </div>
@@ -478,7 +485,10 @@ export default function BuyerDashboard() {
         </section>
 
         {/* 7. Market Intelligence */}
-        <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4 xl:col-span-5">
+        <section
+          id="market-intelligence"
+          className="scroll-mt-24 rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4 xl:col-span-5"
+        >
           <BuyerSectionHeader
             title={tStage3("marketTitle")}
             subtitle={tStage3("marketSubtitle")}
@@ -539,7 +549,10 @@ export default function BuyerDashboard() {
       </div>
 
       {/* 6. Recommended Agricultural Supplies */}
-      <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4">
+      <section
+        id="recommended-supplies"
+        className="scroll-mt-24 rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4"
+      >
         <BuyerSectionHeader
           title={tStage3("suppliesTitle")}
           subtitle={tStage3("suppliesSubtitle")}
@@ -657,7 +670,10 @@ export default function BuyerDashboard() {
 
       {/* 8. Active Orders & Upcoming Deliveries */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4 xl:col-span-7">
+        <section
+          id="buyer-orders-section"
+          className="scroll-mt-24 rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4 xl:col-span-7"
+        >
           <BuyerSectionHeader
             title={tStage3("ordersTitle")}
             subtitle={tStage3("ordersSubtitle")}
@@ -734,8 +750,8 @@ export default function BuyerDashboard() {
                 key: "action",
                 header: "",
                 align: "right",
-                render: (o) => (
-                  <BuyerButton href={`/buyer/orders?orderId=${o.orderId}`} variant="ghost" size="sm">
+                render: () => (
+                  <BuyerButton href="/buyer/orders" variant="ghost" size="sm">
                     {tCommon("actions.viewDetails")}
                   </BuyerButton>
                 ),
@@ -744,7 +760,10 @@ export default function BuyerDashboard() {
           />
         </section>
 
-        <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4 xl:col-span-5">
+        <section
+          id="buyer-deliveries-section"
+          className="scroll-mt-24 rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4 xl:col-span-5"
+        >
           <BuyerSectionHeader
             title={tStage3("deliveriesTitle")}
             subtitle={tStage3("deliveriesSubtitle")}
@@ -873,7 +892,10 @@ export default function BuyerDashboard() {
       </section>
 
       {/* 10. Recent Procurement Activity (Paginated) */}
-      <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4">
+      <section
+        id="activity-overview"
+        className="scroll-mt-24 rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-4"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <BuyerSectionHeader
             title={tStage3("activityTitle")}

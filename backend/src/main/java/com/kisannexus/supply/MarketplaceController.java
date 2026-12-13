@@ -1,6 +1,5 @@
 package com.kisannexus.supply;
 
-import com.kisannexus.common.enums.SupplyStatus;
 import com.kisannexus.common.storage.PrivateStorageService;
 import com.kisannexus.requirements.RequirementService;
 
@@ -16,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 @RestController
 @RequestMapping("/api/marketplace")
@@ -51,8 +52,8 @@ public class MarketplaceController {
     @Transactional(readOnly = true)
     public ResponseEntity<byte[]> getActiveSupplyPrimaryImage(@PathVariable Long listingId) {
         SupplyListing listing = supplyRepository.findById(listingId).orElse(null);
-        if (listing == null || (listing.getStatus() != SupplyStatus.AVAILABLE
-                && listing.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED)) {
+        if (listing == null || !SupplyService.isMarketplaceAvailable(
+                listing, LocalDate.now(ZoneId.of("Asia/Kolkata")))) {
             return ResponseEntity.notFound().build();
         }
         List<SupplyListingImage> images = imageRepository.findByListingIdOrderBySortOrderAsc(listingId);

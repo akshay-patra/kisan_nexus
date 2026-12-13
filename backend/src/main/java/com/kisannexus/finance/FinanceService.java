@@ -20,8 +20,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -216,6 +218,20 @@ public class FinanceService {
                 .stream().map(this::toPaymentDto).toList();
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('BUYER')")
+    public TransactionPageDto listBuyerTransactions(AuthenticatedPrincipal principal, int page, int size) {
+        Buyer buyer = identityResolver.requireActiveBuyer(principal);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        Page<FinancialTransaction> pg = transactionRepository.findByBuyerId(
+                buyer.getId(), PageRequest.of(safePage, safeSize, Sort.by(
+                        Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+        return new TransactionPageDto(
+                pg.getContent().stream().map(tx -> toTxDto(tx, true)).toList(),
+                pg.getNumber(), pg.getSize(), pg.getTotalElements(), pg.getTotalPages());
+    }
+
     /**
      * Initiates a payment strictly from the backend order total (never trusts frontend amount).
      * Idempotent when idempotencyKey is provided.
@@ -223,19 +239,27 @@ public class FinanceService {
     @Transactional
     @PreAuthorize("hasRole('BUYER')")
     public PaymentDto initiateBuyerPayment(AuthenticatedPrincipal principal, InitiatePaymentRequest request) {
-        Buyer buyer = identityResolver.requireActiveBuyer(principal);
-        if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
-            Optional<Payment> existing = paymentRepository.findByIdempotencyKey(request.idempotencyKey().trim());
-            if (existing.isPresent()) {
-                return toPaymentDto(existing.get());
-            }
+        if (!gatewayProvider.supportsPaymentInitiation()
+                || !gatewayProvider.supportsProviderWebhookVerification()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, gatewayProvider.configurationMessage());
         }
-
+        Buyer buyer = identityResolver.requireActiveBuyer(principal);
         Order order = orderRepository.findById(request.orderId())
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
         if (!Objects.equals(order.getBuyer().getId(), buyer.getId())) {
             throw new AccessDeniedException("You do not own this order");
         }
+        if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
+            Optional<Payment> existing = paymentRepository.findByIdempotencyKey(request.idempotencyKey().trim());
+            if (existing.isPresent()) {
+                if (!Objects.equals(existing.get().getBuyer().getId(), buyer.getId())
+                        || !Objects.equals(existing.get().getOrder().getId(), order.getId())) {
+                    throw new IllegalStateException("Idempotency key is already associated with another payment");
+                }
+                return toPaymentDto(existing.get());
+            }
+        }
+
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new IllegalStateException("Cannot initiate payment for a cancelled order");
         }
@@ -269,11 +293,35 @@ public class FinanceService {
      */
     @Transactional
     public PaymentDto processSignedWebhook(String rawPayload, String signatureHeader, PaymentWebhookRequest req) {
+        if (!gatewayProvider.supportsProviderWebhookVerification()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, gatewayProvider.configurationMessage());
+        }
+        if (!gatewayProvider.providerName().equalsIgnoreCase(req.provider().trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Webhook provider does not match configured provider");
+        }
+        if (!Set.of(PaymentStatus.PROCESSING, PaymentStatus.SUCCESSFUL,
+                PaymentStatus.FAILED, PaymentStatus.CANCELLED).contains(req.status())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported payment webhook status");
+        }
         boolean sigValid = gatewayProvider.verifyWebhookSignature(rawPayload, signatureHeader);
         String sha = sha256Hex(rawPayload != null ? rawPayload : "");
 
-        Optional<PaymentWebhookEvent> existing = webhookEventRepository
-                .findByProviderAndEventId(req.provider().trim().toUpperCase(), req.eventId().trim());
+        String provider = req.provider().trim().toUpperCase(Locale.ROOT);
+        String eventId = req.eventId().trim();
+        Optional<PaymentWebhookEvent> existing = webhookEventRepository.findByProviderAndEventId(provider, eventId);
+        if (!sigValid) {
+            PaymentWebhookEvent invalidEvent = existing.orElseGet(PaymentWebhookEvent::new);
+            invalidEvent.setProvider(provider);
+            invalidEvent.setEventId(eventId);
+            invalidEvent.setEventType(req.eventType().trim());
+            invalidEvent.setPayloadSha256(sha);
+            invalidEvent.setSignatureValid(false);
+            invalidEvent.setProcessed(false);
+            invalidEvent.setProcessingNote("INVALID_WEBHOOK_SIGNATURE");
+            webhookEventRepository.save(invalidEvent);
+            throw new AccessDeniedException("Invalid webhook signature");
+        }
+
         if (existing.isPresent() && existing.get().isProcessed()) {
             return paymentRepository.findByPaymentReference(req.paymentReference())
                     .map(this::toPaymentDto)
@@ -281,43 +329,56 @@ public class FinanceService {
         }
 
         PaymentWebhookEvent ev = existing.orElseGet(PaymentWebhookEvent::new);
-        ev.setProvider(req.provider().trim().toUpperCase());
-        ev.setEventId(req.eventId().trim());
+        ev.setProvider(provider);
+        ev.setEventId(eventId);
         ev.setEventType(req.eventType().trim());
         ev.setPayloadSha256(sha);
-        ev.setSignatureValid(sigValid);
-        if (!sigValid) {
-            ev.setProcessed(false);
-            ev.setProcessingNote("INVALID_WEBHOOK_SIGNATURE");
-            webhookEventRepository.save(ev);
-            throw new AccessDeniedException("Invalid webhook signature");
-        }
-
-        Payment p = paymentRepository.findByPaymentReference(req.paymentReference())
+        ev.setSignatureValid(true);
+        Payment p = paymentRepository.findByPaymentReferenceForUpdate(req.paymentReference())
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+        boolean alreadyVerified = p.getVerifiedAt() != null
+                || p.getStatus() == PaymentStatus.SUCCESSFUL
+                || p.getStatus() == PaymentStatus.PARTIALLY_REFUNDED
+                || p.getStatus() == PaymentStatus.REFUNDED;
+        if (alreadyVerified && req.status() != PaymentStatus.SUCCESSFUL) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A verified payment cannot be downgraded by a later event");
+        }
+        boolean newlyVerified = req.status() == PaymentStatus.SUCCESSFUL && !alreadyVerified;
 
         if (req.gatewayPaymentRef() != null && !req.gatewayPaymentRef().isBlank()) {
             p.setGatewayPaymentRef(req.gatewayPaymentRef().trim());
         }
-        p.setStatus(req.status());
+        if (p.getStatus() != PaymentStatus.PARTIALLY_REFUNDED && p.getStatus() != PaymentStatus.REFUNDED) {
+            p.setStatus(req.status());
+        }
         p.setFailureReason(trimToNull(req.failureReason()));
 
         if (req.status() == PaymentStatus.SUCCESSFUL) {
-            p.setVerifiedAt(Instant.now());
+            if (newlyVerified) {
+                p.setVerifiedAt(Instant.now());
+            }
             Order order = p.getOrder();
             order.setPaymentStatus("PAID");
             orderRepository.save(order);
 
-            postLedgerEntry(order, p, null, p.getFarmer(), p.getBuyer(),
-                    FinancialTransactionCategory.BUYER_PAYMENT, EntryDirection.CREDIT,
-                    p.getPaymentAmount(), p.getCurrency(),
-                    "Verified buyer payment for " + order.getOrderNumber(),
-                    p.getGatewayPaymentRef());
-
-            ensureInvoiceForOrder(order, p, "PAYMENT_RECEIPT");
-            notifyUser(p.getFarmer().getRoleAccount().getUser(), "PAYMENT_RECEIVED",
-                    "Payment received for " + order.getOrderNumber(),
-                    "INR " + p.getPaymentAmount() + " verified.");
+            if (newlyVerified) {
+                postLedgerEntry(order, p, null, p.getFarmer(), p.getBuyer(),
+                        FinancialTransactionCategory.BUYER_PAYMENT, EntryDirection.CREDIT,
+                        p.getPaymentAmount(), p.getCurrency(),
+                        "Verified buyer payment for " + order.getOrderNumber(),
+                        p.getGatewayPaymentRef());
+                ensureInvoiceForOrder(order, p, "PAYMENT_RECEIPT");
+                notifyUser(p.getFarmer().getRoleAccount().getUser(), "PAYMENT_RECEIVED",
+                        "Payment received for " + order.getOrderNumber(),
+                        "INR " + p.getPaymentAmount() + " verified.");
+                notifyUser(p.getBuyer().getRoleAccount().getUser(), "PAYMENT_SUCCESSFUL",
+                        "Payment successful for " + order.getOrderNumber(),
+                        "Your payment of INR " + p.getPaymentAmount() + " was verified.");
+            }
+        } else if (req.status() == PaymentStatus.FAILED || req.status() == PaymentStatus.CANCELLED) {
+            notifyUser(p.getBuyer().getRoleAccount().getUser(), "PAYMENT_" + req.status().name(),
+                    "Payment " + req.status().name().toLowerCase(Locale.ROOT) + " for " + p.getOrder().getOrderNumber(),
+                    trimToNull(req.failureReason()) != null ? req.failureReason() : "No funds were confirmed.");
         }
         p = paymentRepository.save(p);
 
@@ -356,7 +417,7 @@ public class FinanceService {
         }
 
         return new SettlementSummaryDto(
-                gatewayStatusDto(),
+                payoutGatewayStatusDto(),
                 eligible,
                 awaiting,
                 processing,
@@ -370,18 +431,23 @@ public class FinanceService {
     @PreAuthorize("hasRole('FARMER')")
     public SettlementDto requestSettlement(AuthenticatedPrincipal principal, RequestSettlementRequest request) {
         Farmer farmer = identityResolver.requireActiveFarmer(principal);
-        if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
-            Optional<Settlement> existing = settlementRepository.findByIdempotencyKey(request.idempotencyKey().trim());
-            if (existing.isPresent()) {
-                return toSettlementDto(existing.get());
-            }
-        }
-
         Order order = orderRepository.findById(request.orderId())
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
         Farmer orderFarmer = resolveOrderFarmer(order);
         if (!Objects.equals(orderFarmer.getId(), farmer.getId())) {
             throw new AccessDeniedException("Order does not belong to this farmer");
+        }
+        if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
+            Optional<Settlement> existing = settlementRepository.findByIdempotencyKey(request.idempotencyKey().trim());
+            if (existing.isPresent()) {
+                boolean sameFarmer = Objects.equals(existing.get().getFarmer().getId(), farmer.getId());
+                boolean sameOrder = settlementItemRepository.findBySettlementId(existing.get().getId()).stream()
+                        .anyMatch(item -> Objects.equals(item.getOrder().getId(), order.getId()));
+                if (!sameFarmer || !sameOrder) {
+                    throw new IllegalStateException("Idempotency key is already associated with another settlement");
+                }
+                return toSettlementDto(existing.get());
+            }
         }
         if (settlementItemRepository.findByOrderId(order.getId()).isPresent()) {
             throw new IllegalStateException("Settlement already exists for order " + order.getOrderNumber());
@@ -532,13 +598,7 @@ public class FinanceService {
     @Transactional
     @PreAuthorize("hasAnyRole('FARMER','BUYER')")
     public RefundDto requestRefund(AuthenticatedPrincipal principal, CreateRefundRequest request) {
-        if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
-            Optional<Refund> existing = refundRepository.findByIdempotencyKey(request.idempotencyKey().trim());
-            if (existing.isPresent()) {
-                return toRefundDto(existing.get());
-            }
-        }
-        Payment payment = paymentRepository.findById(request.paymentId())
+        Payment payment = paymentRepository.findByIdForUpdate(request.paymentId())
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
         String role = principal.activeRole();
         if ("FARMER".equals(role) && !Objects.equals(payment.getFarmer().getId(), identityResolver.requireActiveFarmer(principal).getId())) {
@@ -547,7 +607,30 @@ public class FinanceService {
         if ("BUYER".equals(role) && !Objects.equals(payment.getBuyer().getId(), identityResolver.requireActiveBuyer(principal).getId())) {
             throw new AccessDeniedException("Not authorized");
         }
-        BigDecimal remaining = payment.getPaymentAmount().subtract(payment.getRefundedAmount());
+
+        if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
+            Optional<Refund> existing = refundRepository.findByIdempotencyKey(request.idempotencyKey().trim());
+            if (existing.isPresent()) {
+                if (!Objects.equals(existing.get().getPayment().getId(), payment.getId())) {
+                    throw new IllegalStateException("Idempotency key is already associated with another refund");
+                }
+                return toRefundDto(existing.get());
+            }
+        }
+
+        if (payment.getStatus() != PaymentStatus.SUCCESSFUL
+                && payment.getStatus() != PaymentStatus.PARTIALLY_REFUNDED) {
+            throw new IllegalStateException("Refunds require a verified successful payment");
+        }
+
+        BigDecimal pendingRefunds = refundRepository.findByPaymentIdOrderByCreatedAtDesc(payment.getId()).stream()
+                .filter(r -> Set.of(RefundStatus.REQUESTED, RefundStatus.UNDER_REVIEW,
+                        RefundStatus.APPROVED, RefundStatus.PROCESSING).contains(r.getStatus()))
+                .map(Refund::getRefundAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal remaining = payment.getPaymentAmount()
+                .subtract(payment.getRefundedAmount())
+                .subtract(pendingRefunds);
         if (request.refundAmount().compareTo(remaining) > 0) {
             throw new IllegalArgumentException("Refund amount exceeds remaining refundable balance (" + remaining + ")");
         }
@@ -566,8 +649,10 @@ public class FinanceService {
         r.setReason(request.reason().trim());
         r.setStatus(RefundStatus.REQUESTED);
         r = refundRepository.save(r);
-
         recordAudit(actor, "REFUND_REQUESTED", "REFUND", r.getId());
+        notifyUser(payment.getFarmer().getRoleAccount().getUser(), "REFUND_REQUESTED",
+                "Refund requested for " + payment.getOrder().getOrderNumber(),
+                "A refund request of INR " + r.getRefundAmount() + " is awaiting review.");
         return toRefundDto(r);
     }
 
@@ -606,7 +691,14 @@ public class FinanceService {
         d.setDisputeReference("DSP-" + UUID.randomUUID().toString().substring(0, 10).toUpperCase());
         d.setOrder(order);
         if (request.paymentId() != null) {
-            d.setPayment(paymentRepository.findById(request.paymentId()).orElse(null));
+            Payment payment = paymentRepository.findById(request.paymentId())
+                    .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+            if (!Objects.equals(payment.getOrder().getId(), order.getId())
+                    || !Objects.equals(payment.getBuyer().getId(), order.getBuyer().getId())
+                    || !Objects.equals(payment.getFarmer().getId(), farmer.getId())) {
+                throw new IllegalArgumentException("Payment does not belong to this order");
+            }
+            d.setPayment(payment);
         }
         d.setFarmer(farmer);
         d.setBuyer(order.getBuyer());
@@ -619,6 +711,12 @@ public class FinanceService {
         d = disputeRepository.save(d);
 
         recordAudit(actor, "FINANCIAL_DISPUTE_OPENED", "FINANCIAL_DISPUTE", d.getId());
+        User counterparty = "BUYER".equals(role)
+                ? farmer.getRoleAccount().getUser()
+                : order.getBuyer().getRoleAccount().getUser();
+        notifyUser(counterparty, "FINANCIAL_DISPUTE_OPENED",
+                "Payment dispute opened for " + order.getOrderNumber(),
+                d.getSubject());
         return toDisputeDto(d);
     }
 
@@ -699,6 +797,16 @@ public class FinanceService {
     public RefundDto decideRefund(AuthenticatedPrincipal principal, Long refundId, AdminRefundDecisionRequest req) {
         Refund r = refundRepository.findById(refundId)
                 .orElseThrow(() -> new IllegalArgumentException("Refund not found"));
+        if ((req.status() == RefundStatus.PROCESSING || req.status() == RefundStatus.COMPLETED)
+                && !gatewayProvider.supportsVerifiedRefundProcessing()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, gatewayProvider.configurationMessage());
+        }
+        if (r.getStatus() == RefundStatus.COMPLETED && req.status() != RefundStatus.COMPLETED) {
+            throw new IllegalStateException("A completed refund cannot be changed");
+        }
+        if (r.getStatus() == RefundStatus.COMPLETED) {
+            return toRefundDto(r);
+        }
         User admin = userRepository.findById(principal.userId()).orElseThrow();
         r.setStatus(req.status());
         r.setProviderRefundRef(trimToNull(req.providerRefundRef()));
@@ -725,12 +833,19 @@ public class FinanceService {
         }
         r = refundRepository.save(r);
         recordAudit(admin, "REFUND_" + req.status().name(), "REFUND", r.getId());
+        notifyUser(r.getBuyer().getRoleAccount().getUser(), "REFUND_" + req.status().name(),
+                "Refund " + req.status().name().toLowerCase(Locale.ROOT) + " for " + r.getOrder().getOrderNumber(),
+                r.getResolutionNote());
         return toRefundDto(r);
     }
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     public SettlementDto updateSettlementStatus(AuthenticatedPrincipal principal, Long settlementId, AdminSettlementUpdateRequest req) {
+        if ((req.status() == SettlementStatus.PROCESSING || req.status() == SettlementStatus.COMPLETED)
+                && !gatewayProvider.supportsPayoutProcessing()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, gatewayProvider.configurationMessage());
+        }
         Settlement s = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new IllegalArgumentException("Settlement not found"));
         User admin = userRepository.findById(principal.userId()).orElseThrow();
@@ -767,6 +882,12 @@ public class FinanceService {
         d.setResolvedAt(Instant.now());
         d = disputeRepository.save(d);
         recordAudit(admin, "DISPUTE_" + req.status().name(), "FINANCIAL_DISPUTE", d.getId());
+        notifyUser(d.getBuyer().getRoleAccount().getUser(), "DISPUTE_" + req.status().name(),
+                "Dispute status updated for " + d.getOrder().getOrderNumber(),
+                d.getResolutionNote());
+        notifyUser(d.getFarmer().getRoleAccount().getUser(), "DISPUTE_" + req.status().name(),
+                "Dispute status updated for " + d.getOrder().getOrderNumber(),
+                d.getResolutionNote());
         return toDisputeDto(d);
     }
 
@@ -871,10 +992,24 @@ public class FinanceService {
     }
 
     private GatewayStatusDto gatewayStatusDto() {
+        boolean supported = gatewayProvider.isConfigured()
+                && gatewayProvider.supportsPaymentInitiation()
+                && gatewayProvider.supportsProviderWebhookVerification();
         return new GatewayStatusDto(
-                gatewayProvider.isConfigured(),
+                supported,
                 gatewayProvider.providerName(),
                 gatewayProvider.configurationMessage()
+        );
+    }
+
+    private GatewayStatusDto payoutGatewayStatusDto() {
+        boolean supported = gatewayProvider.isConfigured() && gatewayProvider.supportsPayoutProcessing();
+        return new GatewayStatusDto(
+                supported,
+                gatewayProvider.providerName(),
+                supported
+                        ? "Verified payout processing is available."
+                        : "Payout processing is unavailable because no verified payout adapter is integrated."
         );
     }
 
@@ -906,9 +1041,17 @@ public class FinanceService {
     }
 
     private FinancialActivityItemDto toTxDto(FinancialTransaction tx) {
-        String cp = tx.getBuyer() != null
-                ? (tx.getBuyer().getOrganizationName() != null ? tx.getBuyer().getOrganizationName() : tx.getBuyer().getName())
-                : "Kisan Nexus";
+        return toTxDto(tx, false);
+    }
+
+    private FinancialActivityItemDto toTxDto(FinancialTransaction tx, boolean buyerView) {
+        String cp = buyerView
+                ? (tx.getFarmer() != null ? tx.getFarmer().getRoleAccount().getUser().getFullName() : "Kisan Nexus")
+                : (tx.getBuyer() != null
+                    ? (tx.getBuyer().getOrganizationName() != null
+                        ? tx.getBuyer().getOrganizationName()
+                        : tx.getBuyer().getName())
+                    : "Kisan Nexus");
         return new FinancialActivityItemDto(
                 tx.getId(), tx.getTransactionReference(),
                 tx.getOrder() != null ? tx.getOrder().getId() : null,

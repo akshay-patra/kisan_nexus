@@ -393,6 +393,16 @@ export default function OrderDetailModule({ orderId }: { orderId: number }) {
                     {t("farmer.stage7.orders.requestCancel")}
                   </button>
                 )}
+                {order.status === "CANCELLATION_REQUESTED" && (
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={() => void handleStatusTransition("CANCELLED")}
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                  >
+                    {t("farmer.stage7.orders.confirmCancellation")}
+                  </button>
+                )}
               </div>
 
               <p className="flex items-start gap-1.5 rounded-xl bg-[#F7FAF6] p-2.5 text-xs text-[#5D7067]">

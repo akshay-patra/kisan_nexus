@@ -386,6 +386,18 @@ public class OrderService {
             throw new IllegalStateException("Invalid order status transition from " + current + " to " + nextStatus);
         }
 
+        if (nextStatus == OrderStatus.CANCELLED) {
+            for (OrderItem item : order.getItems()) {
+                if (item.getSupplyListing() != null) {
+                    supplyReservationService.releaseSupply(
+                            item.getSupplyListing().getId(),
+                            item.getQuantity(),
+                            item.getUnit()
+                    );
+                }
+            }
+        }
+
         Instant now = Instant.now();
         order.setStatus(nextStatus);
         if (nextStatus == OrderStatus.CONFIRMED) {

@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
@@ -33,6 +35,7 @@ public class OfferManagementService {
 
     private static final EnumSet<OfferStatus> ACTIVE_OFFER_STATUSES =
             EnumSet.of(OfferStatus.PENDING, OfferStatus.COUNTERED);
+    private static final ZoneId MARKET_ZONE = ZoneId.of("Asia/Kolkata");
 
     private final DomainIdentityResolver domainIdentityResolver;
     private final BuyerOfferRepository offerRepository;
@@ -77,9 +80,7 @@ public class OfferManagementService {
         SupplyListing supply = supplyRepository.findById(request.supplyListingId())
                 .orElseThrow(() -> new IllegalArgumentException("Supply listing not found"));
 
-        if (supply.getStatus() != SupplyStatus.AVAILABLE && supply.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED) {
-            throw new IllegalStateException("Supply listing is not available for offers");
-        }
+        ensureOfferableSupply(supply);
         if (!UnitConverter.areCompatible(request.unit(), supply.getUnit())) {
             throw new IllegalArgumentException("Offer unit (" + request.unit() + ") is incompatible with supply unit (" + supply.getUnit() + ")");
         }
@@ -97,6 +98,10 @@ public class OfferManagementService {
                     .orElseThrow(() -> new IllegalArgumentException("Requirement not found"));
             if (!Objects.equals(req.getBuyer().getId(), buyer.getId())) {
                 throw new AccessDeniedException("Requirement does not belong to current buyer");
+            }
+            if (req.getStatus() != RequirementStatus.OPEN
+                    && req.getStatus() != RequirementStatus.PARTIALLY_FULFILLED) {
+                throw new IllegalStateException("Purchase requirement is no longer open");
             }
         }
 
@@ -161,9 +166,7 @@ public class OfferManagementService {
                 .findByIdAndFarmerRoleAccountId(request.supplyListingId(), farmer.getRoleAccount().getId())
                 .orElseThrow(() -> new AccessDeniedException("Supply listing is not accessible"));
 
-        if (supply.getStatus() != SupplyStatus.AVAILABLE && supply.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED) {
-            throw new IllegalStateException("Supply listing must be AVAILABLE to submit an offer");
-        }
+        ensureOfferableSupply(supply);
         if (!UnitConverter.areCompatible(request.unit(), supply.getUnit())) {
             throw new IllegalArgumentException("Offer unit incompatible with supply unit");
         }
@@ -290,6 +293,19 @@ public class OfferManagementService {
                 "BUYER", OfferStatus.REJECTED, OfferEventType.REJECTED, request);
     }
 
+    @Transactional
+    @PreAuthorize("hasRole('BUYER')")
+    public OfferDto buyerWithdrawOffer(AuthenticatedPrincipal principal, Long offerId, OfferDecisionRequest request) {
+        Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
+        BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+                .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        if (!"BUYER".equals(offer.getInitiatedBy())) {
+            throw new AccessDeniedException("Only the initiating party can withdraw this offer");
+        }
+        return applyRejectOrWithdraw(offer, userRepository.findById(principal.userId()).orElseThrow(),
+                "BUYER", OfferStatus.WITHDRAWN, OfferEventType.WITHDRAWN, request);
+    }
+
     // -------------------------------------------------------------------------
     // Queries
     // -------------------------------------------------------------------------
@@ -345,6 +361,15 @@ public class OfferManagementService {
         return offerRepository.findByBuyerIdWithDetails(buyer.getId()).stream().map(this::toDto).toList();
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('BUYER')")
+    public OfferDto getBuyerOfferDetail(AuthenticatedPrincipal principal, Long offerId) {
+        Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
+        BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+                .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        return toDto(offer);
+    }
+
     // -------------------------------------------------------------------------
     // Internal Helpers
     // -------------------------------------------------------------------------
@@ -353,6 +378,7 @@ public class OfferManagementService {
             BuyerOffer offer, User actorUser, String actorRole, CounterOfferRequest request
     ) {
         ensureMutableAndNotExpired(offer);
+        ensureOfferableSupply(offer.getSupplyListing());
         BigDecimal nextQty = request.proposedQuantity() != null
                 ? request.proposedQuantity()
                 : offer.getCurrentProposedQuantity();
@@ -399,6 +425,12 @@ public class OfferManagementService {
             BuyerOffer offer, User actorUser, String actorRole, OfferDecisionRequest request
     ) {
         ensureMutableAndNotExpired(offer);
+        ensureOfferableSupply(offer.getSupplyListing());
+        BigDecimal quantityInSupplyUnit = UnitConverter.convert(
+                offer.getCurrentProposedQuantity(), offer.getUnit(), offer.getSupplyListing().getUnit());
+        if (quantityInSupplyUnit.compareTo(offer.getSupplyListing().getUnreservedQuantity()) > 0) {
+            throw new IllegalStateException("Offer quantity exceeds remaining unreserved supply");
+        }
 
         Instant now = Instant.now();
         if ("FARMER".equals(actorRole)) {
@@ -467,6 +499,23 @@ public class OfferManagementService {
             offer.setStatus(OfferStatus.EXPIRED);
             offerRepository.save(offer);
             throw new IllegalStateException("Offer has expired and cannot be modified or accepted");
+        }
+    }
+
+    private void ensureOfferableSupply(SupplyListing supply) {
+        LocalDate today = LocalDate.now(MARKET_ZONE);
+        if ((supply.getStatus() != SupplyStatus.AVAILABLE
+                && supply.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED)
+                || supply.getUnreservedQuantity().compareTo(BigDecimal.ZERO) <= 0
+                || supply.getAvailableFrom() == null
+                || supply.getAvailableFrom().isAfter(today)
+                || (supply.getAvailableUntil() != null && supply.getAvailableUntil().isBefore(today))
+                || !Boolean.TRUE.equals(supply.getProduct().getActive())) {
+            throw new IllegalStateException("Supply listing is not currently available for offers");
+        }
+        if (supply.getFarmer().getRoleAccount().getRoleStatus() != RoleStatus.ACTIVE
+                || supply.getFarmer().getRoleAccount().getUser().getIdentityStatus() != IdentityStatus.ACTIVE) {
+            throw new IllegalStateException("Supplier account is not eligible to receive offers");
         }
     }
 
