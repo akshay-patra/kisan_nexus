@@ -69,6 +69,7 @@ export interface BuyerNavItem {
   action?: "logout";
   icon: LucideIcon;
   implemented: boolean;
+  disabledReasonKey?: string;
 }
 
 export interface BuyerNavGroup {
@@ -100,14 +101,16 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "marketIntelligence",
         labelKey: "items.marketIntelligence",
+        href: "/buyer/dashboard#market-intelligence",
         icon: TrendingUp,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "activityOverview",
         labelKey: "items.activityOverview",
+        href: "/buyer/dashboard#activity-overview",
         icon: Compass,
-        implemented: false,
+        implemented: true,
       },
     ],
   },
@@ -126,32 +129,37 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "verifiedHarvest",
         labelKey: "items.verifiedHarvest",
+        href: "/buyer/marketplace/verified",
         icon: ShieldCheck,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "browseFarmers",
         labelKey: "items.browseFarmers",
+        href: "/buyer/marketplace/suppliers",
         icon: Sprout,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "nearbySuppliers",
         labelKey: "items.nearbySuppliers",
         icon: MapPin,
         implemented: false,
+        disabledReasonKey: "dependencies.nearbySuppliers",
       },
       {
         id: "recommendedSupplies",
         labelKey: "items.recommendedSupplies",
+        href: "/buyer/dashboard#recommended-supplies",
         icon: Sparkles,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "savedProducts",
         labelKey: "items.savedProducts",
+        href: "/buyer/marketplace/saved",
         icon: Bookmark,
-        implemented: false,
+        implemented: true,
       },
     ],
   },
@@ -163,7 +171,7 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "myRequirements",
         labelKey: "items.myRequirements",
-        href: "/buyer/requirements",
+        href: "/buyer/requirements#all",
         icon: ClipboardList,
         implemented: true,
       },
@@ -177,20 +185,23 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "requirementResponses",
         labelKey: "items.requirementResponses",
+        href: "/buyer/requirements#responses",
         icon: Inbox,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "supplierApplications",
         labelKey: "items.supplierApplications",
         icon: UserCheck,
         implemented: false,
+        disabledReasonKey: "dependencies.supplierApplications",
       },
       {
         id: "requirementPerformance",
         labelKey: "items.requirementPerformance",
+        href: "/buyer/requirements#performance",
         icon: BarChart3,
-        implemented: false,
+        implemented: true,
       },
     ],
   },
@@ -202,26 +213,30 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "receivedOffers",
         labelKey: "items.receivedOffers",
+        href: "/buyer/offers",
         icon: Gavel,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "mySentOffers",
         labelKey: "items.mySentOffers",
+        href: "/buyer/offers",
         icon: Send,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "activeNegotiations",
         labelKey: "items.activeNegotiations",
+        href: "/buyer/offers",
         icon: Handshake,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "negotiationHistory",
         labelKey: "items.negotiationHistory",
+        href: "/buyer/offers",
         icon: History,
-        implemented: false,
+        implemented: true,
       },
     ],
   },
@@ -240,26 +255,30 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "confirmedOrders",
         labelKey: "items.confirmedOrders",
+        href: "/buyer/orders",
         icon: CheckCircle2,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "orderTracking",
         labelKey: "items.orderTracking",
+        href: "/buyer/orders",
         icon: Truck,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "completedOrders",
         labelKey: "items.completedOrders",
+        href: "/buyer/orders",
         icon: PackageCheck,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "cancelledOrders",
         labelKey: "items.cancelledOrders",
+        href: "/buyer/orders",
         icon: XCircle,
-        implemented: false,
+        implemented: true,
       },
     ],
   },
@@ -271,32 +290,37 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "pickupScheduling",
         labelKey: "items.pickupScheduling",
+        href: "/buyer/logistics",
         icon: CalendarClock,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "deliveryTracking",
         labelKey: "items.deliveryTracking",
+        href: "/buyer/logistics",
         icon: Truck,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "qualityInspection",
         labelKey: "items.qualityInspection",
+        href: "/buyer/logistics",
         icon: ClipboardCheck,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "quantityVerification",
         labelKey: "items.quantityVerification",
+        href: "/buyer/logistics",
         icon: Scale,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "deliveryIssues",
         labelKey: "items.deliveryIssues",
+        href: "/buyer/logistics",
         icon: AlertTriangle,
-        implemented: false,
+        implemented: true,
       },
     ],
   },
@@ -308,32 +332,37 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "paymentOverview",
         labelKey: "items.paymentOverview",
+        href: "/buyer/finance#payment-overview",
         icon: Wallet,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "pendingPayments",
         labelKey: "items.pendingPayments",
+        href: "/buyer/finance#pending-payments",
         icon: CreditCard,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "transactions",
         labelKey: "items.transactions",
+        href: "/buyer/finance#transactions",
         icon: ReceiptText,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "invoicesReceipts",
         labelKey: "items.invoicesReceipts",
+        href: "/buyer/finance#invoices-receipts",
         icon: FileText,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "refundsDisputes",
         labelKey: "items.refundsDisputes",
+        href: "/buyer/finance#refunds-disputes",
         icon: Percent,
-        implemented: false,
+        implemented: true,
       },
     ],
   },
@@ -345,26 +374,36 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "mySuppliers",
         labelKey: "items.mySuppliers",
+        href: "/buyer/supplier-network",
         icon: Store,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "preferredSuppliers",
         labelKey: "items.preferredSuppliers",
+        href: "/buyer/supplier-network",
         icon: Star,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "supplierPerformance",
         labelKey: "items.supplierPerformance",
+        href: "/buyer/supplier-network",
         icon: Award,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "supplierConnections",
         labelKey: "items.supplierConnections",
         icon: Handshake,
         implemented: false,
+      },
+      {
+        id: "supplierComparison",
+        labelKey: "items.supplierComparison",
+        href: "/buyer/marketplace#marketplace-results",
+        icon: Scale,
+        implemented: true,
       },
     ],
   },
@@ -419,14 +458,16 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
       {
         id: "messages",
         labelKey: "items.messages",
+        href: "/buyer/messages",
         icon: MessageSquare,
-        implemented: false,
+        implemented: true,
       },
       {
         id: "supportComplaints",
         labelKey: "items.supportComplaints",
+        href: "/buyer/support",
         icon: HelpCircle,
-        implemented: false,
+        implemented: true,
       },
     ],
   },
@@ -487,16 +528,32 @@ export const BUYER_NAV_GROUPS: BuyerNavGroup[] = [
   },
 ];
 
-export function isBuyerNavItemActive(pathname: string, href?: string): boolean {
-  if (!href) return false;
-  if (pathname === href) return true;
-  if (href === "/buyer/requirements" && pathname === "/buyer/requirements/create") {
-    return false;
-  }
-  return pathname.startsWith(`${href}/`);
+function hasActiveAnchorLink(pathname: string, hash: string): boolean {
+  return BUYER_NAV_GROUPS.some((group) =>
+    group.items.some((item) => {
+      if (!item.implemented || !item.href) return false;
+      const [route, anchor] = item.href.split("#", 2);
+      return Boolean(anchor) && route === pathname && hash === `#${anchor}`;
+    })
+  );
 }
 
-export function resolveActiveBuyerNavMatch(pathname: string): {
+export function isBuyerNavItemActive(
+  pathname: string,
+  href?: string,
+  hash = ""
+): boolean {
+  if (!href) return false;
+  const [route, anchor] = href.split("#", 2);
+  if (anchor) return pathname === route && hash === `#${anchor}`;
+  if (pathname === route) return !hasActiveAnchorLink(pathname, hash);
+  if (route === "/buyer/requirements" && pathname === "/buyer/requirements/create") {
+    return false;
+  }
+  return pathname.startsWith(`${route}/`);
+}
+
+export function resolveActiveBuyerNavMatch(pathname: string, hash = ""): {
   group: BuyerNavGroup | null;
   item: BuyerNavItem | null;
 } {
@@ -507,7 +564,7 @@ export function resolveActiveBuyerNavMatch(pathname: string): {
   for (const group of BUYER_NAV_GROUPS) {
     for (const item of group.items) {
       if (!item.href) continue;
-      if (isBuyerNavItemActive(pathname, item.href) && item.href.length > bestLen) {
+      if (isBuyerNavItemActive(pathname, item.href, hash) && item.href.length > bestLen) {
         bestGroup = group;
         bestItem = item;
         bestLen = item.href.length;

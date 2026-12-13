@@ -978,7 +978,8 @@ public class FarmerMarketplaceService {
                 inq.getRespondedAt(),
                 inq.getCreatedAt(),
                 inq.getUpdatedAt(),
-                thread
+                thread,
+                null
         );
     }
 

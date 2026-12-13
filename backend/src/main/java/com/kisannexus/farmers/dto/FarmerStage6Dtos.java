@@ -281,7 +281,22 @@ public final class FarmerStage6Dtos {
             Instant respondedAt,
             Instant createdAt,
             Instant updatedAt,
-            List<InquiryMessageDto> messages
+            List<InquiryMessageDto> messages,
+            InquirySupplySnapshotDto supplySnapshot
+    ) {
+    }
+
+    public record InquirySupplySnapshotDto(
+            BigDecimal remainingQuantity,
+            QuantityUnit unit,
+            BigDecimal listedPricePerUnit,
+            QualityGrade quality,
+            String approximateLocation,
+            LocalDate availableFrom,
+            LocalDate availableUntil,
+            VerificationStatus supplierVerification,
+            SupplyEvidenceStatus evidenceStatus,
+            InspectionStatus inspectionStatus
     ) {
     }
 

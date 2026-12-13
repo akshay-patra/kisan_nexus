@@ -1,5 +1,7 @@
 # Kisan Nexus — Stage 10 Architecture, Security, Deployment & Operations Guide
 
+> **Current verification status — 2026-12-13:** Stage 10 is **PARTIALLY COMPLETED**, not production-ready. Frontend unit/security tests (22/22), i18n tests (4/4), TypeScript checking, and ESLint passed in this workspace. The production build could not complete: the sandbox denied creation of `frontend/.next/server/app/farmer/dashboard/supply`. The shared local application returned HTTP 503 for authentication, so browser workflows and responsive screenshots were not verified. Backend integration tests, production database/migrations, deployment configuration, and live services were not verified in this pass. Do not treat the historical portal inventory below as a completion claim.
+
 ## 1. Platform Overview & Portal Architecture
 
 Kisan Nexus is an agricultural marketplace connecting Indian Farmers, Buyers, Farmer Producer Organizations (FPOs), and Platform Admins using a unified Spring Boot + PostgreSQL backend and Next.js App Router frontend.
@@ -7,17 +9,20 @@ Kisan Nexus is an agricultural marketplace connecting Indian Farmers, Buyers, Fa
 ### Technology Stack
 - **Frontend:** Next.js 16.3.4 (App Router + Turbopack), React 19, TypeScript, Tailwind CSS v4, Lucide icons, custom multilingual i18n (`en`, `hi`, `mr`).
 - **Backend:** Java 25/26, Spring Boot 4.1.1, Spring Security 7, Spring Data JPA / Hibernate ORM 7.
-- **Database:** PostgreSQL 18 (`001` through `016` SQL migrations in `database/migrations/`).
-- **CI/CD:** `.github/workflows/security-ci.yml` (runs backend JUnit suite, frontend `test:i18n`, `tsc --noEmit`, `npm test`, `npm run lint`, `npm run build`, and `npm audit` advisory).
+- **Database:** PostgreSQL (migration files are present through `020`; apply and production-schema parity are not verified in this pass).
+- **CI/CD:** `.github/workflows/security-ci.yml` defines backend JUnit and frontend i18n, typecheck, unit/security tests, lint, build, and npm advisory checks. A successful CI run was not verified in this pass.
 
-### Verified Portal Integration State (Post-Stage 10)
+### Portal Inventory (Implementation Exists; Full Integration Not Reverified)
+
+The routes and services listed here are an inventory, not evidence that every workflow is complete. The test results and limitations in the status note above apply.
+
 | Portal | Key Routes | Integration State |
 | :--- | :--- | :--- |
-| **Public / Auth** | `/`, `/login`, `/register`, `/forgot-password`, `/robots.txt` | Complete: JWT access token in memory + `KISAN_REFRESH_TOKEN` HttpOnly cookie, Brevo Email OTP, `robots.ts` blocks private routes. |
-| **Farmer Portal** | `/farmer/dashboard`, `/farmer/profile`, `/farmer/farms`, `/farmer/crops`, `/farmer/documents`, `/farmer/harvest`, `/farmer/supply/*`, `/farmer/buyers/*`, `/farmer/requirements/*`, `/farmer/matches/*`, `/farmer/inquiries`, `/farmer/bids/*`, `/farmer/negotiations/*`, `/farmer/orders/*`, `/farmer/logistics/*`, `/farmer/earnings`, `/farmer/payments`, `/farmer/settlements`, `/farmer/transactions`, `/farmer/invoices`, `/farmer/refunds`, `/farmer/payout-settings`, `/farmer/notifications`, `/farmer/messages`, `/farmer/support`, `/farmer/complaints`, `/farmer/settings`, `/farmer/security`, `/farmer/help` | Integrated end-to-end across Stages 1–9 APIs and database tables (`submitFarmerOffer` UI form, Stage 9 private attachment download endpoint, and Admin UI views for Stage 8/9 APIs remain partial). |
-| **Buyer Portal** | `/buyer/dashboard`, `/buyer/marketplace`, `/buyer/requirements`, `/buyer/orders`, `/buyer/profile` | **Stage 10 Upgraded:** `BuyerDashboard.tsx` now fetches live `/api/buyer/requirements`, `/api/buyer/stage7/orders`, and `/api/buyer/finance/payments`. |
-| **FPO Portal (Model C Hybrid Network)** | `/fpo/dashboard`, `/fpo/farmers`, `/fpo/aggregation`, `/fpo/marketplace`, `/fpo/orders`, `/fpo/logistics`, `/fpo/forecasting`, `/fpo/profile` | **Stage 10 Upgraded:** `FpoDashboard.tsx` integrates live `/api/fpo/my-dashboard` and `/api/fpo/network/*` for member/aggregation summary, FPO discovery, bilateral collaborations, and visibility-scoped opportunities. |
-| **Admin Portal** | `/admin/dashboard`, `/admin/users`, `/admin/listings`, `/admin/orders`, `/admin/impact`, `/admin/profile` | **Stage 10 Upgraded:** `AdminDashboard.tsx` integrates live `GET /api/admin/overview` platform metrics (`AdminController` / `AdminService`). |
+| **Public / Auth** | `/`, `/login`, `/register`, `/forgot-password`, `/robots.txt` | Authentication architecture and automated tests are documented elsewhere. The local auth API returned 503 during this audit; live login, OTP, refresh, and logout are not verified here. |
+| **Farmer Portal** | `/farmer/dashboard`, `/farmer/profile`, `/farmer/farms`, `/farmer/crops`, `/farmer/documents`, `/farmer/harvest`, `/farmer/supply/*`, `/farmer/buyers/*`, `/farmer/requirements/*`, `/farmer/matches/*`, `/farmer/inquiries`, `/farmer/bids/*`, `/farmer/negotiations/*`, `/farmer/orders/*`, `/farmer/logistics/*`, `/farmer/earnings`, `/farmer/payments`, `/farmer/settlements`, `/farmer/transactions`, `/farmer/invoices`, `/farmer/refunds`, `/farmer/payout-settings`, `/farmer/notifications`, `/farmer/messages`, `/farmer/support`, `/farmer/complaints`, `/farmer/settings`, `/farmer/security`, `/farmer/help` | Stage 1–9 implementation is present. Farmer workflow regression and backend authorization suites were not run in this pass. |
+| **Buyer Portal** | `/buyer/dashboard`, `/buyer/marketplace`, `/buyer/requirements`, `/buyer/orders`, `/buyer/profile` | Stage 1–9 modules and related APIs are present. Frontend unit/i18n/type/lint checks passed; production build, authenticated browser flows, and backend integration were not verified. |
+| **FPO Portal (Model C Hybrid Network)** | `/fpo/dashboard`, `/fpo/farmers`, `/fpo/aggregation`, `/fpo/marketplace`, `/fpo/orders`, `/fpo/logistics`, `/fpo/forecasting`, `/fpo/profile` | Shared-order and network implementations exist. FPO product discovery and live carrier/GPS routing must not be inferred; portal end-to-end tests were not run here. |
+| **Admin Portal** | `/admin/dashboard`, `/admin/users`, `/admin/listings`, `/admin/orders`, `/admin/impact`, `/admin/profile` | Admin integration and authorization were not independently verified in this pass. |
 
 ---
 
@@ -42,8 +47,16 @@ File: `database/migrations/016_stage10_fpo_hybrid_network_and_indexes.sql`
 - Tables: `fpo_collaborations`, `fpo_shared_opportunities`
 - Compound Indexes: `ix_orders_status_placed`, `ix_supply_status_crop`, `ix_offers_farmer_status`, `ix_fin_tx_farmer_created`, `ix_notif_user_read_cat`
 
-### Verified Backup & Restore Commands (PostgreSQL 18)
-Tested non-destructively against local `kisan_nexus` PostgreSQL (`pg_dump 18.7`, 64 tables dumped):
+Additional migration files present:
+- `017_buyer_profile_verification_addresses.sql`
+- `018_buyer_saved_supply_listings.sql`
+- `019_buyer_purchase_requirements_stage6.sql`
+- `020_stage9_logistics_and_supplier_network.sql`
+
+These are additive domain changes. Apply them only in documented order after confirming the target schema and backup; migrations `017`–`020` were not applied to a database as part of this audit.
+
+### Backup & Restore Commands
+The following commands are a runbook, not a claim that backup restoration has been tested against the current schema. Validate backup integrity and restore to a non-production target before production use.
 
 ```powershell
 # Schema-only backup verification

@@ -1,6 +1,9 @@
 package com.kisannexus.communication;
 
 import com.kisannexus.communication.Stage9Dtos.*;
+import com.kisannexus.logistics.BuyerReceiptService;
+import com.kisannexus.logistics.BuyerReceiptService.EvidenceContent;
+import com.kisannexus.logistics.BuyerReceiptService.ReceiptRecordsDto;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -21,9 +24,40 @@ import java.util.Map;
 public class FarmerStage9Controller {
 
     private final CommunicationAndAccountService service;
+    private final BuyerReceiptService receiptService;
 
-    public FarmerStage9Controller(CommunicationAndAccountService service) {
+    public FarmerStage9Controller(
+            CommunicationAndAccountService service,
+            BuyerReceiptService receiptService
+    ) {
         this.service = service;
+        this.receiptService = receiptService;
+    }
+
+    @GetMapping("/orders/{orderId}/receipt")
+    public ResponseEntity<ReceiptRecordsDto> getOrderReceiptRecords(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long orderId
+    ) {
+        return ResponseEntity.ok(receiptService.getReceiptRecords(principal, orderId));
+    }
+
+    @GetMapping("/orders/{orderId}/quantity-verifications/{verificationId}/evidence")
+    public ResponseEntity<byte[]> getQuantityVerificationEvidence(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long orderId,
+            @PathVariable Long verificationId
+    ) {
+        return evidenceResponse(receiptService.loadQuantityEvidence(principal, orderId, verificationId));
+    }
+
+    @GetMapping("/orders/{orderId}/quality-inspections/{inspectionId}/evidence")
+    public ResponseEntity<byte[]> getQualityInspectionEvidence(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long orderId,
+            @PathVariable Long inspectionId
+    ) {
+        return evidenceResponse(receiptService.loadInspectionEvidence(principal, orderId, inspectionId));
     }
 
     // Notifications & Preferences
@@ -106,6 +140,25 @@ public class FarmerStage9Controller {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(service.sendMessage(principal, id, new SendMessageRequest(body, idempotencyKey), attachment));
     }
+
+    // Commented by agent, reason: Remove duplicate getMessageAttachment endpoint auto-merged from feature/Design (keep loadMessageAttachment version below)
+    // @GetMapping("/messages/{messageId}/attachment")
+    // public ResponseEntity<byte[]> getMessageAttachment(
+    //         @AuthenticationPrincipal AuthenticatedPrincipal principal,
+    //         @PathVariable Long messageId
+    // ) {
+    //     CommunicationAndAccountService.AttachmentContent attachment =
+    //             service.loadConversationAttachment(principal, messageId);
+    //     MediaType type = attachment.contentType() != null
+    //             ? MediaType.parseMediaType(attachment.contentType())
+    //             : MediaType.APPLICATION_OCTET_STREAM;
+    //     return ResponseEntity.ok()
+    //             .contentType(type)
+    //             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment")
+    //             .cacheControl(org.springframework.http.CacheControl.noStore())
+    //             .body(attachment.bytes());
+    // }
+    // End commented by agent
 
     @PostMapping("/conversations/{id}/archive")
     public ResponseEntity<ConversationDto> archiveConversation(
@@ -274,5 +327,12 @@ public class FarmerStage9Controller {
             @Valid @RequestBody CreateDeactivationRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.requestDeactivation(principal, request));
+    }
+
+    private static ResponseEntity<byte[]> evidenceResponse(EvidenceContent evidence) {
+        MediaType type = evidence.contentType() != null
+                ? MediaType.parseMediaType(evidence.contentType())
+                : MediaType.APPLICATION_OCTET_STREAM;
+        return ResponseEntity.ok().contentType(type).cacheControl(CacheControl.noStore()).body(evidence.bytes());
     }
 }

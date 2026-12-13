@@ -1,283 +1,109 @@
 "use client";
 
-import {
-  CheckCircle2,
-  Clock3,
-  MapPin,
-  Package,
-  Truck,
-  ChevronRight,
-} from "lucide-react";
-import { useI18n, useTranslations } from "@/i18n/I18nProvider";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Package } from "lucide-react";
+import { BuyerButton, BuyerErrorState, BuyerSectionHeader, BuyerStatusBadge } from "@/components/buyer/BuyerUi";
+import { fetchBuyerOrdersDashboard, type OrderDetailDto, type OrdersDashboardResponse } from "@/lib/buyerPortalApi";
+import { useTranslations } from "@/i18n/I18nProvider";
 
-const orders = [
-  {
-    id: "KN-2026-1048",
-    product: "Fresh Tomatoes",
-    supplier: "Green Valley FPO",
-    quantity: "500 kg",
-    amount: "₹14,000",
-    location: "Nashik → Pune",
-    delivery: "12 Sep 2026",
-    status: "DISPATCHED",
-    progress: 75,
-  },
-  {
-    id: "KN-2026-1041",
-    product: "Onions",
-    supplier: "Maharashtra Farmers Group",
-    quantity: "800 kg",
-    amount: "₹19,200",
-    location: "Pune → Mumbai",
-    delivery: "14 Sep 2026",
-    status: "CONFIRMED",
-    progress: 40,
-  },
-  {
-    id: "KN-2026-1035",
-    product: "Potatoes",
-    supplier: "Kisan Samruddhi FPO",
-    quantity: "1,200 kg",
-    amount: "₹25,200",
-    location: "Satara → Pune",
-    delivery: "08 Sep 2026",
-    status: "DELIVERED",
-    progress: 100,
-  },
-];
-
-const steps = [
-  "PENDING",
-  "CONFIRMED",
-  "AGGREGATING",
-  "DISPATCHED",
-  "DELIVERED",
-];
+const PAGE_SIZE = 10;
 
 export default function BuyerOrders() {
-  const { formatDate, formatQuantity, translateProduce, translateStatus } = useI18n();
-  const t = useTranslations("buyer.orders");
-  const tCommon = useTranslations("common");
+  const t = useTranslations("buyer.portal.stage7");
+  const [dashboard, setDashboard] = useState<OrdersDashboardResponse | null>(null);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setDashboard(await fetchBuyerOrdersDashboard());
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t("loadError"));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return (dashboard?.orders ?? []).filter((order) => {
+      if (status !== "ALL" && order.status !== status) return false;
+      return !needle || [order.orderNumber, order.orderId, ...order.items.map((item) => item.productName)]
+        .some((value) => String(value ?? "").toLowerCase().includes(needle));
+    }).sort((a, b) => Date.parse(b.placedAt) - Date.parse(a.placedAt));
+  }, [dashboard, query, status]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="px-6 py-6 lg:px-8">
-          <p className="text-sm font-medium text-green-600">
-            {t("eyebrow")}
-          </p>
-
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-            {t("heading")}
-          </h1>
-
-          <p className="mt-1 text-sm text-slate-500">
-            {t("subtitle")}
-          </p>
+    <main className="mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8">
+      <BuyerSectionHeader title={t("ordersTitle")} subtitle={t("ordersSubtitle")} />
+      {error && <BuyerErrorState message={error} retryLabel={t("retry")} onRetry={() => void load()} />}
+      <section className="space-y-4 rounded-2xl border border-[#E5EAE5] bg-white p-4 sm:p-5">
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }}
+            placeholder={t("searchOrders")} className="h-10 rounded-xl border border-[#E5EAE5] bg-[#F6F8F5] px-3 text-sm outline-none focus:border-[#168653]" />
+          <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}
+            className="h-10 rounded-xl border border-[#E5EAE5] bg-white px-3 text-sm">
+            <option value="ALL">{t("allStatuses")}</option>
+            {["PENDING", "CONFIRMED", "AGGREGATING", "PREPARING", "READY_FOR_PICKUP", "PICKUP_SCHEDULED", "PICKED_UP", "DISPATCHED", "IN_TRANSIT", "DELIVERED", "COMPLETED", "CANCELLATION_REQUESTED", "CANCELLED", "DELIVERY_FAILED", "DISPUTED", "ON_HOLD"].map((item) =>
+              <option key={item} value={item}>{item.replaceAll("_", " ")}</option>)}
+          </select>
         </div>
-      </header>
+        {loading ? <div className="h-36 animate-pulse rounded-xl bg-[#F6F8F5]" /> :
+          visible.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#D3DED4] p-8 text-center">
+              <Package className="mx-auto h-8 w-8 text-[#168653]" />
+              <h2 className="mt-3 font-semibold text-[#174B35]">{t("noOrdersTitle")}</h2>
+              <p className="mt-1 text-sm text-[#64748B]">{t("noOrdersDescription")}</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {visible.map((order) => <OrderCard key={order.orderId} order={order} />)}
+            </div>
+          )}
+        {!loading && filtered.length > PAGE_SIZE && (
+          <div className="flex items-center justify-between border-t border-[#E5EAE5] pt-3">
+            <button type="button" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">{t("previous")}</button>
+            <span className="text-xs text-[#64748B]">{t("pageOf", { page: page + 1, total: pageCount })}</span>
+            <button type="button" disabled={page + 1 >= pageCount} onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">{t("next")}</button>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
 
-      <div className="space-y-6 px-6 py-6 lg:px-8">
-        {/* Stats */}
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label={t("statsTotal")} value="18" />
-          <Stat label={t("statsInProgress")} value="6" />
-          <Stat label={t("statsDelivered")} value="12" />
+function OrderCard({ order }: { order: OrderDetailDto }) {
+  const t = useTranslations("buyer.portal.stage7");
+  const product = order.items.map((item) => item.productName).join(", ");
+  const quantity = order.items.map((item) => `${item.quantity} ${item.unit}`).join(", ");
+  return (
+    <article className="grid gap-3 rounded-xl border border-[#E5EAE5] p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-bold text-[#174B35]">{order.orderNumber}</h2>
+          <BuyerStatusBadge status={order.status} />
         </div>
-
-        {/* Orders */}
-        <div className="space-y-5">
-          {orders.map((order) => (
-            <section
-              key={order.id}
-              className="rounded-2xl border border-slate-200 bg-white shadow-sm"
-            >
-              <div className="flex flex-col gap-5 border-b border-slate-100 p-6 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-600">
-                    <Package className="h-5 w-5" />
-                  </div>
-
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-bold text-slate-900">
-                        {translateProduce(order.product)}
-                      </h2>
-
-                      <Status status={order.status} />
-                    </div>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      {t("orderNumber", { id: order.id })}
-                    </p>
-
-                    <p className="mt-1 text-sm text-slate-600">
-                      {order.supplier}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-5 text-sm sm:flex sm:items-center">
-                  <div>
-                    <p className="text-xs text-slate-500">{tCommon("fields.quantity")}</p>
-                    <p className="mt-1 font-semibold text-slate-900">
-                      {formatQuantity(order.quantity)}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs text-slate-500">{tCommon("fields.amount")}</p>
-                    <p className="mt-1 font-semibold text-slate-900">
-                      {order.amount}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs text-slate-500">{tCommon("fields.delivery")}</p>
-                    <p className="mt-1 font-semibold text-slate-900">
-                      {formatDate(order.delivery)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-6">
-                {/* Route */}
-                <div className="flex items-center gap-2 text-sm text-slate-600">
-                  <MapPin className="h-4 w-4 text-green-600" />
-                  {order.location}
-                </div>
-
-                {/* Progress */}
-                <div className="mt-7">
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-                    <span>{t("orderProgress")}</span>
-                    <span>{t("progressComplete", { percent: order.progress })}</span>
-                  </div>
-
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-green-600 transition-all"
-                      style={{ width: `${order.progress}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Timeline */}
-                <div className="mt-8 overflow-x-auto">
-                  <div className="flex min-w-162.5 items-start">
-                    {steps.map((step, index) => {
-                      const completed =
-                        steps.indexOf(order.status) >= index;
-
-                      return (
-                        <div
-                          key={step}
-                          className="flex flex-1 items-start"
-                        >
-                          <div className="flex flex-col items-center">
-                            <div
-                              className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                                completed
-                                  ? "bg-green-600 text-white"
-                                  : "bg-slate-100 text-slate-400"
-                              }`}
-                            >
-                              {completed ? (
-                                <CheckCircle2 className="h-5 w-5" />
-                              ) : (
-                                <Clock3 className="h-4 w-4" />
-                              )}
-                            </div>
-
-                            <p
-                              className={`mt-2 text-center text-[10px] font-semibold ${
-                                completed
-                                  ? "text-green-700"
-                                  : "text-slate-400"
-                              }`}
-                            >
-                              {translateStatus(step)}
-                            </p>
-                          </div>
-
-                          {index < steps.length - 1 && (
-                            <div
-                              className={`mt-4 h-0.5 flex-1 ${
-                                steps.indexOf(order.status) > index
-                                  ? "bg-green-600"
-                                  : "bg-slate-100"
-                              }`}
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="mt-6 flex flex-col gap-3 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <Truck className="h-5 w-5 text-green-600" />
-
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
-                        {order.status === "DELIVERED"
-                          ? t("deliveredMessage")
-                          : t("expectedDelivery", { date: formatDate(order.delivery) })}
-                      </p>
-
-                      <p className="text-xs text-slate-500">
-                        {t("logisticsTracking")}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-green-700"
-                  >
-                    {tCommon("actions.viewDetails")}
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </section>
-          ))}
+        <p className="mt-1 text-sm text-[#1E2933]">{product || t("notRecorded")}</p>
+        <div className="mt-2 grid gap-2 text-xs text-[#64748B] sm:grid-cols-3">
+          <span>{t("quantity")}: {quantity}</span>
+          <span>{t("totalValue")}: {formatMoney(order.totalOrderValue, order.currency)}</span>
+          <span>{t("expectedDate")}: {order.expectedPickupOrDeliveryDate ?? t("notRecorded")}</span>
         </div>
       </div>
-    </div>
+      <BuyerButton href={`/buyer/orders/${order.orderId}`} variant="secondary" size="sm">{t("viewOrder")}</BuyerButton>
+    </article>
   );
 }
 
-function Stat({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
-    </div>
-  );
-}
-
-function Status({ status }: { status: string }) {
-  const { translateStatus } = useI18n();
-  const styles: Record<string, string> = {
-    CONFIRMED: "bg-amber-50 text-amber-700",
-    DISPATCHED: "bg-blue-50 text-blue-700",
-    DELIVERED: "bg-green-50 text-green-700",
-  };
-
-  return (
-    <span
-      className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${styles[status]}`}
-    >
-      {translateStatus(status)}
-    </span>
-  );
+function formatMoney(value: number, currency: string) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: currency || "INR", maximumFractionDigits: 2 }).format(value);
 }

@@ -53,6 +53,7 @@ class FarmerStage7IntegrationTest {
     @Autowired private BuyerRepository buyerRepository;
     @Autowired private ProductRepository productRepository;
     @Autowired private SupplyRepository supplyRepository;
+    @Autowired private OrderRepository orderRepository;
     @Autowired private BuyerOfferRepository offerRepository;
     @Autowired private NotificationRepository notificationRepository;
     @Autowired private JwtService jwtService;
@@ -307,6 +308,288 @@ class FarmerStage7IntegrationTest {
         mockMvc.perform(post("/api/farmer/stage7/offers/" + expOffer.getId() + "/accept")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + farmerA.token()))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void buyerCancellationIsOwnerScopedAndReleasesSupplyAfterSupplierConfirmation() throws Exception {
+        FarmerFixture farmer = createFarmer("Farmer S7 Cancellation", "+919850000301");
+        BuyerFixture buyer = createBuyer("Buyer S7 Cancellation", "+919850000302", "buyer.cancel@example.com");
+        BuyerFixture otherBuyer = createBuyer("Other Buyer S7", "+919850000303", "buyer.other@example.com");
+
+        Product product = new Product();
+        product.setName("S7-Cancellation-" + System.nanoTime());
+        product.setCategory("Grains");
+        product.setBaseUnit(QuantityUnit.QUINTAL);
+        product.setActive(true);
+        product = productRepository.save(product);
+
+        SupplyListing supply = new SupplyListing();
+        supply.setFarmer(farmer.farmer());
+        supply.setProduct(product);
+        supply.setCropVariety("Lokwan");
+        supply.setQuantityAvailable(new BigDecimal("20.000"));
+        supply.setQuantityReserved(new BigDecimal("8.000"));
+        supply.setUnit(QuantityUnit.QUINTAL);
+        supply.setExpectedPricePerUnit(new BigDecimal("2500.00"));
+        supply.setCurrency("INR");
+        supply.setQuality(QualityGrade.A);
+        supply.setLocation("Nashik, Maharashtra");
+        supply.setAvailableFrom(LocalDate.now());
+        supply.setAvailableUntil(LocalDate.now().plusDays(15));
+        supply.setStatus(SupplyStatus.PARTIALLY_ALLOCATED);
+        supply = supplyRepository.save(supply);
+
+        Order pendingOrder = createStage7Order(buyer.buyer(), supply, new BigDecimal("5.000"), OrderStatus.PENDING);
+        Order confirmedOrder = createStage7Order(buyer.buyer(), supply, new BigDecimal("3.000"), OrderStatus.CONFIRMED);
+
+        mockMvc.perform(post("/api/buyer/stage7/orders/" + pendingOrder.getId() + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherBuyer.token()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/buyer/stage7/orders/" + pendingOrder.getId() + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyer.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        SupplyListing afterImmediateCancellation = supplyRepository.findById(supply.getId()).orElseThrow();
+        assertEquals(0, afterImmediateCancellation.getQuantityReserved().compareTo(new BigDecimal("3.000")));
+        assertEquals(SupplyStatus.PARTIALLY_ALLOCATED, afterImmediateCancellation.getStatus());
+
+        mockMvc.perform(post("/api/buyer/stage7/orders/" + confirmedOrder.getId() + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyer.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLATION_REQUESTED"));
+
+        SupplyListing whileCancellationPending = supplyRepository.findById(supply.getId()).orElseThrow();
+        assertEquals(0, whileCancellationPending.getQuantityReserved().compareTo(new BigDecimal("3.000")));
+
+        mockMvc.perform(patch("/api/farmer/stage7/orders/" + confirmedOrder.getId() + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + farmer.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStatus\":\"CANCELLED\",\"note\":\"Cancellation approved\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        SupplyListing afterApprovedCancellation = supplyRepository.findById(supply.getId()).orElseThrow();
+        assertEquals(0, afterApprovedCancellation.getQuantityReserved().compareTo(BigDecimal.ZERO));
+        assertEquals(SupplyStatus.AVAILABLE, afterApprovedCancellation.getStatus());
+        assertTrue(notificationRepository.findByUserIdOrderByCreatedAtDesc(farmer.user().getId())
+                .stream().anyMatch(n -> "ORDER_CANCELLED".equals(n.getNotificationType())));
+        assertTrue(notificationRepository.findByUserIdOrderByCreatedAtDesc(buyer.user().getId())
+                .stream().anyMatch(n -> "ORDER_CANCELLED".equals(n.getNotificationType())));
+    }
+
+    @Test
+    void buyerPickupIsOnlyARequestAndBuyerResponseDoesNotExposeSupplierOrigin() throws Exception {
+        FarmerFixture farmer = createFarmer("Farmer S7 Pickup", "+919850000401");
+        BuyerFixture buyer = createBuyer("Buyer S7 Pickup", "+919850000402", "buyer.pickup@example.com");
+        BuyerFixture otherBuyer = createBuyer("Other Buyer S7 Pickup", "+919850000403", "buyer.pickup.other@example.com");
+
+        Product product = new Product();
+        product.setName("S7-Pickup-" + System.nanoTime());
+        product.setCategory("Grains");
+        product.setBaseUnit(QuantityUnit.QUINTAL);
+        product.setActive(true);
+        product = productRepository.save(product);
+
+        SupplyListing supply = new SupplyListing();
+        supply.setFarmer(farmer.farmer());
+        supply.setProduct(product);
+        supply.setQuantityAvailable(new BigDecimal("20.000"));
+        supply.setQuantityReserved(BigDecimal.ZERO);
+        supply.setUnit(QuantityUnit.QUINTAL);
+        supply.setExpectedPricePerUnit(new BigDecimal("2500.00"));
+        supply.setCurrency("INR");
+        supply.setQuality(QualityGrade.A);
+        supply.setLocation("Nashik, Maharashtra");
+        supply.setAvailableFrom(LocalDate.now());
+        supply.setAvailableUntil(LocalDate.now().plusDays(15));
+        supply.setStatus(SupplyStatus.AVAILABLE);
+        supply = supplyRepository.save(supply);
+
+        Order order = createStage7Order(buyer.buyer(), supply, new BigDecimal("5.000"), OrderStatus.CONFIRMED);
+        String request = """
+                {
+                  "plannedPickupAt":"%s",
+                  "pickupWindow":"09:00 AM - 12:00 PM",
+                  "collectionCentre":"Exact farm pickup point",
+                  "pickupInstructions":"Meet at the private farm entrance"
+                }
+                """.formatted(Instant.now().plus(2, ChronoUnit.DAYS));
+
+        mockMvc.perform(post("/api/buyer/stage9/orders/" + order.getId() + "/pickup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherBuyer.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/buyer/stage9/orders/" + order.getId() + "/pickup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyer.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.shipment.pickupStatus").value("REQUESTED"))
+                .andExpect(jsonPath("$.shipment.trackingReference").value(nullValue()))
+                .andExpect(jsonPath("$.shipment.origin").value(nullValue()))
+                .andExpect(jsonPath("$.shipment.pickupInstructions").value(nullValue()));
+
+        mockMvc.perform(post("/api/buyer/stage9/orders/" + order.getId() + "/pickup/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyer.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shipment.pickupStatus").value("CANCELLED"));
+    }
+
+    @Test
+    void orderLevelDeliveryConfirmationRejectsMultipleOrderItems() throws Exception {
+        FarmerFixture farmer = createFarmer("Farmer S7 Mixed Units", "+919850000501");
+        BuyerFixture buyer = createBuyer("Buyer S7 Mixed Units", "+919850000502", "buyer.mixed@example.com");
+
+        Product product = new Product();
+        product.setName("S7-Mixed-Units-" + System.nanoTime());
+        product.setCategory("Grains");
+        product.setBaseUnit(QuantityUnit.QUINTAL);
+        product.setActive(true);
+        product = productRepository.save(product);
+
+        SupplyListing supply = new SupplyListing();
+        supply.setFarmer(farmer.farmer());
+        supply.setProduct(product);
+        supply.setQuantityAvailable(new BigDecimal("20.000"));
+        supply.setQuantityReserved(BigDecimal.ZERO);
+        supply.setUnit(QuantityUnit.QUINTAL);
+        supply.setExpectedPricePerUnit(new BigDecimal("2500.00"));
+        supply.setCurrency("INR");
+        supply.setQuality(QualityGrade.A);
+        supply.setLocation("Nashik, Maharashtra");
+        supply.setAvailableFrom(LocalDate.now());
+        supply.setAvailableUntil(LocalDate.now().plusDays(15));
+        supply.setStatus(SupplyStatus.AVAILABLE);
+        supply = supplyRepository.save(supply);
+
+        Order order = createStage7Order(buyer.buyer(), supply, new BigDecimal("5.000"), OrderStatus.DELIVERED);
+        OrderItem secondItem = new OrderItem();
+        secondItem.setOrder(order);
+        secondItem.setProduct(product);
+        secondItem.setSupplyListing(supply);
+        secondItem.setProductNameSnapshot("Mixed unit item");
+        secondItem.setQualityGradeSnapshot(QualityGrade.A);
+        secondItem.setQuantity(new BigDecimal("10.000"));
+        secondItem.setUnit(QuantityUnit.KG);
+        secondItem.setUnitPrice(new BigDecimal("10.00"));
+        secondItem.setLineTotal(new BigDecimal("100.00"));
+        order.getItems().add(secondItem);
+        order = orderRepository.save(order);
+
+        mockMvc.perform(post("/api/buyer/stage7/orders/" + order.getId() + "/confirm-delivery")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyer.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"deliveredQuantity":15}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void buyerReceiptVerificationIsOwnerScopedAndEnforcesPerItemQuantityArithmetic() throws Exception {
+        FarmerFixture farmer = createFarmer("Farmer S7 Receipt", "+919850000601");
+        BuyerFixture buyer = createBuyer("Buyer S7 Receipt", "+919850000602", "buyer.receipt@example.com");
+        BuyerFixture otherBuyer = createBuyer("Other Buyer S7 Receipt", "+919850000603", "buyer.receipt.other@example.com");
+
+        Product product = new Product();
+        product.setName("S7-Receipt-" + System.nanoTime());
+        product.setCategory("Grains");
+        product.setBaseUnit(QuantityUnit.QUINTAL);
+        product.setActive(true);
+        product = productRepository.save(product);
+
+        SupplyListing supply = new SupplyListing();
+        supply.setFarmer(farmer.farmer());
+        supply.setProduct(product);
+        supply.setQuantityAvailable(new BigDecimal("20.000"));
+        supply.setQuantityReserved(BigDecimal.ZERO);
+        supply.setUnit(QuantityUnit.QUINTAL);
+        supply.setExpectedPricePerUnit(new BigDecimal("2500.00"));
+        supply.setCurrency("INR");
+        supply.setQuality(QualityGrade.A);
+        supply.setLocation("Nashik, Maharashtra");
+        supply.setAvailableFrom(LocalDate.now());
+        supply.setAvailableUntil(LocalDate.now().plusDays(15));
+        supply.setStatus(SupplyStatus.AVAILABLE);
+        supply = supplyRepository.save(supply);
+
+        Order order = createStage7Order(buyer.buyer(), supply, new BigDecimal("5.000"), OrderStatus.IN_TRANSIT);
+        long itemId = order.getItems().get(0).getId();
+        String invalidReceipt = """
+                {
+                  "orderItemId":%d,
+                  "receivedQuantity":5,
+                  "acceptedQuantity":4,
+                  "rejectedQuantity":0.5
+                }
+                """.formatted(itemId);
+        String validReceipt = """
+                {
+                  "orderItemId":%d,
+                  "receivedQuantity":5,
+                  "acceptedQuantity":4.5,
+                  "rejectedQuantity":0.5
+                }
+                """.formatted(itemId);
+
+        mockMvc.perform(post("/api/buyer/stage9/orders/" + order.getId() + "/quantity-verifications")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherBuyer.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validReceipt))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/buyer/stage9/orders/" + order.getId() + "/quantity-verifications")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyer.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidReceipt))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/buyer/stage9/orders/" + order.getId() + "/quantity-verifications")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyer.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validReceipt))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.source").value("BUYER_REPORTED"))
+                .andExpect(jsonPath("$.unit").value("QUINTAL"))
+                .andExpect(jsonPath("$.receivedQuantity").value(5));
+    }
+
+    private Order createStage7Order(
+            Buyer buyer,
+            SupplyListing supply,
+            BigDecimal quantity,
+            OrderStatus status
+    ) {
+        BigDecimal unitPrice = new BigDecimal("2500.00");
+        BigDecimal total = unitPrice.multiply(quantity);
+        Order order = new Order();
+        order.setBuyer(buyer);
+        order.setOrderNumber("ORD-S7-CANCEL-" + System.nanoTime());
+        order.setSubtotal(total);
+        order.setLogisticsFee(BigDecimal.ZERO);
+        order.setTotalAmount(total);
+        order.setCurrency("INR");
+        order.setStatus(status);
+        order.setDeliveryAddressSnapshot("Nashik Retail Hub");
+
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setProduct(supply.getProduct());
+        item.setSupplyListing(supply);
+        item.setProductNameSnapshot(supply.getProduct().getName());
+        item.setQualityGradeSnapshot(QualityGrade.A);
+        item.setQuantity(quantity);
+        item.setUnit(supply.getUnit());
+        item.setUnitPrice(unitPrice);
+        item.setLineTotal(total);
+        order.getItems().add(item);
+
+        return orderRepository.save(order);
     }
 
     private FarmerFixture createFarmer(String name, String mobile) {

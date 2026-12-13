@@ -127,10 +127,13 @@ public class MatchExplanationService {
         double priceScore = 0.0;
         String priceStatus;
         String priceDetail;
-        if (req.getTargetPricePerUnit() == null || supply.getExpectedPricePerUnit() == null) {
+        boolean hasPriceBoundary = req.getTargetPriceMinPerUnit() != null
+                || req.getTargetPriceMaxPerUnit() != null;
+        if ((req.getTargetPricePerUnit() == null && !hasPriceBoundary)
+                || supply.getExpectedPricePerUnit() == null) {
             priceStatus = "UNKNOWN";
-            missingFields.add("requirementTargetPrice");
-            priceDetail = "Buyer did not state a target price range — cannot score price fit";
+            missingFields.add("requirementTargetPriceRange");
+            priceDetail = "Buyer did not state a target price or price range — cannot score price fit";
             actions.add("Include your asking price clearly when sending an inquiry");
         } else if (!unitsCompatible) {
             priceStatus = "UNKNOWN";
@@ -143,22 +146,34 @@ public class MatchExplanationService {
         } else {
             BigDecimal unitFactor = UnitConverter.convert(BigDecimal.ONE, req.getUnit(), supply.getUnit());
             BigDecimal supplyPriceInReqUnit = supply.getExpectedPricePerUnit().multiply(unitFactor).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal target = req.getTargetPricePerUnit();
-            if (supplyPriceInReqUnit.compareTo(target) <= 0) {
+            BigDecimal minimum = req.getTargetPriceMinPerUnit();
+            BigDecimal maximum = req.getTargetPriceMaxPerUnit() != null
+                    ? req.getTargetPriceMaxPerUnit()
+                    : req.getTargetPricePerUnit();
+            boolean aboveMinimum = minimum == null || supplyPriceInReqUnit.compareTo(minimum) >= 0;
+            boolean belowMaximum = maximum == null || supplyPriceInReqUnit.compareTo(maximum) <= 0;
+            if (aboveMinimum && belowMaximum) {
                 priceScore = props.getPriceWeight();
                 priceStatus = "COMPATIBLE";
-                priceDetail = "Asking price " + supplyPriceInReqUnit + "/" + req.getUnit() + " is within buyer target " + target + "/" + req.getUnit();
+                priceDetail = "Asking price " + supplyPriceInReqUnit + "/" + req.getUnit()
+                        + " is within the buyer's stated price range";
             } else {
-                BigDecimal premiumPct = supplyPriceInReqUnit.subtract(target)
-                        .divide(target.max(BigDecimal.ONE), 4, RoundingMode.HALF_UP);
-                if (premiumPct.doubleValue() <= 0.10) {
+                BigDecimal boundary = maximum != null && supplyPriceInReqUnit.compareTo(maximum) > 0
+                        ? maximum
+                        : Objects.requireNonNull(minimum, "Minimum price boundary is required for an out-of-range price");
+                BigDecimal difference = supplyPriceInReqUnit.subtract(boundary).abs();
+                BigDecimal toleranceBase = boundary.max(BigDecimal.ONE);
+                BigDecimal differencePct = difference.divide(toleranceBase, 4, RoundingMode.HALF_UP);
+                if (differencePct.doubleValue() <= 0.10) {
                     priceScore = props.getPriceWeight() * 0.6;
                     priceStatus = "PARTIAL";
-                    priceDetail = "Asking price " + supplyPriceInReqUnit + "/" + req.getUnit() + " is slightly above buyer target " + target + "/" + req.getUnit();
-                    actions.add("Consider whether a minor price adjustment near " + target + "/" + req.getUnit() + " fits your margin");
+                    priceDetail = "Asking price " + supplyPriceInReqUnit + "/" + req.getUnit()
+                            + " is close to the buyer's stated price range";
+                    actions.add("Confirm whether the asking price can fit the buyer's stated price range");
                 } else {
                     priceStatus = "MISMATCH";
-                    priceDetail = "Asking price " + supplyPriceInReqUnit + "/" + req.getUnit() + " exceeds buyer target " + target + "/" + req.getUnit();
+                    priceDetail = "Asking price " + supplyPriceInReqUnit + "/" + req.getUnit()
+                            + " is outside the buyer's stated price range";
                 }
             }
         }

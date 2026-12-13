@@ -268,7 +268,34 @@ public class BuyerInteractionController {
                 inq.getRespondedAt(),
                 inq.getCreatedAt(),
                 inq.getUpdatedAt(),
-                thread
+                thread,
+                inquirySupplySnapshot(inq)
+        );
+    }
+
+    private InquirySupplySnapshotDto inquirySupplySnapshot(BuyerInquiry inquiry) {
+        var listing = inquiry.getSupplyListing();
+        var farmer = inquiry.getFarmer();
+        String district = farmer.getDistrict() == null || farmer.getDistrict().isBlank()
+                ? null
+                : farmer.getDistrict().trim();
+        String state = farmer.getState() == null || farmer.getState().isBlank()
+                ? null
+                : farmer.getState().trim();
+        String approximateLocation = district != null && state != null
+                ? district + ", " + state
+                : district != null ? district : state;
+        return new InquirySupplySnapshotDto(
+                listing.getUnreservedQuantity(),
+                listing.getUnit(),
+                listing.getExpectedPricePerUnit(),
+                listing.getQuality(),
+                approximateLocation,
+                listing.getAvailableFrom(),
+                listing.getAvailableUntil(),
+                farmer.getVerificationStatus(),
+                listing.getVerificationStatus(),
+                listing.getInspectionStatus()
         );
     }
 }

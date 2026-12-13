@@ -9,6 +9,7 @@ import com.kisannexus.farmers.Farmer;
 import com.kisannexus.farmers.FarmerCrop;
 import com.kisannexus.farmers.FarmerFarm;
 import com.kisannexus.products.Product;
+import org.hibernate.annotations.Formula;
 
 import jakarta.persistence.*;
 
@@ -43,6 +44,9 @@ public class SupplyListing {
 
     @Column(name = "quantity_reserved", nullable = false, precision = 14, scale = 3)
     private BigDecimal quantityReserved = BigDecimal.ZERO;
+
+    @Formula("quantity_available - quantity_reserved")
+    private BigDecimal marketplaceUnreservedQuantity;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

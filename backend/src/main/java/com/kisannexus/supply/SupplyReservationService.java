@@ -62,4 +62,31 @@ public class SupplyReservationService {
         }
         return supplyRepository.save(refreshed);
     }
+
+    @Transactional
+    @PreAuthorize("hasAnyAuthority('order:cancel:own', 'order:status:farmer', 'order:status:fpo', 'admin:orders:manage')")
+    public void releaseSupply(Long supplyListingId, BigDecimal requestedQuantity, QuantityUnit requestedUnit) {
+        if (requestedQuantity == null || requestedQuantity.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Released reservation quantity must be positive");
+        }
+
+        SupplyListing listing = supplyRepository.findByIdForUpdate(supplyListingId)
+                .orElseThrow(() -> new IllegalArgumentException("Supply listing not found"));
+        BigDecimal quantityInListingUnit = UnitConverter.convert(requestedQuantity, requestedUnit, listing.getUnit());
+        BigDecimal reservedQuantity = listing.getQuantityReserved() == null
+                ? BigDecimal.ZERO
+                : listing.getQuantityReserved();
+        if (reservedQuantity.compareTo(quantityInListingUnit) < 0) {
+            throw new IllegalStateException("Cannot release more supply than is currently reserved");
+        }
+
+        BigDecimal remainingReserved = reservedQuantity.subtract(quantityInListingUnit);
+        listing.setQuantityReserved(remainingReserved);
+        if (listing.getStatus() == SupplyStatus.RESERVED || listing.getStatus() == SupplyStatus.PARTIALLY_ALLOCATED) {
+            listing.setStatus(remainingReserved.compareTo(BigDecimal.ZERO) == 0
+                    ? SupplyStatus.AVAILABLE
+                    : SupplyStatus.PARTIALLY_ALLOCATED);
+        }
+        supplyRepository.save(listing);
+    }
 }

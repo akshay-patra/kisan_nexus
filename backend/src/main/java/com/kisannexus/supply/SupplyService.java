@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -175,8 +176,10 @@ public class SupplyService {
     @Transactional(readOnly = true)
     @PreAuthorize("hasAuthority('marketplace:browse')")
     public List<PublicSupplySummary> browsePublicMarketplace() {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
         return supplyRepository.findByStatusIn(List.of(SupplyStatus.AVAILABLE, SupplyStatus.PARTIALLY_ALLOCATED))
                 .stream()
+                .filter(s -> isMarketplaceAvailable(s, today))
                 .map(s -> new PublicSupplySummary(
                         s.getId(),
                         s.getProduct().getId(),
@@ -191,6 +194,21 @@ public class SupplyService {
                         s.getStatus()
                 ))
                 .toList();
+    }
+
+    public static boolean isMarketplaceAvailable(SupplyListing listing, LocalDate today) {
+        return listing.getStatus() != null
+                && (listing.getStatus() == SupplyStatus.AVAILABLE
+                    || listing.getStatus() == SupplyStatus.PARTIALLY_ALLOCATED)
+                && listing.getUnreservedQuantity().compareTo(BigDecimal.ZERO) > 0
+                && listing.getAvailableFrom() != null
+                && !listing.getAvailableFrom().isAfter(today)
+                && (listing.getAvailableUntil() == null || !listing.getAvailableUntil().isBefore(today))
+                && Boolean.TRUE.equals(listing.getProduct().getActive())
+                && listing.getFarmer().getRoleAccount().getRoleStatus()
+                    == com.kisannexus.common.enums.RoleStatus.ACTIVE
+                && listing.getFarmer().getRoleAccount().getUser().getIdentityStatus()
+                    == com.kisannexus.common.enums.IdentityStatus.ACTIVE;
     }
 
     private FarmerSupplyResponse toFarmerResponse(SupplyListing s) {

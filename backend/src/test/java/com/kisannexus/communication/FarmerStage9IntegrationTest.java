@@ -30,6 +30,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -45,6 +46,7 @@ class FarmerStage9IntegrationTest {
     @Autowired private FarmerRepository farmerRepository;
     @Autowired private BuyerRepository buyerRepository;
     @Autowired private RefreshTokenRepository refreshTokenRepository;
+    @Autowired private UserPreferenceRepository userPreferenceRepository;
     @Autowired private JwtService jwtService;
     @Autowired private AuthorityResolver authorityResolver;
     @Autowired private PasswordEncoder passwordEncoder;
@@ -141,6 +143,11 @@ class FarmerStage9IntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reported").value(true));
+
+        mockMvc.perform(post("/api/buyer/stage9/conversations/" + convId + "/archive")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
 
         // 2. Admin creates FAQ (Farmer denied 403)
         mockMvc.perform(post("/api/admin/stage9/faqs")
@@ -247,6 +254,66 @@ class FarmerStage9IntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.changed").value(true));
+    }
+
+    @Test
+    void preferredSuppliersAreBuyerScopedAndSupplierMessageOptOutBlocksNewConversations() throws Exception {
+        User farmerUser = createUser("Preferred S9 Farmer", "+919700004111", "s9preferred@example.com");
+        RoleAccount farmerRa = createRoleAccount(farmerUser, UserRole.FARMER);
+        Farmer farmer = new Farmer();
+        farmer.setRoleAccount(farmerRa);
+        farmer.setFarmLocation("Jalna, MH");
+        farmer.setVerificationStatus(VerificationStatus.VERIFIED);
+        farmer = farmerRepository.save(farmer);
+
+        UserPreference preference = new UserPreference();
+        preference.setUser(farmerUser);
+        preference.setAllowBuyerMessages(false);
+        userPreferenceRepository.save(preference);
+
+        User buyerUser = createUser("Preferred S9 Buyer", "+919700004222", "s9preferredbuyer@example.com");
+        RoleAccount buyerRa = createRoleAccount(buyerUser, UserRole.BUYER);
+        Buyer buyer = new Buyer();
+        buyer.setRoleAccount(buyerRa);
+        buyer.setName("Preferred S9 Buyer");
+        buyer.setBuyerType(BuyerType.WHOLESALE);
+        buyer.setVerificationStatus(VerificationStatus.VERIFIED);
+        buyerRepository.save(buyer);
+
+        User otherBuyerUser = createUser("Other Preferred S9 Buyer", "+919700004333", "s9otherbuyer@example.com");
+        RoleAccount otherBuyerRa = createRoleAccount(otherBuyerUser, UserRole.BUYER);
+        Buyer otherBuyer = new Buyer();
+        otherBuyer.setRoleAccount(otherBuyerRa);
+        otherBuyer.setName("Other Preferred S9 Buyer");
+        otherBuyer.setBuyerType(BuyerType.WHOLESALE);
+        otherBuyer.setVerificationStatus(VerificationStatus.VERIFIED);
+        buyerRepository.save(otherBuyer);
+
+        String buyerToken = tokenFor(buyerUser, buyerRa);
+        String otherBuyerToken = tokenFor(otherBuyerUser, otherBuyerRa);
+
+        mockMvc.perform(post("/api/buyer/stage9/suppliers/preferred/" + farmer.getId())
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.supplierId").value(farmer.getId()));
+
+        mockMvc.perform(get("/api/buyer/stage9/suppliers/preferred")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+
+        mockMvc.perform(get("/api/buyer/stage9/suppliers/preferred")
+                        .header("Authorization", "Bearer " + otherBuyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(post("/api/buyer/stage9/conversations")
+                        .header("Authorization", "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"counterpartyId":%d,"subject":"New inquiry"}
+                                """.formatted(farmer.getId())))
+                .andExpect(status().isForbidden());
     }
 
     private User createUser(String name, String mobile, String email) {

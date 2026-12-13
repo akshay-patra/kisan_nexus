@@ -1,5 +1,10 @@
-import BuyerMarketplace from "./BuyerMarketplace";
+import BuyerMarketplace, { type BuyerMarketplaceSearchParams } from "./BuyerMarketplace";
 
-export default function BuyerMarketplacePage() {
-  return <BuyerMarketplace />;
+export default async function BuyerMarketplacePage({
+  searchParams,
+}: {
+  searchParams: Promise<BuyerMarketplaceSearchParams>;
+}) {
+  const params = await searchParams;
+  return <BuyerMarketplace key={JSON.stringify(params)} initialSearchParams={params} />;
 }

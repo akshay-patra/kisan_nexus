@@ -162,7 +162,6 @@ public class OrderCreationService {
                 : (reservedSupply.getLocation() != null ? reservedSupply.getLocation() : "Farmer location"));
         shipment.setDestination(deliveryAddr);
         shipment.setShipmentStatus(ShipmentStatus.PLANNED);
-        shipment.setTrackingReference("TRK-" + order.getOrderNumber());
         shipment = shipmentRepository.save(shipment);
 
         ShipmentEvent shipEvent = new ShipmentEvent();

@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -44,6 +45,14 @@ public class BuyerStage7Controller {
             @AuthenticationPrincipal AuthenticatedPrincipal principal
     ) {
         return ResponseEntity.ok(offerService.listBuyerOffers(principal));
+    }
+
+    @GetMapping("/offers/{offerId}")
+    public ResponseEntity<OfferDto> getOfferDetail(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long offerId
+    ) {
+        return ResponseEntity.ok(offerService.getBuyerOfferDetail(principal, offerId));
     }
 
     @PostMapping("/offers")
@@ -82,6 +91,15 @@ public class BuyerStage7Controller {
         return ResponseEntity.ok(offerService.buyerRejectOffer(principal, offerId, request));
     }
 
+    @PostMapping("/offers/{offerId}/withdraw")
+    public ResponseEntity<OfferDto> withdrawOffer(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long offerId,
+            @RequestBody(required = false) OfferDecisionRequest request
+    ) {
+        return ResponseEntity.ok(offerService.buyerWithdrawOffer(principal, offerId, request));
+    }
+
     @GetMapping("/orders")
     public ResponseEntity<OrdersDashboardResponse> listOrders(
             @AuthenticationPrincipal AuthenticatedPrincipal principal
@@ -97,6 +115,14 @@ public class BuyerStage7Controller {
         return ResponseEntity.ok(fulfilmentService.getOrderDetailForBuyer(principal, orderId));
     }
 
+    @PostMapping("/orders/{orderId}/cancel")
+    public ResponseEntity<OrderDetailDto> cancelOrder(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long orderId
+    ) {
+        return ResponseEntity.ok(fulfilmentService.buyerCancelOrder(principal, orderId));
+    }
+
     @PostMapping("/orders/{orderId}/confirm-delivery")
     public ResponseEntity<OrderDetailDto> confirmDelivery(
             @AuthenticationPrincipal AuthenticatedPrincipal principal,
@@ -106,7 +132,7 @@ public class BuyerStage7Controller {
         return ResponseEntity.ok(fulfilmentService.buyerConfirmDeliveryReceipt(principal, orderId, request));
     }
 
-    @PostMapping("/orders/{orderId}/issues")
+    @PostMapping(value = "/orders/{orderId}/issues", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OrderIssueDto> reportIssue(
             @AuthenticationPrincipal AuthenticatedPrincipal principal,
             @PathVariable Long orderId,
@@ -114,6 +140,19 @@ public class BuyerStage7Controller {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(fulfilmentService.reportIssue(principal, orderId, request, null));
+    }
+
+    @PostMapping(value = "/orders/{orderId}/issues", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<OrderIssueDto> reportIssueWithEvidence(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long orderId,
+            @RequestParam com.kisannexus.common.enums.OrderIssueCategory category,
+            @RequestParam String description,
+            @RequestPart(value = "evidenceFile", required = false) MultipartFile evidenceFile
+    ) {
+        CreateOrderIssueRequest request = new CreateOrderIssueRequest(category, description);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(fulfilmentService.reportIssue(principal, orderId, request, evidenceFile));
     }
 
     @PatchMapping("/issues/{issueId}")

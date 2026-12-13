@@ -24,9 +24,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -37,6 +40,9 @@ import static org.hamcrest.Matchers.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -55,6 +61,7 @@ class Stage3BuyerDashboardIntegrationTest {
     @Autowired private BuyerOfferRepository offerRepository;
     @Autowired private JwtService jwtService;
     @Autowired private AuthorityResolver authorityResolver;
+    @Autowired private ObjectMapper objectMapper;
 
     private MockMvc mockMvc;
 
@@ -193,6 +200,254 @@ class Stage3BuyerDashboardIntegrationTest {
         mockMvc.perform(get("/api/marketplace/supply/" + draftSupply.getId() + "/image")
                         .header("Authorization", "Bearer " + buyerA.token()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void marketplaceFiltersActiveSupplyPaginatesAndScopesSavedListingsToBuyer() throws Exception {
+        FarmerFixture farmer = createFarmer("Marketplace Farmer", "+919860000301");
+        farmer.farmer().setDistrict("Solapur");
+        farmer.farmer().setState("Maharashtra");
+        farmerRepository.save(farmer.farmer());
+        BuyerFixture buyerA = createBuyer("Marketplace Buyer A", "+919860000302", "market-a@example.com");
+        BuyerFixture buyerB = createBuyer("Marketplace Buyer B", "+919860000303", "market-b@example.com");
+
+        Product tomato = new Product();
+        tomato.setName("Market-Tomato-" + System.nanoTime());
+        tomato.setCategory("Vegetables");
+        tomato.setBaseUnit(QuantityUnit.KG);
+        tomato.setActive(true);
+        tomato = productRepository.save(tomato);
+
+        SupplyListing accepted = createMarketplaceSupply(farmer.farmer(), tomato, "20.00", null);
+        accepted.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
+        supplyRepository.save(accepted);
+        SupplyListing recent = createMarketplaceSupply(farmer.farmer(), tomato, "40.00", null);
+        createMarketplaceSupply(farmer.farmer(), tomato, "10.00", LocalDate.now().minusDays(1));
+
+        mockMvc.perform(get("/api/buyer/marketplace/supplies")
+                        .header("Authorization", "Bearer " + buyerA.token())
+                        .param("q", tomato.getName())
+                        .param("sort", "priceAsc")
+                        .param("page", "0")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(accepted.getId()))
+                .andExpect(jsonPath("$.content[0].approximateLocation").value("Solapur, Maharashtra"))
+                .andExpect(jsonPath("$.content[0].farmerAccountVerified").value(true));
+
+        mockMvc.perform(get("/api/buyer/marketplace/supplies")
+                        .header("Authorization", "Bearer " + buyerA.token())
+                        .param("q", tomato.getName())
+                        .param("sort", "priceAsc")
+                        .param("page", "1")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(recent.getId()));
+
+        mockMvc.perform(get("/api/buyer/marketplace/supplies")
+                        .header("Authorization", "Bearer " + buyerA.token())
+                        .param("q", tomato.getName())
+                        .param("evidenceAccepted", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].evidenceStatus").value("EVIDENCE_ACCEPTED"));
+
+        mockMvc.perform(post("/api/buyer/marketplace/saved/" + accepted.getId())
+                        .header("Authorization", "Bearer " + buyerA.token()))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/buyer/marketplace/saved")
+                        .header("Authorization", "Bearer " + buyerA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+        mockMvc.perform(get("/api/buyer/marketplace/saved")
+                        .header("Authorization", "Bearer " + buyerB.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        mockMvc.perform(delete("/api/buyer/marketplace/saved/" + accepted.getId())
+                        .header("Authorization", "Bearer " + buyerA.token()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void stage6RequirementDraftPublishingMatchingResponsesAndOwnershipAreReal() throws Exception {
+        FarmerFixture farmer = createFarmer("Stage6 Match Farmer", "+919860000401");
+        farmer.farmer().setDistrict("Nashik");
+        farmer.farmer().setState("Maharashtra");
+        farmerRepository.save(farmer.farmer());
+        BuyerFixture buyerA = createBuyer("Stage6 Buyer A", "+919860000402", "stage6-a@example.com");
+        BuyerFixture buyerB = createBuyer("Stage6 Buyer B", "+919860000403", "stage6-b@example.com");
+
+        Product tomato = new Product();
+        tomato.setName("Stage6-Tomato-" + System.nanoTime());
+        tomato.setCategory("Vegetables");
+        tomato.setBaseUnit(QuantityUnit.KG);
+        tomato.setActive(true);
+        tomato = productRepository.save(tomato);
+
+        SupplyListing supply = new SupplyListing();
+        supply.setFarmer(farmer.farmer());
+        supply.setProduct(tomato);
+        supply.setCropVariety("Hybrid");
+        supply.setQuantityAvailable(new BigDecimal("100.000"));
+        supply.setQuantityReserved(BigDecimal.ZERO);
+        supply.setUnit(QuantityUnit.KG);
+        supply.setExpectedPricePerUnit(new BigDecimal("15.00"));
+        supply.setQuality(QualityGrade.A);
+        supply.setLocation("Private farm access marker");
+        supply.setAvailableFrom(LocalDate.now().minusDays(1));
+        supply.setAvailableUntil(LocalDate.now().plusDays(20));
+        supply.setStatus(SupplyStatus.AVAILABLE);
+        supply = supplyRepository.save(supply);
+
+        MvcResult draftResult = mockMvc.perform(post("/api/buyer/requirements/drafts")
+                        .header("Authorization", "Bearer " + buyerA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requestedQuantity\":50,\"unit\":\"KG\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.overview.status").value("DRAFT"))
+                .andReturn();
+        JsonNode draftJson = objectMapper.readTree(draftResult.getResponse().getContentAsString());
+        long requirementId = draftJson.path("overview").path("id").asLong();
+
+        String fullDraft = """
+                {
+                  "productId": %d,
+                  "requestedQuantity": 50,
+                  "unit": "KG",
+                  "targetPriceMinPerUnit": 10,
+                  "targetPriceMaxPerUnit": 20,
+                  "minQuality": "A",
+                  "maxQuality": "A",
+                  "varietyPreference": "Hybrid",
+                  "qualitySpecifications": "Firm and undamaged",
+                  "moistureMaxPercent": 12,
+                  "packagingRequirements": "Food-grade bags",
+                  "qualityInspectionRequired": true,
+                  "minimumAcceptableQuantity": 10,
+                  "pricePreference": "NEGOTIABLE",
+                  "deliveryLocation": "Nashik, Maharashtra",
+                  "deliveryAddress": "Private Buyer Dock 7",
+                  "deliveryFrom": "%s",
+                  "requiredBy": "%s",
+                  "deliveryOrPickupMode": "DELIVERY",
+                  "deliveryInstructions": "Call on arrival",
+                  "expiresAt": "%s",
+                  "buyerNotes": "Internal procurement note"
+                }
+                """.formatted(
+                tomato.getId(),
+                LocalDate.now().plusDays(2),
+                LocalDate.now().plusDays(7),
+                LocalDate.now().plusDays(6)
+        );
+
+        mockMvc.perform(put("/api/buyer/requirements/" + requirementId + "/stage6")
+                        .header("Authorization", "Bearer " + buyerA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(fullDraft))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deliveryAddress").value("Private Buyer Dock 7"))
+                .andExpect(jsonPath("$.overview.status").value("DRAFT"));
+
+        mockMvc.perform(patch("/api/buyer/requirements/" + requirementId + "/publish")
+                        .header("Authorization", "Bearer " + buyerA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.overview.status").value("OPEN"));
+
+        mockMvc.perform(get("/api/buyer/requirements/" + requirementId + "/matches")
+                        .header("Authorization", "Bearer " + buyerA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].supplierName").value("Stage6 Match Farmer"))
+                .andExpect(jsonPath("$[0].approximateLocation").value("Nashik, Maharashtra"))
+                .andExpect(content().string(containsString("no route distance")))
+                .andExpect(content().string(not(containsString("Private farm access marker"))));
+
+        mockMvc.perform(get("/api/buyer/requirements/search")
+                        .header("Authorization", "Bearer " + buyerA.token())
+                        .param("q", tomato.getName())
+                        .param("status", "ACTIVE")
+                        .param("page", "0")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(requirementId));
+
+        mockMvc.perform(get("/api/buyer/requirements/" + requirementId + "/stage6")
+                        .header("Authorization", "Bearer " + buyerB.token()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/farmer/marketplace/inquiries")
+                        .header("Authorization", "Bearer " + farmer.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "buyerId": %d,
+                                  "requirementId": %d,
+                                  "supplyListingId": %d,
+                                  "proposedQuantity": 25,
+                                  "unit": "KG",
+                                  "proposedPricePerUnit": 15,
+                                  "message": "I can supply the listed hybrid tomatoes."
+                                }
+                                """.formatted(buyerA.buyer().getId(), requirementId, supply.getId())))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/buyer/interactions/inquiries")
+                        .header("Authorization", "Bearer " + buyerA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].requirementId").value(requirementId))
+                .andExpect(jsonPath("$[0].supplySnapshot.approximateLocation").value("Nashik, Maharashtra"))
+                .andExpect(content().string(not(containsString("Private farm access marker"))));
+
+        mockMvc.perform(get("/api/buyer/requirements/" + requirementId + "/stage6")
+                        .header("Authorization", "Bearer " + buyerA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.overview.responsesReceived").value(1));
+
+        mockMvc.perform(get("/api/buyer/requirements/performance")
+                        .header("Authorization", "Bearer " + buyerA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalRequirements").value(1))
+                .andExpect(jsonPath("$.responsesReceived").value(1))
+                .andExpect(jsonPath("$.requirementsWithSuitableMatches").value(1));
+
+        mockMvc.perform(patch("/api/buyer/requirements/" + requirementId + "/status")
+                        .header("Authorization", "Bearer " + buyerA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"PAUSE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.overview.status").value("PAUSED"));
+
+        mockMvc.perform(patch("/api/buyer/requirements/" + requirementId + "/status")
+                        .header("Authorization", "Bearer " + buyerA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"REOPEN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.overview.status").value("OPEN"));
+    }
+
+    private SupplyListing createMarketplaceSupply(
+            Farmer farmer,
+            Product product,
+            String price,
+            LocalDate availableUntil
+    ) {
+        SupplyListing supply = new SupplyListing();
+        supply.setFarmer(farmer);
+        supply.setProduct(product);
+        supply.setCropVariety("Hybrid");
+        supply.setQuantityAvailable(new BigDecimal("100.000"));
+        supply.setQuantityReserved(BigDecimal.ZERO);
+        supply.setUnit(QuantityUnit.KG);
+        supply.setExpectedPricePerUnit(new BigDecimal(price));
+        supply.setQuality(QualityGrade.A);
+        supply.setAvailableFrom(LocalDate.now().minusDays(1));
+        supply.setAvailableUntil(availableUntil);
+        supply.setStatus(SupplyStatus.AVAILABLE);
+        return supplyRepository.save(supply);
     }
 
     private FarmerFixture createFarmer(String name, String mobile) {

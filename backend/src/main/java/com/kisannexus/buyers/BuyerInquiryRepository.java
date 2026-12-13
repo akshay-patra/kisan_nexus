@@ -37,6 +37,25 @@ public interface BuyerInquiryRepository extends JpaRepository<BuyerInquiry, Long
         """)
     List<BuyerInquiry> findByBuyerIdWithDetails(@Param("buyerId") Long buyerId);
 
+    @Query("""
+        SELECT i
+        FROM BuyerInquiry i
+        JOIN FETCH i.buyer b
+        JOIN FETCH i.farmer f
+        JOIN FETCH f.roleAccount fra
+        JOIN FETCH fra.user fu
+        JOIN FETCH i.supplyListing s
+        JOIN FETCH s.product p
+        JOIN FETCH i.requirement r
+        WHERE i.buyer.id = :buyerId
+          AND i.requirement.id = :requirementId
+        ORDER BY i.createdAt DESC
+        """)
+    List<BuyerInquiry> findByBuyerIdAndRequirementIdWithDetails(
+            @Param("buyerId") Long buyerId,
+            @Param("requirementId") Long requirementId
+    );
+
     Optional<BuyerInquiry> findByIdAndFarmerId(Long id, Long farmerId);
 
     Optional<BuyerInquiry> findByIdAndBuyerId(Long id, Long buyerId);
@@ -52,6 +71,12 @@ public interface BuyerInquiryRepository extends JpaRepository<BuyerInquiry, Long
             Long farmerId,
             Long buyerId,
             Long supplyListingId,
+            Long requirementId,
+            Collection<InquiryStatus> statuses
+    );
+
+    boolean existsByBuyerIdAndRequirementIdAndStatusIn(
+            Long buyerId,
             Long requirementId,
             Collection<InquiryStatus> statuses
     );

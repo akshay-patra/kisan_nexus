@@ -101,6 +101,8 @@ export function getOrderStatusLabel(t: Translator, status: OrderStatus): string 
       return t("farmer.stage7.orderStatus.PENDING");
     case "CONFIRMED":
       return t("farmer.stage7.orderStatus.CONFIRMED");
+    case "AGGREGATING":
+      return t("farmer.stage7.orderStatus.AGGREGATING");
     case "PREPARING":
       return t("farmer.stage7.orderStatus.PREPARING");
     case "READY_FOR_PICKUP":
@@ -145,6 +147,16 @@ export function getShipmentEventLabel(t: Translator, eventType: ShipmentEventTyp
       return t("farmer.stage7.shipmentEvent.CREATED");
     case "PICKUP_SCHEDULED":
       return t("farmer.stage7.shipmentEvent.PICKUP_SCHEDULED");
+    case "PICKUP_REQUESTED":
+      return t("farmer.stage7.shipmentEvent.PICKUP_REQUESTED");
+    case "PICKUP_RESCHEDULE_REQUESTED":
+      return t("farmer.stage7.shipmentEvent.PICKUP_RESCHEDULE_REQUESTED");
+    case "PICKUP_CONFIRMED":
+      return t("farmer.stage7.shipmentEvent.PICKUP_CONFIRMED");
+    case "PICKUP_RESCHEDULED":
+      return t("farmer.stage7.shipmentEvent.PICKUP_RESCHEDULED");
+    case "PICKUP_CANCELLED":
+      return t("farmer.stage7.shipmentEvent.PICKUP_CANCELLED");
     case "PICKUP_STARTED":
       return t("farmer.stage7.shipmentEvent.PICKUP_STARTED");
     case "PICKED_UP":

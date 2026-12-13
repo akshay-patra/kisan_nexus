@@ -32,13 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HexFormat;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,8 +51,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class FarmerStage8FinanceIntegrationTest {
 
-    private static final String WEBHOOK_SECRET = "test_webhook_secret_456";
-
     @Autowired private WebApplicationContext context;
     @Autowired private UserRepository userRepository;
     @Autowired private RoleAccountRepository roleAccountRepository;
@@ -66,6 +60,8 @@ class FarmerStage8FinanceIntegrationTest {
     @Autowired private SupplyRepository supplyRepository;
     @Autowired private OrderRepository orderRepository;
     @Autowired private OrderItemRepository orderItemRepository;
+    @Autowired private PaymentRepository paymentRepository;
+    @Autowired private FinancialTransactionRepository transactionRepository;
     @Autowired private JwtService jwtService;
     @Autowired private AuthorityResolver authorityResolver;
     @Autowired private ObjectMapper objectMapper;
@@ -185,21 +181,49 @@ class FarmerStage8FinanceIntegrationTest {
                         .header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isForbidden());
 
-        // 3. Buyer initiates payment (idempotent)
+        // 3. Fake gateway credentials do not enable payment collection.
         String initBody = """
                 {"orderId":%d,"paymentMethod":"UPI","idempotencyKey":"idem-pay-s8-1"}
                 """.formatted(order.getId());
-        MvcResult initRes = mockMvc.perform(post("/api/buyer/finance/payments/initiate")
+        mockMvc.perform(post("/api/buyer/finance/payments/initiate")
                         .header("Authorization", "Bearer " + buyerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(initBody))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.paymentAmount").value(20000.00))
-                .andReturn();
-        String payRef = objectMapper.readTree(initRes.getResponse().getContentAsString()).get("paymentReference").asString();
-        Long paymentId = objectMapper.readTree(initRes.getResponse().getContentAsString()).get("id").asLong();
+                .andExpect(status().isServiceUnavailable());
+        mockMvc.perform(get("/api/buyer/finance/payments")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
 
-        // 4. Invalid webhook signature rejected (403)
+        Payment payment = new Payment();
+        payment.setPaymentReference("PAY-S8-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        payment.setOrder(order);
+        payment.setBuyer(buyer);
+        payment.setFarmer(farmer);
+        payment.setGrossOrderAmount(new BigDecimal("20000.00"));
+        payment.setPaymentAmount(new BigDecimal("20000.00"));
+        payment.setCurrency("INR");
+        payment.setGatewayProvider("TEST_FIXTURE");
+        payment.setStatus(PaymentStatus.SUCCESSFUL);
+        payment.setVerifiedAt(Instant.now());
+        payment = paymentRepository.save(payment);
+        String payRef = payment.getPaymentReference();
+        Long paymentId = payment.getId();
+
+        FinancialTransaction transaction = new FinancialTransaction();
+        transaction.setTransactionReference("TX-S8-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        transaction.setOrder(order);
+        transaction.setPayment(payment);
+        transaction.setFarmer(farmer);
+        transaction.setBuyer(buyer);
+        transaction.setCategory(FinancialTransactionCategory.BUYER_PAYMENT);
+        transaction.setDirection(EntryDirection.CREDIT);
+        transaction.setAmount(new BigDecimal("20000.00"));
+        transaction.setCurrency("INR");
+        transaction.setDescription("Verified payment fixture");
+        transactionRepository.save(transaction);
+
+        // 4. Generic HMAC credentials do not enable provider-specific webhook verification.
         String webhookPayload = """
                 {"provider":"RAZORPAY_TEST","eventId":"evt-s8-1","eventType":"payment.captured","paymentReference":"%s","gatewayPaymentRef":"gw_123","status":"SUCCESSFUL"}
                 """.formatted(payRef);
@@ -207,29 +231,23 @@ class FarmerStage8FinanceIntegrationTest {
                         .header("X-Payment-Signature", "invalid-sig")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(webhookPayload))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isServiceUnavailable());
 
-        // 5. Valid signed webhook marks payment SUCCESSFUL & posts ledger
-        String sig = hmacSha256(webhookPayload, WEBHOOK_SECRET);
-        mockMvc.perform(post("/api/webhooks/payments")
-                        .header("X-Payment-Signature", sig)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(webhookPayload))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("SUCCESSFUL"));
-
-        // Replay same webhook -> idempotent, still 1 ledger entry
-        mockMvc.perform(post("/api/webhooks/payments")
-                        .header("X-Payment-Signature", sig)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(webhookPayload))
-                .andExpect(status().isOk());
-
-        // 6. Earnings overview reflects real payment received
+        // 6. Farmer earnings are derived from the verified payment record.
         mockMvc.perform(get("/api/farmer/finance/earnings")
                         .header("Authorization", "Bearer " + farmerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentsReceived").value(20000.00));
+
+        mockMvc.perform(get("/api/buyer/finance/transactions")
+                        .header("Authorization", "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].counterpartyName").value("Stage8 Farmer"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        mockMvc.perform(get("/api/buyer/finance/transactions")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isForbidden());
 
         // 7. Admin updates fee config to 2% fee, 0% tax
         mockMvc.perform(put("/api/admin/finance/fee-config")
@@ -263,15 +281,14 @@ class FarmerStage8FinanceIntegrationTest {
                                 """.formatted(order.getId())))
                 .andExpect(status().isForbidden());
 
-        // Admin marks settlement completed
+        // A settlement cannot be marked paid without a verified payout integration.
         mockMvc.perform(patch("/api/admin/finance/settlements/" + settlementId)
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"status":"COMPLETED","payoutReference":"UTR-S8-999"}
                                 """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("COMPLETED"));
+                .andExpect(status().isServiceUnavailable());
 
         // 9. Partial refund & over-limit rejection
         MvcResult refRes = mockMvc.perform(post("/api/buyer/finance/refunds")
@@ -302,15 +319,19 @@ class FarmerStage8FinanceIntegrationTest {
                                 """))
                 .andExpect(status().isForbidden());
 
-        // Admin completes refund
+        // A refund cannot be marked complete without verified provider processing.
         mockMvc.perform(patch("/api/admin/finance/refunds/" + refundId)
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"status":"COMPLETED","providerRefundRef":"rfnd_s8_1","resolutionNote":"Approved shortage"}
                                 """))
+                .andExpect(status().isServiceUnavailable());
+
+        mockMvc.perform(get("/api/buyer/finance/refunds")
+                        .header("Authorization", "Bearer " + buyerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("COMPLETED"));
+                .andExpect(jsonPath("$[0].status").value("REQUESTED"));
 
         // 10. CSV Export works and returns header + rows
         MvcResult csvRes = mockMvc.perform(get("/api/farmer/finance/transactions/export")
@@ -343,9 +364,4 @@ class FarmerStage8FinanceIntegrationTest {
         return roleAccountRepository.save(ra);
     }
 
-    private static String hmacSha256(String data, String secret) throws Exception {
-        Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-        return HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
-    }
 }

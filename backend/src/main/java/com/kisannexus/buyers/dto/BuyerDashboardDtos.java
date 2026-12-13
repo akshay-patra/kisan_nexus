@@ -161,6 +161,7 @@ public final class BuyerDashboardDtos {
     public record BuyerFinancialSummaryDto(
             BigDecimal totalProcurementValue,
             BigDecimal amountPaid,
+            BigDecimal amountRefunded,
             BigDecimal pendingPaymentAmount,
             int completedTransactionsCount,
             int pendingTransactionsCount,

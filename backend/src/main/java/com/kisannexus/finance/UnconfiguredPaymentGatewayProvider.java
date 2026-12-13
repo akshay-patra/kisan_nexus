@@ -10,8 +10,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 
 /**
- * Safe default gateway adapter when live provider credentials are not configured.
- * Supports HMAC-SHA256 webhook signature verification whenever APP_PAYMENT_WEBHOOK_SECRET is set.
+ * Safe placeholder when credentials exist but no provider-specific integration is installed.
  */
 @Component
 public class UnconfiguredPaymentGatewayProvider implements PaymentGatewayProvider {
@@ -43,9 +42,11 @@ public class UnconfiguredPaymentGatewayProvider implements PaymentGatewayProvide
     @Override
     public String configurationMessage() {
         if (isConfigured()) {
-            return "Live payment gateway configured (" + provider + ").";
+            return "Credentials were found for " + provider
+                    + ", but no provider checkout, webhook-verification, refund, or payout adapter is integrated.";
         }
-        return "Live payment gateway credentials are not configured. Set APP_PAYMENT_PROVIDER, APP_PAYMENT_API_KEY, and APP_PAYMENT_WEBHOOK_SECRET to enable live payment capture and payouts.";
+        return "Payment processing is unavailable because no payment gateway adapter is integrated. "
+                + "Adding credentials alone will not enable payments.";
     }
 
     @Override

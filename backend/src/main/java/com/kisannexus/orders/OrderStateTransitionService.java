@@ -8,6 +8,7 @@ import com.kisannexus.common.enums.OrderStatus;
 import com.kisannexus.common.enums.UserRole;
 import com.kisannexus.notifications.Notification;
 import com.kisannexus.notifications.NotificationRepository;
+import com.kisannexus.supply.SupplyReservationService;
 import com.kisannexus.users.User;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -32,6 +33,7 @@ public class OrderStateTransitionService {
             OrderStatus.IN_TRANSIT,
             OrderStatus.DELIVERED,
             OrderStatus.CANCELLATION_REQUESTED,
+            OrderStatus.CANCELLED,
             OrderStatus.DELIVERY_FAILED,
             OrderStatus.DISPUTED,
             OrderStatus.ON_HOLD
@@ -48,17 +50,20 @@ public class OrderStateTransitionService {
     private final OrderStatusHistoryRepository historyRepository;
     private final NotificationRepository notificationRepository;
     private final AuditLogRepository auditLogRepository;
+    private final SupplyReservationService supplyReservationService;
 
     public OrderStateTransitionService(
             OrderRepository orderRepository,
             OrderStatusHistoryRepository historyRepository,
             NotificationRepository notificationRepository,
-            AuditLogRepository auditLogRepository
+            AuditLogRepository auditLogRepository,
+            SupplyReservationService supplyReservationService
     ) {
         this.orderRepository = orderRepository;
         this.historyRepository = historyRepository;
         this.notificationRepository = notificationRepository;
         this.auditLogRepository = auditLogRepository;
+        this.supplyReservationService = supplyReservationService;
     }
 
     private static Map<OrderStatus, Set<OrderStatus>> buildTransitions() {
@@ -102,6 +107,18 @@ public class OrderStateTransitionService {
         }
         if (actorRole == UserRole.BUYER && !BUYER_TARGETS.contains(nextStatus)) {
             throw new AccessDeniedException("Buyers cannot transition order status to " + nextStatus);
+        }
+
+        if (nextStatus == OrderStatus.CANCELLED) {
+            for (OrderItem item : order.getItems()) {
+                if (item.getSupplyListing() != null) {
+                    supplyReservationService.releaseSupply(
+                            item.getSupplyListing().getId(),
+                            item.getQuantity(),
+                            item.getUnit()
+                    );
+                }
+            }
         }
 
         Instant now = Instant.now();

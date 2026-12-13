@@ -258,11 +258,12 @@ public class RequirementService {
     }
 
     private BuyerRequirementResponse toResponse(BuyerRequirement r) {
+        Product product = r.getProduct();
         return new BuyerRequirementResponse(
                 r.getId(),
                 r.getBuyer().getId(),
-                r.getProduct().getId(),
-                r.getProduct().getName(),
+                product != null ? product.getId() : null,
+                product != null ? product.getName() : null,
                 r.getRequestedQuantity(),
                 r.getUnit(),
                 r.getTargetPricePerUnit(),
