@@ -232,7 +232,6 @@ export function uploadBuyerDocument(payload: {
   return apiClient.request<BuyerDocumentDto>("/api/buyer/stage4/documents", {
     method: "POST",
     body: form,
-    retryAfterRefresh: true,
   });
 }
 
@@ -301,7 +300,6 @@ export function createBuyerAddress(payload: {
   return apiClient.request<BuyerDeliveryAddressDto>("/api/buyer/stage4/addresses", {
     method: "POST",
     body: payload,
-    retryAfterRefresh: true,
   });
 }
 
@@ -427,7 +425,6 @@ export function requestBuyerDeactivation(reason: string): Promise<DeactivationRe
     {
       method: "POST",
       body: { reason },
-      retryAfterRefresh: true,
     }
   );
 }

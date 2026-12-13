@@ -4,6 +4,7 @@ import com.kisannexus.audit.AuditLog;
 import com.kisannexus.audit.AuditLogRepository;
 import com.kisannexus.authentication.RefreshToken;
 import com.kisannexus.authentication.RefreshTokenRepository;
+import com.kisannexus.authentication.RefreshTokenService;
 import com.kisannexus.authorization.DomainIdentityResolver;
 import com.kisannexus.buyers.Buyer;
 import com.kisannexus.buyers.BuyerRepository;
@@ -17,6 +18,7 @@ import com.kisannexus.finance.FinancialDisputeRepository;
 import com.kisannexus.notifications.Notification;
 import com.kisannexus.notifications.NotificationRepository;
 import com.kisannexus.orders.Order;
+import com.kisannexus.orders.OrderGuard;
 import com.kisannexus.orders.OrderIssue;
 import com.kisannexus.orders.OrderIssueRepository;
 import com.kisannexus.orders.OrderRepository;
@@ -26,6 +28,7 @@ import com.kisannexus.supply.SupplyListing;
 import com.kisannexus.supply.SupplyRepository;
 import com.kisannexus.users.User;
 import com.kisannexus.users.UserRepository;
+
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -54,9 +57,11 @@ public class CommunicationAndAccountService {
     private final OrderIssueRepository orderIssueRepository;
     private final FinancialDisputeRepository financialDisputeRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final RefreshTokenService refreshTokenService;
     private final FarmerRepository farmerRepository;
     private final BuyerRepository buyerRepository;
     private final OrderRepository orderRepository;
+    private final OrderGuard orderGuard;
     private final SupplyRepository supplyRepository;
     private final UserRepository userRepository;
     private final AuditLogRepository auditLogRepository;
@@ -78,9 +83,11 @@ public class CommunicationAndAccountService {
             OrderIssueRepository orderIssueRepository,
             FinancialDisputeRepository financialDisputeRepository,
             RefreshTokenRepository refreshTokenRepository,
+            RefreshTokenService refreshTokenService,
             FarmerRepository farmerRepository,
             BuyerRepository buyerRepository,
             OrderRepository orderRepository,
+            OrderGuard orderGuard,
             SupplyRepository supplyRepository,
             UserRepository userRepository,
             AuditLogRepository auditLogRepository,
@@ -101,9 +108,11 @@ public class CommunicationAndAccountService {
         this.orderIssueRepository = orderIssueRepository;
         this.financialDisputeRepository = financialDisputeRepository;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.refreshTokenService = refreshTokenService;
         this.farmerRepository = farmerRepository;
         this.buyerRepository = buyerRepository;
         this.orderRepository = orderRepository;
+        this.orderGuard = orderGuard;
         this.supplyRepository = supplyRepository;
         this.userRepository = userRepository;
         this.auditLogRepository = auditLogRepository;
@@ -214,32 +223,100 @@ public class CommunicationAndAccountService {
             farmer = identityResolver.requireActiveFarmer(principal);
             buyer = buyerRepository.findById(req.counterpartyId())
                     .orElseThrow(() -> new IllegalArgumentException("Buyer not found"));
-        } else {
+        } else if ("BUYER".equals(principal.activeRole())) {
             buyer = identityResolver.requireActiveBuyer(principal);
             farmer = farmerRepository.findById(req.counterpartyId())
                     .orElseThrow(() -> new IllegalArgumentException("Farmer not found"));
+        } else {
+            throw new AccessDeniedException("Only active farmers or buyers can start conversations");
+        }
+
+        if (farmer.getRoleAccount().getRoleStatus() != RoleStatus.ACTIVE
+                || farmer.getRoleAccount().getUser().getIdentityStatus() != IdentityStatus.ACTIVE) {
+            throw new AccessDeniedException("Counterparty farmer account is not active");
+        }
+        if (buyer.getRoleAccount().getRoleStatus() != RoleStatus.ACTIVE
+                || buyer.getRoleAccount().getUser().getIdentityStatus() != IdentityStatus.ACTIVE) {
+            throw new AccessDeniedException("Counterparty buyer account is not active");
+        }
+
+        if ("BUYER".equals(principal.activeRole())) {
+            boolean allowMessages = userPrefRepository.findByUserId(farmer.getRoleAccount().getUser().getId())
+                    .map(pref -> pref.isAllowBuyerMessages())
+                    .orElse(true);
+            if (!allowMessages) {
+                throw new AccessDeniedException("Farmer does not accept buyer messages");
+            }
         }
 
         final Farmer fRef = farmer;
         final Buyer bRef = buyer;
-        Conversation conv = conversationRepository.findByFarmerIdAndBuyerId(fRef.getId(), bRef.getId())
-                .orElseGet(() -> {
-                    Conversation c = new Conversation();
-                    c.setConversationReference("MSG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-                    c.setFarmer(fRef);
-                    c.setBuyer(bRef);
-                    c.setSubject(trimToNull(req.subject()));
-                    if (req.supplyListingId() != null) {
-                        SupplyListing s = supplyRepository.findById(req.supplyListingId()).orElse(null);
-                        c.setSupplyListing(s);
-                    }
-                    if (req.orderId() != null) {
-                        Order o = orderRepository.findById(req.orderId()).orElse(null);
-                        c.setOrder(o);
-                    }
-                    c.setStatus(ConversationStatus.ACTIVE);
-                    return conversationRepository.save(c);
-                });
+
+        SupplyListing validatedSupply = null;
+        if (req.supplyListingId() != null) {
+            validatedSupply = supplyRepository.findById(req.supplyListingId())
+                    .orElseThrow(() -> new IllegalArgumentException("Supply listing not found"));
+            if (!Objects.equals(validatedSupply.getFarmer().getId(), fRef.getId())) {
+                throw new AccessDeniedException("Supply listing does not belong to the conversation farmer");
+            }
+        }
+
+        Order validatedOrder = null;
+        if (req.orderId() != null) {
+            validatedOrder = orderRepository.findById(req.orderId())
+                    .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+            if (validatedOrder.getBuyer() == null || !Objects.equals(validatedOrder.getBuyer().getId(), bRef.getId())) {
+                throw new AccessDeniedException("Order does not belong to the conversation buyer");
+            }
+            boolean orderBelongsToFarmer = validatedOrder.getItems().stream()
+                    .anyMatch(item -> item.getSupplyListing() != null
+                            && Objects.equals(item.getSupplyListing().getFarmer().getId(), fRef.getId()));
+            if (!orderBelongsToFarmer) {
+                throw new AccessDeniedException("Order does not involve the conversation farmer");
+            }
+            if (validatedSupply != null) {
+                final Long supplyId = validatedSupply.getId();
+                boolean supplyInOrder = validatedOrder.getItems().stream()
+                        .anyMatch(item -> item.getSupplyListing() != null
+                                && Objects.equals(item.getSupplyListing().getId(), supplyId));
+                if (!supplyInOrder) {
+                    throw new IllegalArgumentException("Supply listing does not belong to the specified order");
+                }
+            }
+        }
+
+        final SupplyListing supplyToAttach = validatedSupply;
+        final Order orderToAttach = validatedOrder;
+        Optional<Conversation> existingConv = conversationRepository.findByFarmerIdAndBuyerId(fRef.getId(), bRef.getId());
+        Conversation conv;
+        if (existingConv.isPresent()) {
+            conv = existingConv.get();
+            if (conv.getStatus() == ConversationStatus.BLOCKED) {
+                throw new IllegalStateException("This conversation is blocked");
+            }
+            boolean changed = false;
+            if (supplyToAttach != null && conv.getSupplyListing() == null) {
+                conv.setSupplyListing(supplyToAttach);
+                changed = true;
+            }
+            if (orderToAttach != null && conv.getOrder() == null) {
+                conv.setOrder(orderToAttach);
+                changed = true;
+            }
+            if (changed) {
+                conv = conversationRepository.save(conv);
+            }
+        } else {
+            Conversation c = new Conversation();
+            c.setConversationReference("MSG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+            c.setFarmer(fRef);
+            c.setBuyer(bRef);
+            c.setSubject(trimToNull(req.subject()));
+            c.setSupplyListing(supplyToAttach);
+            c.setOrder(orderToAttach);
+            c.setStatus(ConversationStatus.ACTIVE);
+            conv = conversationRepository.save(c);
+        }
         return toConversationDto(conv, principal.userId(), true);
     }
 
@@ -270,6 +347,14 @@ public class CommunicationAndAccountService {
         if (c.getStatus() == ConversationStatus.BLOCKED) {
             throw new IllegalStateException("This conversation is blocked");
         }
+        if ("BUYER".equals(principal.activeRole())) {
+            boolean allowMessages = userPrefRepository.findByUserId(c.getFarmer().getRoleAccount().getUser().getId())
+                    .map(pref -> pref.isAllowBuyerMessages())
+                    .orElse(true);
+            if (!allowMessages) {
+                throw new AccessDeniedException("Farmer does not accept buyer messages");
+            }
+        }
         if (req.idempotencyKey() != null && !req.idempotencyKey().isBlank()) {
             Optional<ConversationMessage> existing = messageRepository.findByIdempotencyKey(req.idempotencyKey().trim());
             if (existing.isPresent()) {
@@ -284,9 +369,9 @@ public class CommunicationAndAccountService {
         m.setIdempotencyKey(trimToNull(req.idempotencyKey()));
         m.setBody(req.body().trim());
         if (attachment != null && !attachment.isEmpty()) {
-            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedImage(attachment, "chat-attachments");
+            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedDocument(attachment, "chat-attachments");
             m.setAttachmentStorageKey(stored.storageKey());
-            m.setAttachmentName(attachment.getOriginalFilename());
+            m.setAttachmentName(stored.originalFileName());
             m.setAttachmentContentType(stored.contentType());
         }
         m = messageRepository.save(m);
@@ -399,7 +484,12 @@ public class CommunicationAndAccountService {
         t.setCategory(req.category().trim());
         t.setRelatedModule(trimToNull(req.relatedModule()));
         if (req.relatedOrderId() != null) {
-            t.setRelatedOrder(orderRepository.findById(req.relatedOrderId()).orElse(null));
+            Order relatedOrder = orderRepository.findById(req.relatedOrderId())
+                    .orElseThrow(() -> new IllegalArgumentException("Related order not found"));
+            if (!orderGuard.canAccess(relatedOrder.getId(), principal)) {
+                throw new AccessDeniedException("Not authorized to link this order to a support ticket");
+            }
+            t.setRelatedOrder(relatedOrder);
         }
         t.setSubject(req.subject().trim());
         t.setDescription(req.description().trim());
@@ -416,6 +506,17 @@ public class CommunicationAndAccountService {
     @Transactional
     @PreAuthorize("isAuthenticated()")
     public SupportTicketDto replyToTicket(AuthenticatedPrincipal principal, Long ticketId, ReplyTicketRequest req) {
+        return replyToTicket(principal, ticketId, req, null);
+    }
+
+    @Transactional
+    @PreAuthorize("isAuthenticated()")
+    public SupportTicketDto replyToTicket(
+            AuthenticatedPrincipal principal,
+            Long ticketId,
+            ReplyTicketRequest req,
+            MultipartFile attachment
+    ) {
         SupportTicket t = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new IllegalArgumentException("Support ticket not found"));
         if (!Objects.equals(t.getUser().getId(), principal.userId()) && !"ADMIN".equals(principal.activeRole())) {
@@ -427,6 +528,11 @@ public class CommunicationAndAccountService {
         m.setSenderUser(sender);
         m.setSenderRole(principal.activeRole());
         m.setMessage(req.message().trim());
+        if (attachment != null && !attachment.isEmpty()) {
+            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedDocument(attachment, "ticket-attachments");
+            m.setAttachmentStorageKey(stored.storageKey());
+            m.setAttachmentName(stored.originalFileName());
+        }
         ticketMessageRepository.save(m);
 
         if ("FARMER".equals(principal.activeRole()) && (t.getStatus() == SupportTicketStatus.RESOLVED || t.getStatus() == SupportTicketStatus.WAITING_FOR_FARMER)) {
@@ -434,6 +540,56 @@ public class CommunicationAndAccountService {
         }
         ticketRepository.save(t);
         return toTicketDto(t);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('FARMER','BUYER','ADMIN')")
+    public StoredAttachmentPayload loadMessageAttachment(AuthenticatedPrincipal principal, Long messageId) {
+        ConversationMessage m = messageRepository.findById(messageId)
+                .orElseThrow(() -> new NoSuchElementException("Message not found"));
+        requireParticipantConversation(principal, m.getConversation().getId());
+        if (m.getAttachmentStorageKey() == null) {
+            throw new NoSuchElementException("Message attachment not found");
+        }
+        byte[] bytes = storageService.loadFileBytes(m.getAttachmentStorageKey());
+        String contentType = m.getAttachmentContentType() != null
+                ? m.getAttachmentContentType()
+                : inferContentTypeFromKey(m.getAttachmentStorageKey());
+        String filename = trimToNull(m.getAttachmentName()) != null
+                ? m.getAttachmentName().trim()
+                : "message-attachment-" + m.getId();
+        return new StoredAttachmentPayload(bytes, contentType, filename);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("isAuthenticated()")
+    public StoredAttachmentPayload loadTicketAttachment(AuthenticatedPrincipal principal, Long messageId) {
+        SupportTicketMessage m = ticketMessageRepository.findById(messageId)
+                .orElseThrow(() -> new NoSuchElementException("Ticket message not found"));
+        if (!Objects.equals(m.getTicket().getUser().getId(), principal.userId())
+                && !"ADMIN".equals(principal.activeRole())) {
+            throw new AccessDeniedException("Not authorized to access this ticket attachment");
+        }
+        if (m.getAttachmentStorageKey() == null) {
+            throw new NoSuchElementException("Ticket attachment not found");
+        }
+        byte[] bytes = storageService.loadFileBytes(m.getAttachmentStorageKey());
+        String contentType = inferContentTypeFromKey(m.getAttachmentStorageKey());
+        String filename = trimToNull(m.getAttachmentName()) != null
+                ? m.getAttachmentName().trim()
+                : "ticket-attachment-" + m.getId();
+        return new StoredAttachmentPayload(bytes, contentType, filename);
+    }
+
+    public record StoredAttachmentPayload(byte[] bytes, String contentType, String fileName) {}
+
+    private static String inferContentTypeFromKey(String storageKey) {
+        String lower = storageKey == null ? "" : storageKey.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".pdf")) return "application/pdf";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        return "application/octet-stream";
     }
 
     @Transactional
@@ -605,7 +761,12 @@ public class CommunicationAndAccountService {
         passwordPolicyValidator.validate(req.newPassword());
         user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
         user.setTokenVersion((user.getTokenVersion() != null ? user.getTokenVersion() : 0L) + 1L);
-        userRepository.save(user);
+        user = userRepository.saveAndFlush(user);
+        refreshTokenService.revokeAllUserSessions(
+                user.getId(),
+                RefreshTokenService.REASON_PASSWORD_RESET
+        );
+        user = userRepository.findById(principal.userId()).orElseThrow();
         notifyUser(user, "PASSWORD_CHANGED", "SECURITY",
                 "Password changed", "Your account password was updated.", "/farmer/security");
         recordAudit(user, "PASSWORD_CHANGED", "USER", user.getId());

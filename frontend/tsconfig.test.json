@@ -14,6 +14,7 @@
     "src/lib/auth/authApi.ts",
     "src/lib/auth/authRoutes.ts",
     "src/lib/auth/tokenStore.ts",
+    "src/lib/quantityUnits.ts",
     "src/types/**/*.ts"
   ]
 }

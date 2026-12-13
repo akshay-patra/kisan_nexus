@@ -7,12 +7,15 @@ import com.kisannexus.common.enums.OrderStatus;
 import com.kisannexus.common.enums.QuantityUnit;
 import com.kisannexus.common.enums.RequirementStatus;
 import com.kisannexus.common.enums.RoleStatus;
+import com.kisannexus.common.enums.SettlementStatus;
+import com.kisannexus.common.enums.SupplyEvidenceStatus;
 import com.kisannexus.common.enums.SupplyStatus;
 import com.kisannexus.common.enums.UserRole;
 import com.kisannexus.common.enums.VerificationStatus;
 import com.kisannexus.common.util.UnitConverter;
 import com.kisannexus.farmers.dto.FarmerIntelligenceResponse;
 import com.kisannexus.farmers.dto.FarmerPortalOverviewResponse;
+import com.kisannexus.finance.SettlementRepository;
 import com.kisannexus.forecasting.DemandForecast;
 import com.kisannexus.forecasting.DemandForecastRepository;
 import com.kisannexus.matching.Match;
@@ -60,14 +63,36 @@ public class FarmerPortalService {
     private static final Set<OrderStatus> RECEIVABLE_ORDER_STATUSES = EnumSet.of(
             OrderStatus.CONFIRMED,
             OrderStatus.AGGREGATING,
-            OrderStatus.DISPATCHED
+            OrderStatus.DISPATCHED,
+            OrderStatus.PREPARING,
+            OrderStatus.READY_FOR_PICKUP,
+            OrderStatus.PICKUP_SCHEDULED,
+            OrderStatus.PICKED_UP,
+            OrderStatus.IN_TRANSIT,
+            OrderStatus.CANCELLATION_REQUESTED,
+            OrderStatus.DISPUTED,
+            OrderStatus.ON_HOLD
+    );
+
+    private static final Set<OrderStatus> REALIZED_ORDER_STATUSES = EnumSet.of(
+            OrderStatus.DELIVERED,
+            OrderStatus.COMPLETED
     );
 
     private static final Set<OrderStatus> CONFIRMED_VALUE_ORDER_STATUSES = EnumSet.of(
             OrderStatus.CONFIRMED,
             OrderStatus.AGGREGATING,
             OrderStatus.DISPATCHED,
-            OrderStatus.DELIVERED
+            OrderStatus.PREPARING,
+            OrderStatus.READY_FOR_PICKUP,
+            OrderStatus.PICKUP_SCHEDULED,
+            OrderStatus.PICKED_UP,
+            OrderStatus.IN_TRANSIT,
+            OrderStatus.CANCELLATION_REQUESTED,
+            OrderStatus.DISPUTED,
+            OrderStatus.ON_HOLD,
+            OrderStatus.DELIVERED,
+            OrderStatus.COMPLETED
     );
 
     private static final Set<MatchStatus> VISIBLE_MATCH_STATUSES = EnumSet.of(
@@ -86,6 +111,7 @@ public class FarmerPortalService {
     private final RequirementRepository requirementRepository;
     private final DemandForecastRepository forecastRepository;
     private final VerificationDocumentRepository verificationDocumentRepository;
+    private final SettlementRepository settlementRepository;
 
     public FarmerPortalService(
             FarmerRepository farmerRepository,
@@ -96,7 +122,8 @@ public class FarmerPortalService {
             OrderStatusHistoryRepository historyRepository,
             RequirementRepository requirementRepository,
             DemandForecastRepository forecastRepository,
-            VerificationDocumentRepository verificationDocumentRepository
+            VerificationDocumentRepository verificationDocumentRepository,
+            SettlementRepository settlementRepository
     ) {
         this.farmerRepository = farmerRepository;
         this.supplyRepository = supplyRepository;
@@ -107,6 +134,7 @@ public class FarmerPortalService {
         this.requirementRepository = requirementRepository;
         this.forecastRepository = forecastRepository;
         this.verificationDocumentRepository = verificationDocumentRepository;
+        this.settlementRepository = settlementRepository;
     }
 
     public Farmer requireAuthenticatedFarmer(Authentication authentication) {
@@ -180,9 +208,9 @@ public class FarmerPortalService {
             }
         }
 
-        int pendingVerificationCount = farmer.getVerificationStatus() == VerificationStatus.PENDING
-                ? listings.size()
-                : 0;
+        int pendingVerificationCount = (int) listings.stream()
+                .filter(this::isListingPendingVerification)
+                .count();
 
         Set<Long> allOrderIds = new LinkedHashSet<>();
         Set<Long> pendingOrderIds = new HashSet<>();
@@ -257,13 +285,19 @@ public class FarmerPortalService {
                         cancelledOrderIds.size()
                 );
 
+        BigDecimal completedSettlementsAmount = settlementRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId())
+                .stream()
+                .filter(s -> s.getStatus() == SettlementStatus.COMPLETED && s.getNetPayableAmount() != null)
+                .map(s -> s.getNetPayableAmount())
+                .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
+
         FarmerPortalOverviewResponse.EarningsOverviewSummary earningsSummary =
                 new FarmerPortalOverviewResponse.EarningsOverviewSummary(
                         realizedEarnings.setScale(2, RoundingMode.HALF_UP),
                         pendingReceivables.setScale(2, RoundingMode.HALF_UP),
                         confirmedOrderValue.setScale(2, RoundingMode.HALF_UP),
-                        BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
-                        false,
+                        completedSettlementsAmount.setScale(2, RoundingMode.HALF_UP),
+                        true,
                         "INR",
                         overviewTrend
                 );
@@ -285,7 +319,7 @@ public class FarmerPortalService {
                         s.getAvailableFrom(),
                         s.getAvailableUntil(),
                         s.getStatus(),
-                        farmer.getVerificationStatus(),
+                        mapSupplyVerificationStatus(s),
                         imageCounts.getOrDefault(s.getId(), 0),
                         isListingExpired(s, today),
                         s.getCreatedAt()
@@ -315,8 +349,12 @@ public class FarmerPortalService {
                 })
                 .toList();
 
+        Instant now = Instant.now();
         List<FarmerPortalOverviewResponse.FarmerMatchItem> matchDtos = matches.stream()
                 .filter(m -> VISIBLE_MATCH_STATUSES.contains(m.getMatchStatus()))
+                .filter(m -> m.getExpiresAt() == null || !m.getExpiresAt().isBefore(now))
+                .filter(m -> isOverviewSupplyMatchable(m.getSupplyListing(), today))
+                .filter(m -> isOverviewRequirementOpen(m.getRequirement(), today))
                 .map(m -> new FarmerPortalOverviewResponse.FarmerMatchItem(
                         m.getId(),
                         m.getSupplyListing() != null ? m.getSupplyListing().getId() : null,
@@ -387,7 +425,11 @@ public class FarmerPortalService {
             }
             acc.committedKg = acc.committedKg.add(reservedKg);
             acc.listingsCount++;
-            acc.listingPricePerKgSum = acc.listingPricePerKgSum.add(pricePerKg(s.getExpectedPricePerUnit(), s.getUnit()));
+            BigDecimal listingPriceKg = pricePerKgOrNull(s.getExpectedPricePerUnit(), s.getUnit());
+            if (listingPriceKg != null) {
+                acc.listingPricePerKgSum = acc.listingPricePerKgSum.add(listingPriceKg);
+                acc.listingPriceCount++;
+            }
             if (s.getHarvestDate() != null) {
                 acc.hasHarvestRecord = true;
             }
@@ -416,7 +458,7 @@ public class FarmerPortalService {
             if (o.getStatus() == OrderStatus.PENDING && countedPendingOrders.add(o.getId())) {
                 pendingOrdersCount++;
             }
-            if (o.getStatus() == OrderStatus.CANCELLED) {
+            if (o.getStatus() == OrderStatus.CANCELLED || o.getStatus() == OrderStatus.DELIVERY_FAILED) {
                 continue;
             }
             String cropName = oi.getProductNameSnapshot();
@@ -425,15 +467,18 @@ public class FarmerPortalService {
                     k -> new CropAccumulator(cropName, oi.getProduct().getCategory())
             );
             BigDecimal soldKg = toKg(oi.getQuantity(), oi.getUnit());
-            if (o.getStatus() == OrderStatus.DELIVERED) {
+            if (REALIZED_ORDER_STATUSES.contains(o.getStatus())) {
                 acc.soldKg = acc.soldKg.add(soldKg);
                 acc.realizedRevenue = acc.realizedRevenue.add(oi.getLineTotal());
             }
             if (CONFIRMED_VALUE_ORDER_STATUSES.contains(o.getStatus())) {
                 acc.confirmedOrderValue = acc.confirmedOrderValue.add(oi.getLineTotal());
                 acc.orderIds.add(o.getId());
-                acc.orderPricePerKgSum = acc.orderPricePerKgSum.add(pricePerKg(oi.getUnitPrice(), oi.getUnit()));
-                acc.orderPriceCount++;
+                BigDecimal orderPriceKg = pricePerKgOrNull(oi.getUnitPrice(), oi.getUnit());
+                if (orderPriceKg != null) {
+                    acc.orderPricePerKgSum = acc.orderPricePerKgSum.add(orderPriceKg);
+                    acc.orderPriceCount++;
+                }
 
                 LocalDate monthKey = o.getPlacedAt().atZone(IST).toLocalDate().withDayOfMonth(1);
                 ListingDayAccumulator lAcc = listingDayMap.computeIfAbsent(monthKey, k -> new ListingDayAccumulator());
@@ -453,8 +498,8 @@ public class FarmerPortalService {
                         c.orderIds.size(),
                         c.realizedRevenue.setScale(2, RoundingMode.HALF_UP),
                         c.confirmedOrderValue.setScale(2, RoundingMode.HALF_UP),
-                        c.listingsCount > 0
-                                ? c.listingPricePerKgSum.divide(BigDecimal.valueOf(c.listingsCount), 2, RoundingMode.HALF_UP)
+                        c.listingPriceCount > 0
+                                ? c.listingPricePerKgSum.divide(BigDecimal.valueOf(c.listingPriceCount), 2, RoundingMode.HALF_UP)
                                 : BigDecimal.ZERO,
                         c.orderPriceCount > 0
                                 ? c.orderPricePerKgSum.divide(BigDecimal.valueOf(c.orderPriceCount), 2, RoundingMode.HALF_UP)
@@ -595,7 +640,9 @@ public class FarmerPortalService {
         if (Boolean.TRUE.equals(user.getMobileVerified())) passed++;
         else missing.add("mobileVerified");
 
-        String email = roleAccount.getEmail();
+        String email = (roleAccount.getEmail() != null && !roleAccount.getEmail().isBlank())
+                ? roleAccount.getEmail()
+                : user.getEmail();
         if (email != null && !email.isBlank()) passed++;
         else missing.add("email");
 
@@ -609,7 +656,7 @@ public class FarmerPortalService {
         else missing.add("farmingType");
 
         int pct = Math.round((passed * 100.0f) / totalChecks);
-        boolean completed = Boolean.TRUE.equals(roleAccount.getProfileCompleted()) || missing.isEmpty();
+        boolean completed = missing.isEmpty();
 
         return new FarmerPortalOverviewResponse.FarmerProfileSummary(
                 farmer.getId(),
@@ -649,24 +696,59 @@ public class FarmerPortalService {
                 && ACTIVE_SUPPLY_STATUSES.contains(listing.getStatus());
     }
 
+    private boolean isOverviewSupplyMatchable(SupplyListing s, LocalDate today) {
+        if (s == null) return false;
+        if (s.getStatus() != SupplyStatus.AVAILABLE && s.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED) {
+            return false;
+        }
+        if (isListingExpired(s, today)) return false;
+        return s.getUnreservedQuantity() != null && s.getUnreservedQuantity().compareTo(BigDecimal.ZERO) > 0;
+    }
+
+    private boolean isOverviewRequirementOpen(BuyerRequirement r, LocalDate today) {
+        if (r == null) return false;
+        if (r.getStatus() != RequirementStatus.OPEN && r.getStatus() != RequirementStatus.PARTIALLY_FULFILLED) {
+            return false;
+        }
+        if (r.getRequiredBy() != null && r.getRequiredBy().isBefore(today)) return false;
+        return r.getExpiresAt() == null || !r.getExpiresAt().isBefore(today);
+    }
+
+    private boolean isListingPendingVerification(SupplyListing s) {
+        if (s.getStatus() == SupplyStatus.PENDING_VERIFICATION) {
+            return true;
+        }
+        SupplyEvidenceStatus ev = s.getVerificationStatus();
+        return ev == SupplyEvidenceStatus.EVIDENCE_SUBMITTED
+                || ev == SupplyEvidenceStatus.UNDER_REVIEW
+                || ev == SupplyEvidenceStatus.EVIDENCE_FLAGGED;
+    }
+
+    private VerificationStatus mapSupplyVerificationStatus(SupplyListing s) {
+        SupplyEvidenceStatus ev = s.getVerificationStatus();
+        if (ev == SupplyEvidenceStatus.EVIDENCE_ACCEPTED) {
+            return VerificationStatus.VERIFIED;
+        }
+        if (ev == SupplyEvidenceStatus.EVIDENCE_REJECTED || s.getStatus() == SupplyStatus.REJECTED) {
+            return VerificationStatus.REJECTED;
+        }
+        return VerificationStatus.PENDING;
+    }
+
     private BigDecimal toKg(BigDecimal quantity, QuantityUnit unit) {
-        if (quantity == null) return BigDecimal.ZERO;
-        if (unit == null) return quantity;
+        if (quantity == null || unit == null) return BigDecimal.ZERO;
         if (UnitConverter.areCompatible(unit, QuantityUnit.KG)) {
             return UnitConverter.convert(quantity, unit, QuantityUnit.KG);
         }
-        return quantity;
+        return BigDecimal.ZERO;
     }
 
-    private BigDecimal pricePerKg(BigDecimal pricePerUnit, QuantityUnit unit) {
-        if (pricePerUnit == null) return BigDecimal.ZERO;
-        if (unit == QuantityUnit.QUINTAL) {
-            return pricePerUnit.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    private BigDecimal pricePerKgOrNull(BigDecimal pricePerUnit, QuantityUnit unit) {
+        if (pricePerUnit == null || unit == null) return null;
+        if (UnitConverter.areCompatible(unit, QuantityUnit.KG)) {
+            return UnitConverter.convertPricePerUnit(pricePerUnit, unit, QuantityUnit.KG);
         }
-        if (unit == QuantityUnit.TON) {
-            return pricePerUnit.divide(BigDecimal.valueOf(1000), 2, RoundingMode.HALF_UP);
-        }
-        return pricePerUnit;
+        return null;
     }
 
     private List<FarmerPortalOverviewResponse.EarningsTrendPoint> buildOverviewEarningsTrend(List<OrderItem> orderItems) {
@@ -677,7 +759,7 @@ public class FarmerPortalService {
             LocalDate monthStart = o.getPlacedAt().atZone(IST).toLocalDate().withDayOfMonth(1);
             PeriodFinAccumulator acc = byMonth.computeIfAbsent(monthStart, k -> new PeriodFinAccumulator());
             acc.orderIds.add(o.getId());
-            if (o.getStatus() == OrderStatus.DELIVERED) {
+            if (REALIZED_ORDER_STATUSES.contains(o.getStatus())) {
                 acc.realized = acc.realized.add(oi.getLineTotal());
             } else if (RECEIVABLE_ORDER_STATUSES.contains(o.getStatus())) {
                 acc.pending = acc.pending.add(oi.getLineTotal());
@@ -719,7 +801,7 @@ public class FarmerPortalService {
                     yearly.computeIfAbsent(yearStart, k -> new PeriodFinAccumulator())
             )) {
                 acc.orderIds.add(o.getId());
-                if (o.getStatus() == OrderStatus.DELIVERED) {
+                if (REALIZED_ORDER_STATUSES.contains(o.getStatus())) {
                     acc.realized = acc.realized.add(oi.getLineTotal());
                 } else if (RECEIVABLE_ORDER_STATUSES.contains(o.getStatus())) {
                     acc.pending = acc.pending.add(oi.getLineTotal());
@@ -771,24 +853,30 @@ public class FarmerPortalService {
         Map<String, PriceAccumulator> byCrop = new LinkedHashMap<>();
 
         for (SupplyListing s : listings) {
+            BigDecimal kgPrice = pricePerKgOrNull(s.getExpectedPricePerUnit(), s.getUnit());
+            if (kgPrice == null) continue;
             PriceAccumulator pa = byCrop.computeIfAbsent(s.getProduct().getName(), k -> new PriceAccumulator(k, s.getLocation()));
-            pa.listingSum = pa.listingSum.add(pricePerKg(s.getExpectedPricePerUnit(), s.getUnit()));
+            pa.listingSum = pa.listingSum.add(kgPrice);
             pa.listingCount++;
             pa.updateLatest(s.getUpdatedAt());
         }
 
         for (BuyerRequirement r : openRequirements) {
             if (r.getTargetPricePerUnit() == null) continue;
+            BigDecimal kgPrice = pricePerKgOrNull(r.getTargetPricePerUnit(), r.getUnit());
+            if (kgPrice == null) continue;
             PriceAccumulator pa = byCrop.computeIfAbsent(r.getProduct().getName(), k -> new PriceAccumulator(k, r.getDeliveryLocation()));
-            pa.reqSum = pa.reqSum.add(pricePerKg(r.getTargetPricePerUnit(), r.getUnit()));
+            pa.reqSum = pa.reqSum.add(kgPrice);
             pa.reqCount++;
             pa.updateLatest(r.getUpdatedAt());
         }
 
         for (OrderItem oi : orderItems) {
             if (!CONFIRMED_VALUE_ORDER_STATUSES.contains(oi.getOrder().getStatus())) continue;
+            BigDecimal kgPrice = pricePerKgOrNull(oi.getUnitPrice(), oi.getUnit());
+            if (kgPrice == null) continue;
             PriceAccumulator pa = byCrop.computeIfAbsent(oi.getProductNameSnapshot(), k -> new PriceAccumulator(k, oi.getOrder().getDeliveryAddressSnapshot()));
-            pa.orderSum = pa.orderSum.add(pricePerKg(oi.getUnitPrice(), oi.getUnit()));
+            pa.orderSum = pa.orderSum.add(kgPrice);
             pa.orderCount++;
             pa.updateLatest(oi.getOrder().getPlacedAt());
         }
@@ -1005,6 +1093,7 @@ public class FarmerPortalService {
         BigDecimal realizedRevenue = BigDecimal.ZERO;
         BigDecimal confirmedOrderValue = BigDecimal.ZERO;
         BigDecimal listingPricePerKgSum = BigDecimal.ZERO;
+        int listingPriceCount = 0;
         BigDecimal orderPricePerKgSum = BigDecimal.ZERO;
         int orderPriceCount = 0;
         boolean hasHarvestRecord = false;

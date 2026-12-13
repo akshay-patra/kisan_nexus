@@ -245,6 +245,11 @@ export interface BuyerRequirementListItemDto {
   requiredBy: string;
   deliveryWindow: string | null;
   status: string;
+  varietyPreference?: string | null;
+  packagingRequirements?: string | null;
+  deliveryOrPickupMode?: string | null;
+  expiresAt?: string | null;
+  currency?: string;
 }
 
 export type { OfferDto, OrdersDashboardResponse } from "@/lib/farmerStage7Api";

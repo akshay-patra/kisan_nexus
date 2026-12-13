@@ -9,6 +9,8 @@ import com.kisannexus.orders.OfferManagementService;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -173,7 +175,28 @@ public class FarmerStage7Controller {
         MediaType mt = meta.contentType() != null
                 ? MediaType.parseMediaType(meta.contentType())
                 : MediaType.APPLICATION_OCTET_STREAM;
-        return ResponseEntity.ok().contentType(mt).cacheControl(CacheControl.noStore()).body(bytes);
+        return ResponseEntity.ok()
+                .contentType(mt)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(meta.originalFileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(bytes);
+    }
+
+    @GetMapping("/issues/{issueId}/evidence")
+    public ResponseEntity<byte[]> getIssueEvidence(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long issueId
+    ) {
+        PrivateStorageService.StoredHashedFileResult meta = fulfilmentService.loadIssueEvidence(principal, issueId);
+        byte[] bytes = storageService.loadFileBytes(meta.storageKey());
+        MediaType mt = meta.contentType() != null
+                ? MediaType.parseMediaType(meta.contentType())
+                : MediaType.APPLICATION_OCTET_STREAM;
+        return ResponseEntity.ok()
+                .contentType(mt)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(meta.originalFileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(bytes);
     }
 
     @PatchMapping("/orders/{orderId}/status")

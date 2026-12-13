@@ -87,9 +87,6 @@ export default function FarmerOrders() {
   const safePage = Math.min(page, totalPages);
   const pageItems = activeOrders.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  // Commented by agent, reason: Use canonical Tailwind v4 spacing class min-w-55 instead of min-w-[220px]
-  // <div className="relative min-w-[220px] flex-1">
-  // End commented by agent
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -177,6 +174,7 @@ export default function FarmerOrders() {
           className="rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] px-3 py-2 text-sm text-[#17251F] focus:border-[#087C53] focus:outline-none"
         >
           <option value="ALL">{t("farmer.stage7.common.allStatuses")}</option>
+          <option value="PENDING">{t("farmer.stage7.orderStatus.PENDING")}</option>
           <option value="CONFIRMED">{t("farmer.stage7.orderStatus.CONFIRMED")}</option>
           <option value="PREPARING">{t("farmer.stage7.orderStatus.PREPARING")}</option>
           <option value="READY_FOR_PICKUP">{t("farmer.stage7.orderStatus.READY_FOR_PICKUP")}</option>
@@ -184,6 +182,9 @@ export default function FarmerOrders() {
           <option value="PICKED_UP">{t("farmer.stage7.orderStatus.PICKED_UP")}</option>
           <option value="IN_TRANSIT">{t("farmer.stage7.orderStatus.IN_TRANSIT")}</option>
           <option value="DELIVERED">{t("farmer.stage7.orderStatus.DELIVERED")}</option>
+          <option value="CANCELLATION_REQUESTED">{t("farmer.stage7.orderStatus.CANCELLATION_REQUESTED")}</option>
+          <option value="DISPUTED">{t("farmer.stage7.orderStatus.DISPUTED")}</option>
+          <option value="ON_HOLD">{t("farmer.stage7.orderStatus.ON_HOLD")}</option>
         </select>
       </div>
 

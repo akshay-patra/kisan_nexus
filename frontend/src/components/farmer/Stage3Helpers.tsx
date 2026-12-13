@@ -15,6 +15,7 @@ import {
   statusBadgeTone,
   type NotificationItem,
 } from "@/lib/farmerPortalApi";
+import { isQuantityUnit } from "@/lib/quantityUnits";
 
 function toIntlLocale(locale: string): string {
   if (locale === "hi") return "hi-IN";
@@ -93,6 +94,19 @@ export function Stage3StatusBadge({ status }: { status: string }) {
     "VIEWED",
     "ACCEPTED",
     "CONVERTED",
+    "DRAFT",
+    "PENDING_VERIFICATION",
+    "PAUSED",
+    "PREPARING",
+    "READY_FOR_PICKUP",
+    "PICKUP_SCHEDULED",
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "COMPLETED",
+    "DELIVERY_FAILED",
+    "CANCELLATION_REQUESTED",
+    "DISPUTED",
+    "ON_HOLD",
     "HIGH",
     "MEDIUM",
     "LOW",
@@ -104,7 +118,7 @@ export function Stage3StatusBadge({ status }: { status: string }) {
 }
 
 export function formatUnitLabel(unit: string, t: (key: string) => string): string {
-  if (unit === "KG" || unit === "QUINTAL" || unit === "TON") {
+  if (isQuantityUnit(unit)) {
     return t(`statuses.${unit}`);
   }
   return unit.toLowerCase();

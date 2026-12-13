@@ -16,6 +16,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
+import { ALL_QUANTITY_UNITS, type QuantityUnit } from "@/lib/quantityUnits";
 import {
   FarmerButton,
   FarmerErrorState,
@@ -69,7 +70,7 @@ export default function AddFarmerSupply() {
   const [plotReference, setPlotReference] = useState("");
   const [location, setLocation] = useState("");
   const [quantityAvailable, setQuantityAvailable] = useState("");
-  const [unit, setUnit] = useState<"KG" | "QUINTAL" | "TON">("QUINTAL");
+  const [unit, setUnit] = useState<QuantityUnit>("QUINTAL");
   const [packagingDetails, setPackagingDetails] = useState("");
   const [expectedPricePerUnit, setExpectedPricePerUnit] = useState("");
   const [harvestDate, setHarvestDate] = useState(todayIso());
@@ -93,10 +94,6 @@ export default function AddFarmerSupply() {
       setProductOptions(cropRes.productOptions ?? []);
       setFarms(farmRes.farms ?? []);
 
-      if (cropRes.productOptions?.length && !selectedProductId) {
-        setSelectedProductId(String(cropRes.productOptions[0].id));
-        setProductName(cropRes.productOptions[0].name);
-      }
       if (farmRes.farms?.length && !selectedFarmId) {
         const firstFarm = farmRes.farms[0];
         setSelectedFarmId(String(firstFarm.id));
@@ -118,7 +115,7 @@ export default function AddFarmerSupply() {
       if (cancelled) return;
       await loadContext();
     });
-    return () => {
+  return () => {
       cancelled = true;
     };
   }, [loadContext]);
@@ -156,7 +153,16 @@ export default function AddFarmerSupply() {
     const prod = productOptions.find((p) => String(p.id) === prodIdStr);
     if (prod) {
       setProductName(prod.name);
+    } else if (!prodIdStr) {
+      setProductName("");
     }
+  };
+
+  const handleCustomProductNameChange = (value: string) => {
+    setProductName(value);
+    const trimmed = value.trim().toLowerCase();
+    const matched = productOptions.find((p) => p.name.trim().toLowerCase() === trimmed);
+    setSelectedProductId(matched ? String(matched.id) : "");
   };
 
   const handleSelectFarm = (farmIdStr: string) => {
@@ -240,15 +246,23 @@ export default function AddFarmerSupply() {
         if (!saveAsDraft && saved.status === "DRAFT") {
           saved = await transitionSupplyStatus(
             saved.id,
-            "AVAILABLE",
-            "Submitted supply listing after review"
+            "PENDING_VERIFICATION",
+            "Submitted supply listing for verification"
           );
         }
       } else {
+        const selectedCatalogOption = productOptions.find(
+          (p) => String(p.id) === selectedProductId
+        );
+        const catalogMatchesInput =
+          selectedCatalogOption &&
+          (!productName.trim() ||
+            selectedCatalogOption.name.trim().toLowerCase() ===
+              productName.trim().toLowerCase());
         saved = await createSupplyStage5({
           cropId: selectedCropId ? Number(selectedCropId) : null,
           farmId: selectedFarmId ? Number(selectedFarmId) : null,
-          productId: selectedProductId ? Number(selectedProductId) : null,
+          productId: catalogMatchesInput ? Number(selectedProductId) : null,
           productName: productName.trim() || undefined,
           cropVariety: cropVariety.trim() || undefined,
           plotReference: plotReference.trim() || undefined,
@@ -330,7 +344,8 @@ export default function AddFarmerSupply() {
               const Icon = item.icon;
               const isCurrent = item.id === step;
               const isDone = item.id < step;
-              return (
+
+  return (
                 <button
                   key={item.id}
                   type="button"
@@ -390,7 +405,7 @@ export default function AddFarmerSupply() {
                   <FarmerInput
                     label={t("fields.produceName")}
                     value={productName}
-                    onChange={(e) => setProductName(e.target.value)}
+                    onChange={(e) => handleCustomProductNameChange(e.target.value)}
                     placeholder="Wheat / Onion / Tomato"
                   />
 
@@ -472,11 +487,13 @@ export default function AddFarmerSupply() {
                 <FarmerSelect
                   label={t("fields.unit")}
                   value={unit}
-                  onChange={(e) => setUnit(e.target.value as "KG" | "QUINTAL" | "TON")}
+                  onChange={(e) => setUnit(e.target.value as QuantityUnit)}
                 >
-                  <option value="KG">KG</option>
-                  <option value="QUINTAL">QUINTAL</option>
-                  <option value="TON">TON</option>
+                  {ALL_QUANTITY_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
                 </FarmerSelect>
                 <div className="sm:col-span-2">
                   <FarmerInput
@@ -578,6 +595,7 @@ export default function AddFarmerSupply() {
                 <FarmerFeedbackBanner tone="info" message={t("cameraNote")} />
                 {draftListing ? (
                   <VerifiedHarvestCapturePanel
+                    key={draftListing.id}
                     supply={draftListing}
                     onSubmitted={(res) => setDraftListing(res.supply)}
                   />

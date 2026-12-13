@@ -3,7 +3,11 @@ package com.kisannexus.communication;
 import com.kisannexus.communication.Stage9Dtos.*;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -53,6 +57,20 @@ public class BuyerStage9Controller {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(service.sendMessage(principal, id, request, null));
+    }
+
+    @GetMapping("/messages/{messageId}/attachment")
+    public ResponseEntity<byte[]> getMessageAttachment(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long messageId
+    ) {
+        CommunicationAndAccountService.StoredAttachmentPayload payload = service.loadMessageAttachment(principal, messageId);
+        MediaType mt = MediaType.parseMediaType(payload.contentType());
+        return ResponseEntity.ok()
+                .contentType(mt)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(payload.fileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(payload.bytes());
     }
 
     @GetMapping("/tickets")

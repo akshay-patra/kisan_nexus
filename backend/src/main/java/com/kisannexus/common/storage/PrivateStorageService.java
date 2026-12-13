@@ -49,9 +49,6 @@ public class PrivateStorageService {
     private final Path rootDir;
 
     public PrivateStorageService(
-            // Commented by agent, reason: Align fallback private upload directory with ./uploads/private
-            // @Value("${app.storage.private-dir:./storage/private}") String privateDir
-            // End commented by agent
             @Value("${app.storage.private-dir:./uploads/private}") String privateDir
     ) {
         this.rootDir = Path.of(privateDir).toAbsolutePath().normalize();
@@ -89,6 +86,19 @@ public class PrivateStorageService {
                 validated.originalFileName(),
                 validated.contentType(),
                 validated.bytes().length
+        );
+    }
+
+    public StoredHashedFileResult storeHashedDocument(MultipartFile file, String relativeDirectory) {
+        ValidatedFile validated = validateAndRead(file, true);
+        String storageKey = writeFile(validated.bytes(), relativeDirectory, validated.extension());
+        String sha256Hash = sha256Hex(validated.bytes());
+        return new StoredHashedFileResult(
+                storageKey,
+                validated.originalFileName(),
+                validated.contentType(),
+                validated.bytes().length,
+                sha256Hash
         );
     }
 
@@ -141,7 +151,39 @@ public class PrivateStorageService {
 
         String sanitizedName = sanitizeOriginalFileName(file.getOriginalFilename());
         ResolvedMedia media = resolveMediaType(file.getContentType(), sanitizedName, allowPdf);
+        validateMagicBytes(bytes, media.contentType());
         return new ValidatedFile(bytes, sanitizedName, media.contentType(), media.extension());
+    }
+
+    private void validateMagicBytes(byte[] bytes, String canonicalContentType) {
+        boolean matches = switch (canonicalContentType) {
+            case "application/pdf" -> bytes.length >= 5
+                    && bytes[0] == 0x25 // %
+                    && bytes[1] == 0x50 // P
+                    && bytes[2] == 0x44 // D
+                    && bytes[3] == 0x46 // F
+                    && bytes[4] == 0x2D; // -
+            case "image/jpeg" -> bytes.length >= 3
+                    && (bytes[0] & 0xFF) == 0xFF
+                    && (bytes[1] & 0xFF) == 0xD8
+                    && (bytes[2] & 0xFF) == 0xFF;
+            case "image/png" -> bytes.length >= 8
+                    && (bytes[0] & 0xFF) == 0x89
+                    && bytes[1] == 0x50
+                    && bytes[2] == 0x4E
+                    && bytes[3] == 0x47
+                    && bytes[4] == 0x0D
+                    && bytes[5] == 0x0A
+                    && bytes[6] == 0x1A
+                    && bytes[7] == 0x0A;
+            case "image/webp" -> bytes.length >= 12
+                    && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+                    && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+            default -> false;
+        };
+        if (!matches) {
+            throw new IllegalArgumentException("File content does not match declared " + canonicalContentType + " signature");
+        }
     }
 
     private ResolvedMedia resolveMediaType(String rawContentType, String sanitizedName, boolean allowPdf) {

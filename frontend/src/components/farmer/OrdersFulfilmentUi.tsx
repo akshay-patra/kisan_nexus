@@ -143,6 +143,8 @@ export function getShipmentEventLabel(t: Translator, eventType: ShipmentEventTyp
   switch (eventType) {
     case "CREATED":
       return t("farmer.stage7.shipmentEvent.CREATED");
+    case "PICKUP_SCHEDULED":
+      return t("farmer.stage7.shipmentEvent.PICKUP_SCHEDULED");
     case "PICKUP_STARTED":
       return t("farmer.stage7.shipmentEvent.PICKUP_STARTED");
     case "PICKED_UP":
@@ -164,20 +166,24 @@ export function getShipmentEventLabel(t: Translator, eventType: ShipmentEventTyp
 
 export function getIssueCategoryLabel(t: Translator, category: OrderIssueCategory): string {
   switch (category) {
-    case "QUANTITY_SHORTAGE":
-      return t("farmer.stage7.issueCategory.QUANTITY_SHORTAGE");
-    case "QUALITY_ISSUE":
-      return t("farmer.stage7.issueCategory.QUALITY_ISSUE");
+    case "MISSING_QUANTITY":
+      return t("farmer.stage7.issueCategory.MISSING_QUANTITY");
+    case "DAMAGED_PRODUCE":
+      return t("farmer.stage7.issueCategory.DAMAGED_PRODUCE");
+    case "QUALITY_MISMATCH":
+      return t("farmer.stage7.issueCategory.QUALITY_MISMATCH");
     case "PICKUP_DELAY":
       return t("farmer.stage7.issueCategory.PICKUP_DELAY");
     case "DELIVERY_DELAY":
       return t("farmer.stage7.issueCategory.DELIVERY_DELAY");
-    case "BUYER_UNAVAILABLE":
-      return t("farmer.stage7.issueCategory.BUYER_UNAVAILABLE");
-    case "DAMAGED_GOODS":
-      return t("farmer.stage7.issueCategory.DAMAGED_GOODS");
+    case "INCORRECT_PRODUCT":
+      return t("farmer.stage7.issueCategory.INCORRECT_PRODUCT");
+    case "CANCELLATION_REQUEST":
+      return t("farmer.stage7.issueCategory.CANCELLATION_REQUEST");
     case "OTHER":
       return t("farmer.stage7.issueCategory.OTHER");
+    default:
+      return category;
   }
 }
 

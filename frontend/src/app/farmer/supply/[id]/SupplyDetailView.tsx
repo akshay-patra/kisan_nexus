@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
+import { ALL_QUANTITY_UNITS, type QuantityUnit } from "@/lib/quantityUnits";
 import {
   FarmerButton,
   FarmerConfirmDialog,
@@ -82,7 +83,7 @@ export default function SupplyDetailView() {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const [quantityAvailable, setQuantityAvailable] = useState("");
-  const [unit, setUnit] = useState<"KG" | "QUINTAL" | "TON">("QUINTAL");
+  const [unit, setUnit] = useState<QuantityUnit>("QUINTAL");
   const [expectedPricePerUnit, setExpectedPricePerUnit] = useState("");
   const [quality, setQuality] = useState<"A" | "B" | "C">("A");
   const [cropVariety, setCropVariety] = useState("");
@@ -134,7 +135,7 @@ export default function SupplyDetailView() {
       if (cancelled) return;
       await loadDetail();
     });
-    return () => {
+  return () => {
       cancelled = true;
     };
   }, [loadDetail]);
@@ -237,15 +238,23 @@ export default function SupplyDetailView() {
     }
   };
 
-  const handleTransition = async (targetStatus: "AVAILABLE" | "PAUSED") => {
+  const handleTransition = async (
+    targetStatus: "PENDING_VERIFICATION" | "AVAILABLE" | "PAUSED"
+  ) => {
     if (!supply) return;
     setSaving(true);
     setFeedback(null);
     try {
+      const reason =
+        targetStatus === "PAUSED"
+          ? "Paused from Supply Details"
+          : targetStatus === "PENDING_VERIFICATION"
+            ? "Submitted for Admin verification from Supply Details"
+            : "Resumed verified supply listing";
       const updated = await transitionSupplyStatus(
         supply.id,
         targetStatus,
-        targetStatus === "PAUSED" ? "Paused from Supply Details" : "Published / resumed"
+        reason
       );
       setSupply(updated);
       populateForm(updated);
@@ -259,6 +268,19 @@ export default function SupplyDetailView() {
       setSaving(false);
     }
   };
+
+  const canSubmitForVerification = Boolean(
+    supply &&
+      (supply.status === "DRAFT" ||
+        supply.status === "REJECTED" ||
+        (supply.status === "PAUSED" &&
+          supply.verificationStatus !== "EVIDENCE_ACCEPTED"))
+  );
+  const canResumeVerified = Boolean(
+    supply &&
+      supply.status === "PAUSED" &&
+      supply.verificationStatus === "EVIDENCE_ACCEPTED"
+  );
 
   const handleDeleteImage = async (imageId: number) => {
     if (!supply) return;
@@ -318,7 +340,16 @@ export default function SupplyDetailView() {
                   <Camera className="h-4 w-4" />
                   {tMy("captureEvidence")}
                 </FarmerButton>
-                {(supply.status === "DRAFT" || supply.status === "PAUSED") && (
+                {canSubmitForVerification && (
+                  <FarmerButton
+                    disabled={saving}
+                    onClick={() => void handleTransition("PENDING_VERIFICATION")}
+                  >
+                    <PlayCircle className="h-4 w-4" />
+                    {tMy("submitForVerification")}
+                  </FarmerButton>
+                )}
+                {canResumeVerified && (
                   <FarmerButton
                     disabled={saving}
                     onClick={() => void handleTransition("AVAILABLE")}
@@ -446,11 +477,13 @@ export default function SupplyDetailView() {
                   <FarmerSelect
                     label={tAdd("unit")}
                     value={unit}
-                    onChange={(e) => setUnit(e.target.value as "KG" | "QUINTAL" | "TON")}
+                    onChange={(e) => setUnit(e.target.value as QuantityUnit)}
                   >
-                    <option value="KG">KG</option>
-                    <option value="QUINTAL">QUINTAL</option>
-                    <option value="TON">TON</option>
+                    {ALL_QUANTITY_UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
                   </FarmerSelect>
                   <FarmerInput
                     label={tAdd("expectedPrice")}

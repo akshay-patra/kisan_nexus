@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Archive, Flag, MessageSquare, Paperclip, RefreshCw, Send } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Archive, Download, Flag, MessageSquare, Paperclip, RefreshCw, Send } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
+import { createIdempotencyKey } from "@/lib/api/apiClient";
 import {
   archiveFarmerConversation,
+  downloadFarmerMessageAttachment,
   getFarmerConversation,
   listFarmerConversations,
   reportConversationMessage,
@@ -26,6 +28,7 @@ export default function MessagesModule() {
   const [attachment, setAttachment] = useState<File | null>(null);
   const [buyerId, setBuyerId] = useState("");
   const [subject, setSubject] = useState("");
+  const pendingMsgKeyRef = useRef<string | null>(null);
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -81,8 +84,17 @@ export default function MessagesModule() {
     if (!selected || !messageText.trim()) return;
     setSending(true);
     setError(null);
+    if (!pendingMsgKeyRef.current) {
+      pendingMsgKeyRef.current = createIdempotencyKey("msg");
+    }
     try {
-      await sendFarmerMessage(selected.id, messageText.trim(), attachment);
+      await sendFarmerMessage(
+        selected.id,
+        messageText.trim(),
+        attachment,
+        pendingMsgKeyRef.current
+      );
+      pendingMsgKeyRef.current = null;
       setMessageText("");
       setAttachment(null);
       await openConv(selected.id);
@@ -105,9 +117,15 @@ export default function MessagesModule() {
     if (selected) await openConv(selected.id);
   }
 
-  // Commented by agent, reason: Use canonical Tailwind v4 spacing classes min-h-105, max-h-85, min-w-50, max-w-45
-  // min-h-[420px], max-h-[340px], min-w-[200px], max-w-[180px]
-  // End commented by agent
+  async function handleDownloadMessageAttachment(msgId: number, attachmentName?: string | null) {
+    setError(null);
+    try {
+      await downloadFarmerMessageAttachment(msgId, attachmentName);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage9.common.errorFallback"));
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -222,9 +240,15 @@ export default function MessagesModule() {
                     </div>
                     <p className="mt-1 text-[#1E2933]">{m.body}</p>
                     {m.hasAttachment && (
-                      <p className="mt-1 inline-flex items-center gap-1 text-xs text-[#168653]">
-                        <Paperclip className="h-3 w-3" /> {m.attachmentName}
-                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadMessageAttachment(m.id, m.attachmentName)}
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#168653] hover:underline"
+                      >
+                        <Paperclip className="h-3 w-3" />
+                        <Download className="h-3 w-3" />
+                        {m.attachmentName || `attachment-${m.id}`}
+                      </button>
                     )}
                     {m.senderRole !== "FARMER" && !m.reported && (
                       <button

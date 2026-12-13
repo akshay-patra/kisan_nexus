@@ -1,11 +1,16 @@
 package com.kisannexus.buyers;
 
+import com.kisannexus.common.storage.PrivateStorageService;
 import com.kisannexus.farmers.dto.FarmerStage7Dtos.*;
 import com.kisannexus.orders.FarmerOrderFulfilmentService;
 import com.kisannexus.orders.OfferManagementService;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -22,13 +27,16 @@ public class BuyerStage7Controller {
 
     private final OfferManagementService offerService;
     private final FarmerOrderFulfilmentService fulfilmentService;
+    private final PrivateStorageService storageService;
 
     public BuyerStage7Controller(
             OfferManagementService offerService,
-            FarmerOrderFulfilmentService fulfilmentService
+            FarmerOrderFulfilmentService fulfilmentService,
+            PrivateStorageService storageService
     ) {
         this.offerService = offerService;
         this.fulfilmentService = fulfilmentService;
+        this.storageService = storageService;
     }
 
     @GetMapping("/offers")
@@ -115,5 +123,39 @@ public class BuyerStage7Controller {
             @Valid @RequestBody ResolveOrderIssueRequest request
     ) {
         return ResponseEntity.ok(fulfilmentService.updateOrResolveIssue(principal, issueId, request));
+    }
+
+    @GetMapping("/orders/{orderId}/delivery-proof")
+    public ResponseEntity<byte[]> getDeliveryProof(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long orderId
+    ) {
+        PrivateStorageService.StoredHashedFileResult meta = fulfilmentService.loadDeliveryProof(principal, orderId);
+        byte[] bytes = storageService.loadFileBytes(meta.storageKey());
+        MediaType mt = meta.contentType() != null
+                ? MediaType.parseMediaType(meta.contentType())
+                : MediaType.APPLICATION_OCTET_STREAM;
+        return ResponseEntity.ok()
+                .contentType(mt)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(meta.originalFileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(bytes);
+    }
+
+    @GetMapping("/issues/{issueId}/evidence")
+    public ResponseEntity<byte[]> getIssueEvidence(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long issueId
+    ) {
+        PrivateStorageService.StoredHashedFileResult meta = fulfilmentService.loadIssueEvidence(principal, issueId);
+        byte[] bytes = storageService.loadFileBytes(meta.storageKey());
+        MediaType mt = meta.contentType() != null
+                ? MediaType.parseMediaType(meta.contentType())
+                : MediaType.APPLICATION_OCTET_STREAM;
+        return ResponseEntity.ok()
+                .contentType(mt)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(meta.originalFileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(bytes);
     }
 }

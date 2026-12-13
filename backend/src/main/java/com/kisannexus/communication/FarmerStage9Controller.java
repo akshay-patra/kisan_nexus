@@ -3,6 +3,9 @@ package com.kisannexus.communication;
 import com.kisannexus.communication.Stage9Dtos.*;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -122,6 +125,20 @@ public class FarmerStage9Controller {
         return ResponseEntity.ok(Map.of("reported", true));
     }
 
+    @GetMapping("/messages/{messageId}/attachment")
+    public ResponseEntity<byte[]> getMessageAttachment(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long messageId
+    ) {
+        CommunicationAndAccountService.StoredAttachmentPayload payload = service.loadMessageAttachment(principal, messageId);
+        MediaType mt = MediaType.parseMediaType(payload.contentType());
+        return ResponseEntity.ok()
+                .contentType(mt)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(payload.fileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(payload.bytes());
+    }
+
     // Help Center & FAQs
     @GetMapping("/faqs")
     public ResponseEntity<List<FaqDto>> listFaqs(
@@ -155,13 +172,37 @@ public class FarmerStage9Controller {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createTicket(principal, request));
     }
 
-    @PostMapping("/tickets/{id}/reply")
+    @PostMapping(value = "/tickets/{id}/reply", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SupportTicketDto> replyTicket(
             @AuthenticationPrincipal AuthenticatedPrincipal principal,
             @PathVariable Long id,
             @Valid @RequestBody ReplyTicketRequest request
     ) {
         return ResponseEntity.ok(service.replyToTicket(principal, id, request));
+    }
+
+    @PostMapping(value = "/tickets/{id}/reply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<SupportTicketDto> replyTicketMultipart(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long id,
+            @RequestParam String message,
+            @RequestPart(value = "attachment", required = false) MultipartFile attachment
+    ) {
+        return ResponseEntity.ok(service.replyToTicket(principal, id, new ReplyTicketRequest(message), attachment));
+    }
+
+    @GetMapping("/tickets/messages/{messageId}/attachment")
+    public ResponseEntity<byte[]> getTicketAttachment(
+            @AuthenticationPrincipal AuthenticatedPrincipal principal,
+            @PathVariable Long messageId
+    ) {
+        CommunicationAndAccountService.StoredAttachmentPayload payload = service.loadTicketAttachment(principal, messageId);
+        MediaType mt = MediaType.parseMediaType(payload.contentType());
+        return ResponseEntity.ok()
+                .contentType(mt)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(payload.fileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(payload.bytes());
     }
 
     @GetMapping("/complaints")

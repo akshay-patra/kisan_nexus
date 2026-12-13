@@ -21,6 +21,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
@@ -65,6 +66,16 @@ public class SupplyMatchingService {
     @Transactional
     public List<Match> evaluateAndPersistFarmerMatches(Farmer farmer) {
         LocalDate today = LocalDate.now(IST);
+        Instant now = Instant.now();
+
+        for (Match existing : matchRepository.findDirectFarmerMatches(farmer.getId())) {
+            if ((existing.getMatchStatus() == MatchStatus.SUGGESTED || existing.getMatchStatus() == MatchStatus.VIEWED)
+                    && !isMatchActionable(existing, today, now)) {
+                existing.setMatchStatus(MatchStatus.EXPIRED);
+                matchRepository.save(existing);
+            }
+        }
+
         List<SupplyListing> supplies = supplyRepository.findWithProductByFarmerIdOrderByCreatedAtDesc(farmer.getId())
                 .stream()
                 .filter(s -> isSupplyEligibleForMatching(s, today))
@@ -248,6 +259,11 @@ public class SupplyMatchingService {
         String buyerDisplay = resolveBuyerDisplayName(b);
         String connStatus = connectionByBuyer.getOrDefault(b.getId(), "NONE");
         Long existingInqId = inquiryByPair.get(s.getId() + ":" + r.getId());
+        MatchStatus effectiveMatchStatus = ((m.getMatchStatus() == MatchStatus.SUGGESTED
+                || m.getMatchStatus() == MatchStatus.VIEWED)
+                && !isMatchActionable(m, today, Instant.now()))
+                ? MatchStatus.EXPIRED
+                : m.getMatchStatus();
 
         return new SmartMatchDto(
                 m.getId(),
@@ -278,7 +294,7 @@ public class SupplyMatchingService {
                 r.getDeliveryOrPickupMode() != null ? r.getDeliveryOrPickupMode() : b.getDeliveryPreference(),
                 m.getScore() != null ? m.getScore() : live.score(),
                 tier,
-                m.getMatchStatus(),
+                effectiveMatchStatus,
                 factors,
                 missing,
                 actions,
@@ -291,9 +307,21 @@ public class SupplyMatchingService {
     }
 
     public boolean isSupplyEligibleForMatching(SupplyListing s, LocalDate today) {
-        if (s == null || s.getStatus() != SupplyStatus.AVAILABLE) return false;
+        if (s == null || (s.getStatus() != SupplyStatus.AVAILABLE && s.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED)) return false;
         if (s.getAvailableUntil() != null && s.getAvailableUntil().isBefore(today)) return false;
         return s.getUnreservedQuantity().compareTo(BigDecimal.ZERO) > 0;
+    }
+
+    public boolean isMatchActionable(Match m, LocalDate today, Instant now) {
+        if (m == null) return false;
+        if (m.getMatchStatus() == MatchStatus.EXPIRED || m.getMatchStatus() == MatchStatus.REJECTED) {
+            return false;
+        }
+        if (m.getExpiresAt() != null && m.getExpiresAt().isBefore(now)) {
+            return false;
+        }
+        return isSupplyEligibleForMatching(m.getSupplyListing(), today)
+                && isRequirementEligible(m.getRequirement(), today);
     }
 
     public boolean isRequirementEligible(BuyerRequirement r, LocalDate today) {

@@ -90,26 +90,32 @@ public class SupplyStage5Controller {
             @AuthenticationPrincipal AuthenticatedPrincipal principal,
             @PathVariable Long listingId,
             @RequestParam("sessionToken") String sessionToken,
+            @RequestParam(value = "challengeNonce", required = false) String challengeNonce,
             @RequestParam(value = "evidenceSource", defaultValue = "CAMERA_CAPTURE") String evidenceSource,
             @RequestParam(value = "latitude", required = false) BigDecimal latitude,
             @RequestParam(value = "longitude", required = false) BigDecimal longitude,
             @RequestParam(value = "accuracyMeters", required = false) Integer accuracyMeters,
             @RequestParam(value = "locationSource", required = false) String locationSource,
             @RequestParam(value = "deviceCapturedAt", required = false) Instant deviceCapturedAt,
-            @RequestPart("files") List<MultipartFile> files
+            @RequestPart("files") List<MultipartFile> files,
+            @RequestParam(value = "fileSources", required = false) List<String> fileSources,
+            @RequestParam(value = "fileCapturedAts", required = false) List<Instant> fileCapturedAts
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 stage5Service.submitCaptureEvidence(
                         principal,
                         listingId,
                         sessionToken,
+                        challengeNonce,
                         evidenceSource,
                         latitude,
                         longitude,
                         accuracyMeters,
                         locationSource,
                         deviceCapturedAt,
-                        files
+                        files,
+                        fileSources,
+                        fileCapturedAts
                 )
         );
     }

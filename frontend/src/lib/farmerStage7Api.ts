@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api/apiClient";
+import { downloadAuthenticatedAttachment } from "@/lib/api/fileDownload";
 
 export type OfferStatus =
   | "PENDING"
@@ -50,6 +51,7 @@ export type ShipmentStatus =
 
 export type ShipmentEventType =
   | "CREATED"
+  | "PICKUP_SCHEDULED"
   | "PICKUP_STARTED"
   | "PICKED_UP"
   | "IN_TRANSIT"
@@ -60,13 +62,16 @@ export type ShipmentEventType =
   | "CANCELLED";
 
 export type OrderIssueCategory =
-  | "QUANTITY_SHORTAGE"
-  | "QUALITY_ISSUE"
+  | "MISSING_QUANTITY"
+  | "DAMAGED_PRODUCE"
+  | "QUALITY_MISMATCH"
   | "PICKUP_DELAY"
   | "DELIVERY_DELAY"
-  | "BUYER_UNAVAILABLE"
-  | "DAMAGED_GOODS"
+  | "INCORRECT_PRODUCT"
+  | "CANCELLATION_REQUEST"
   | "OTHER";
+
+export type QualityGrade = "A" | "B" | "C";
 
 export type OrderIssueStatus =
   | "SUBMITTED"
@@ -279,6 +284,7 @@ export interface OrdersOverviewSummaryDto {
   delivered: number;
   completed: number;
   cancelled: number;
+  attentionRequired?: number;
 }
 
 export interface OrdersDashboardResponse {
@@ -306,7 +312,7 @@ export interface CounterOfferPayload {
 
 export interface UpdatePreparationPayload {
   preparedQuantity: number;
-  qualityGradeConfirmed?: string;
+  qualityGradeConfirmed?: QualityGrade;
   packagingNotes?: string;
   preparationStatus: PreparationStatus;
   remarks?: string;
@@ -482,4 +488,18 @@ export function updateOrderIssue(
     method: "PATCH",
     body: payload,
   });
+}
+
+export function downloadFarmerDeliveryProof(orderId: number): Promise<string> {
+  return downloadAuthenticatedAttachment(
+    `/api/farmer/stage7/orders/${orderId}/delivery-proof`,
+    `delivery-proof-order-${orderId}`
+  );
+}
+
+export function downloadFarmerOrderIssueEvidence(issueId: number): Promise<string> {
+  return downloadAuthenticatedAttachment(
+    `/api/farmer/stage7/issues/${issueId}/evidence`,
+    `issue-evidence-${issueId}`
+  );
 }

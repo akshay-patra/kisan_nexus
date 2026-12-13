@@ -17,7 +17,7 @@ class PrivateStorageServiceTest {
     @Test
     void storesLoadsHashesAndDeletesPrivateImagesSafely() {
         PrivateStorageService service = new PrivateStorageService(tempDir.toString());
-        byte[] content = "jpeg-image-payload".getBytes(StandardCharsets.UTF_8);
+        byte[] content = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x10, 0x4A, 0x46};
         MockMultipartFile file = new MockMultipartFile("file", "../evil/photo.jpg", "image/jpeg", content);
 
         PrivateStorageService.StoredHashedFileResult stored = service.storeHashedImage(file, "farmer-10/supply-2");
@@ -38,9 +38,23 @@ class PrivateStorageServiceTest {
     void rejectsPathTraversalEmptyFilesAndUnsupportedTypes() {
         PrivateStorageService service = new PrivateStorageService(tempDir.toString());
 
-        MockMultipartFile validPdf = new MockMultipartFile("file", "kyc.pdf", "application/pdf", "pdf".getBytes(StandardCharsets.UTF_8));
+        MockMultipartFile validPdf = new MockMultipartFile(
+                "file", "kyc.pdf", "application/pdf", "%PDF-1.4\n%test-content".getBytes(StandardCharsets.UTF_8));
         PrivateStorageService.StoredFileResult storedDoc = service.storeDocument(validPdf, "farmer-1/docs");
         assertTrue(storedDoc.storageKey().endsWith(".pdf"));
+
+        PrivateStorageService.StoredHashedFileResult hashedDoc = service.storeHashedDocument(validPdf, "farmer-1/proofs");
+        assertTrue(hashedDoc.storageKey().endsWith(".pdf"));
+        assertEquals(64, hashedDoc.sha256Hash().length());
+        assertEquals("application/pdf", hashedDoc.contentType());
+
+        MockMultipartFile spoofedPdf = new MockMultipartFile(
+                "file", "fake.pdf", "application/pdf", "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8));
+        assertThrows(IllegalArgumentException.class, () -> service.storeHashedDocument(spoofedPdf, "farmer-1/proofs"));
+
+        MockMultipartFile spoofedJpg = new MockMultipartFile(
+                "file", "fake.jpg", "image/jpeg", "MZ_EXECUTABLE".getBytes(StandardCharsets.UTF_8));
+        assertThrows(IllegalArgumentException.class, () -> service.storeHashedImage(spoofedJpg, "farmer-1/images"));
 
         MockMultipartFile htmlUpload = new MockMultipartFile("file", "xss.html", "text/html", "<script>".getBytes(StandardCharsets.UTF_8));
         assertThrows(IllegalArgumentException.class, () -> service.storeDocument(htmlUpload, "farmer-1/docs"));

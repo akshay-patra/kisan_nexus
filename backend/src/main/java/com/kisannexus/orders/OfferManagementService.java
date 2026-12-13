@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
@@ -151,10 +153,15 @@ public class OfferManagementService {
     @PreAuthorize("hasAuthority('supply:read:own')")
     public OfferDto submitFarmerOffer(AuthenticatedPrincipal principal, FarmerSubmitOfferRequest request) {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
         BuyerRequirement req = requirementRepository.findById(request.requirementId())
                 .orElseThrow(() -> new IllegalArgumentException("Buyer requirement not found"));
         if (req.getStatus() != RequirementStatus.OPEN && req.getStatus() != RequirementStatus.PARTIALLY_FULFILLED) {
             throw new IllegalStateException("Requirement is no longer open for offers");
+        }
+        if ((req.getExpiresAt() != null && req.getExpiresAt().isBefore(today))
+                || (req.getRequiredBy() != null && req.getRequiredBy().isBefore(today))) {
+            throw new IllegalStateException("Requirement has expired and can no longer receive offers");
         }
 
         SupplyListing supply = supplyRepository
@@ -164,8 +171,17 @@ public class OfferManagementService {
         if (supply.getStatus() != SupplyStatus.AVAILABLE && supply.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED) {
             throw new IllegalStateException("Supply listing must be AVAILABLE to submit an offer");
         }
+        if (supply.getAvailableUntil() != null && supply.getAvailableUntil().isBefore(today)) {
+            throw new IllegalStateException("Supply listing has expired");
+        }
+        if (!Objects.equals(req.getProduct().getId(), supply.getProduct().getId())) {
+            throw new IllegalArgumentException("Selected supply product does not match requirement product");
+        }
         if (!UnitConverter.areCompatible(request.unit(), supply.getUnit())) {
             throw new IllegalArgumentException("Offer unit incompatible with supply unit");
+        }
+        if (!UnitConverter.areCompatible(request.unit(), req.getUnit())) {
+            throw new IllegalArgumentException("Offer unit incompatible with requirement unit");
         }
         BigDecimal requestedInSupplyUnit = UnitConverter.convert(request.offeredQuantity(), request.unit(), supply.getUnit());
         if (requestedInSupplyUnit.compareTo(supply.getUnreservedQuantity()) > 0) {

@@ -21,12 +21,26 @@ import {
   type BadgeTone,
 } from "@/components/farmer/FarmerUi";
 import {
+  submitFarmerOffer,
+  type OfferDto,
+} from "@/lib/farmerStage7Api";
+import { ApiError } from "@/lib/api/apiError";
+import {
   Stage6ApiError,
   submitBuyerInquiry,
   type BuyerInquiryDto,
   type EligibleSupplyOptionDto,
   type MatchFactorResultDto,
 } from "@/lib/farmerStage6Api";
+import {
+  ALL_QUANTITY_UNITS,
+  areUnitsCompatible,
+  computeCompatibleDefaultQuantity,
+  convertPricePerUnit,
+  convertQuantity,
+  getCompatibleUnits,
+  type QuantityUnit,
+} from "@/lib/quantityUnits";
 
 export function matchTierTone(tier: string | null | undefined): BadgeTone {
   switch (tier) {
@@ -317,6 +331,8 @@ export function SendInquiryPanel({
   requirementId,
   defaultSupplyId,
   defaultQuantity,
+  requirementUnit,
+  requirementQuantity,
   eligibleSupplies,
   onSubmitted,
 }: {
@@ -325,6 +341,8 @@ export function SendInquiryPanel({
   requirementId?: number | null;
   defaultSupplyId?: number | null;
   defaultQuantity?: number | null;
+  requirementUnit?: QuantityUnit | null;
+  requirementQuantity?: number | null;
   eligibleSupplies: EligibleSupplyOptionDto[];
   onSubmitted?: (created: BuyerInquiryDto) => void;
 }) {
@@ -338,6 +356,7 @@ export function SendInquiryPanel({
   const [selectedSupplyId, setSelectedSupplyId] = useState(
     initialSupply ? String(initialSupply.supplyId) : ""
   );
+  const [unit, setUnit] = useState<QuantityUnit>(initialSupply?.unit ?? "QUINTAL");
   const [proposedQuantity, setProposedQuantity] = useState(
     defaultQuantity
       ? String(defaultQuantity)
@@ -345,7 +364,6 @@ export function SendInquiryPanel({
         ? String(initialSupply.remainingQuantity)
         : ""
   );
-  const [unit, setUnit] = useState<"KG" | "QUINTAL" | "TON">(initialSupply?.unit ?? "QUINTAL");
   const [proposedPrice, setProposedPrice] = useState(
     initialSupply ? String(initialSupply.expectedPricePerUnit) : ""
   );
@@ -355,20 +373,66 @@ export function SendInquiryPanel({
     null
   );
 
+  const selectedSupply =
+    eligibleSupplies.find((s) => String(s.supplyId) === selectedSupplyId) ?? initialSupply;
+  const availableUnits: QuantityUnit[] = selectedSupply
+    ? getCompatibleUnits(selectedSupply.unit)
+    : [...ALL_QUANTITY_UNITS];
+  const hasIncompatibleRequirementUnit = Boolean(
+    requirementUnit && selectedSupply && !areUnitsCompatible(selectedSupply.unit, requirementUnit)
+  );
+
   const handleSupplyChange = (idStr: string) => {
     setSelectedSupplyId(idStr);
     const chosen = eligibleSupplies.find((s) => String(s.supplyId) === idStr);
     if (chosen) {
       setUnit(chosen.unit);
       setProposedPrice(String(chosen.expectedPricePerUnit));
-      if (!defaultQuantity) {
+      if (requirementQuantity && requirementUnit && areUnitsCompatible(chosen.unit, requirementUnit)) {
+        const computed = computeCompatibleDefaultQuantity(
+          Number(chosen.remainingQuantity),
+          chosen.unit,
+          Number(requirementQuantity),
+          requirementUnit
+        );
+        setProposedQuantity(String(computed.quantity));
+      } else if (!defaultQuantity) {
         setProposedQuantity(String(chosen.remainingQuantity));
       }
     }
   };
 
+  const handleUnitChange = (nextUnit: QuantityUnit) => {
+    if (nextUnit === unit) return;
+    if (areUnitsCompatible(unit, nextUnit)) {
+      const qtyNum = Number(proposedQuantity);
+      if (proposedQuantity.trim() !== "" && Number.isFinite(qtyNum) && qtyNum > 0) {
+        setProposedQuantity(String(convertQuantity(qtyNum, unit, nextUnit)));
+      }
+      const priceNum = Number(proposedPrice);
+      if (proposedPrice.trim() !== "" && Number.isFinite(priceNum) && priceNum > 0) {
+        setProposedPrice(String(convertPricePerUnit(priceNum, unit, nextUnit)));
+      }
+    }
+    setUnit(nextUnit);
+  };
+
   const handleSubmit = async () => {
     if (!selectedSupplyId || Number(proposedQuantity) <= 0 || !message.trim() || submitting) {
+      return;
+    }
+    if (selectedSupply && !areUnitsCompatible(unit, selectedSupply.unit)) {
+      setFeedback({
+        tone: "error",
+        message: `Selected unit (${unit}) is incompatible with supply unit (${selectedSupply.unit}).`,
+      });
+      return;
+    }
+    if (requirementUnit && !areUnitsCompatible(unit, requirementUnit)) {
+      setFeedback({
+        tone: "error",
+        message: `Selected unit (${unit}) is incompatible with requirement unit (${requirementUnit}).`,
+      });
       return;
     }
     setSubmitting(true);
@@ -447,11 +511,13 @@ export function SendInquiryPanel({
             <FarmerSelect
               label="Unit"
               value={unit}
-              onChange={(e) => setUnit(e.target.value as "KG" | "QUINTAL" | "TON")}
+              onChange={(e) => handleUnitChange(e.target.value as QuantityUnit)}
             >
-              <option value="KG">KG</option>
-              <option value="QUINTAL">QUINTAL</option>
-              <option value="TON">TON</option>
+              {availableUnits.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
             </FarmerSelect>
             <FarmerInput
               label={`${t("proposedPrice")} (₹/${unit})`}
@@ -462,6 +528,13 @@ export function SendInquiryPanel({
               onChange={(e) => setProposedPrice(e.target.value)}
             />
           </div>
+
+          {hasIncompatibleRequirementUnit && (
+            <FarmerFeedbackBanner
+              tone="error"
+              message={`Selected supply unit (${selectedSupply?.unit}) cannot be converted cleanly to requirement unit (${requirementUnit}). Choose a supply with a compatible unit.`}
+            />
+          )}
 
           <div>
             <label className="mb-1.5 block text-sm font-medium text-[#1E2933]">
@@ -488,6 +561,302 @@ export function SendInquiryPanel({
             >
               <Send className="h-4 w-4" />
               {submitting ? tCommon("submitting") : tCommon("sendInquiry")}
+            </FarmerButton>
+          </div>
+        </div>
+      )}
+    </FarmerInfoCard>
+  );
+}
+
+export function SendFormalOfferPanel({
+  buyerName,
+  requirementId,
+  defaultSupplyId,
+  defaultQuantity,
+  requirementUnit,
+  requirementQuantity,
+  eligibleSupplies,
+  onSubmitted,
+}: {
+  buyerName: string;
+  requirementId: number;
+  defaultSupplyId?: number | null;
+  defaultQuantity?: number | null;
+  requirementUnit?: QuantityUnit | null;
+  requirementQuantity?: number | null;
+  eligibleSupplies: EligibleSupplyOptionDto[];
+  onSubmitted?: (created: OfferDto) => void;
+}) {
+  const tCommon = useTranslations("farmer.stage6.common");
+  const tReq = useTranslations("farmer.stage6.requirements.detail");
+
+  const initialSupply =
+    eligibleSupplies.find((s) => s.supplyId === defaultSupplyId) ?? eligibleSupplies[0] ?? null;
+
+  const [selectedSupplyId, setSelectedSupplyId] = useState(
+    initialSupply ? String(initialSupply.supplyId) : ""
+  );
+  const [unit, setUnit] = useState<QuantityUnit>(initialSupply?.unit ?? "QUINTAL");
+  const [offeredQuantity, setOfferedQuantity] = useState(
+    defaultQuantity
+      ? String(defaultQuantity)
+      : initialSupply
+        ? String(initialSupply.remainingQuantity)
+        : ""
+  );
+  const [offeredPrice, setOfferedPrice] = useState(
+    initialSupply ? String(initialSupply.expectedPricePerUnit) : ""
+  );
+  const [deliveryTerms, setDeliveryTerms] = useState("");
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [createdOffer, setCreatedOffer] = useState<OfferDto | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(
+    null
+  );
+
+  const selectedSupply =
+    eligibleSupplies.find((s) => String(s.supplyId) === selectedSupplyId) ?? initialSupply;
+  const availableUnits: QuantityUnit[] = selectedSupply
+    ? getCompatibleUnits(selectedSupply.unit)
+    : [...ALL_QUANTITY_UNITS];
+  const incompatibleReqUnit = Boolean(
+    requirementUnit && selectedSupply && !areUnitsCompatible(selectedSupply.unit, requirementUnit)
+  );
+
+  const handleSupplyChange = (idStr: string) => {
+    setSelectedSupplyId(idStr);
+    const chosen = eligibleSupplies.find((s) => String(s.supplyId) === idStr);
+    if (chosen) {
+      setUnit(chosen.unit);
+      setOfferedPrice(String(chosen.expectedPricePerUnit));
+      if (requirementQuantity && requirementUnit && areUnitsCompatible(chosen.unit, requirementUnit)) {
+        const computed = computeCompatibleDefaultQuantity(
+          Number(chosen.remainingQuantity),
+          chosen.unit,
+          Number(requirementQuantity),
+          requirementUnit
+        );
+        setOfferedQuantity(String(computed.quantity));
+      } else {
+        setOfferedQuantity(String(chosen.remainingQuantity));
+      }
+    }
+  };
+
+  const handleUnitChange = (nextUnit: QuantityUnit) => {
+    if (nextUnit === unit) return;
+    if (areUnitsCompatible(unit, nextUnit)) {
+      const qtyNum = Number(offeredQuantity);
+      if (offeredQuantity.trim() !== "" && Number.isFinite(qtyNum) && qtyNum > 0) {
+        setOfferedQuantity(String(convertQuantity(qtyNum, unit, nextUnit)));
+      }
+      const priceNum = Number(offeredPrice);
+      if (offeredPrice.trim() !== "" && Number.isFinite(priceNum) && priceNum > 0) {
+        setOfferedPrice(String(convertPricePerUnit(priceNum, unit, nextUnit)));
+      }
+    }
+    setUnit(nextUnit);
+  };
+
+  const handleSubmitOffer = async () => {
+    if (submitting || createdOffer || !selectedSupply) return;
+    const qtyNum = Number(offeredQuantity);
+    const priceNum = Number(offeredPrice);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      setFeedback({ tone: "error", message: "Offered quantity must be greater than zero." });
+      return;
+    }
+    if (!Number.isFinite(priceNum) || priceNum <= 0) {
+      setFeedback({ tone: "error", message: "Offered price per unit must be greater than zero." });
+      return;
+    }
+    if (!areUnitsCompatible(unit, selectedSupply.unit)) {
+      setFeedback({
+        tone: "error",
+        message: `Offer unit (${unit}) is incompatible with supply unit (${selectedSupply.unit}).`,
+      });
+      return;
+    }
+    if (requirementUnit && !areUnitsCompatible(unit, requirementUnit)) {
+      setFeedback({
+        tone: "error",
+        message: `Offer unit (${unit}) is incompatible with requirement unit (${requirementUnit}).`,
+      });
+      return;
+    }
+    const qtyInSupply = convertQuantity(qtyNum, unit, selectedSupply.unit);
+    if (qtyInSupply > Number(selectedSupply.remainingQuantity)) {
+      setFeedback({
+        tone: "error",
+        message: `Offered quantity exceeds available supply (${selectedSupply.remainingQuantity} ${selectedSupply.unit}).`,
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const created = await submitFarmerOffer({
+        requirementId,
+        supplyListingId: selectedSupply.supplyId,
+        offeredQuantity: qtyNum,
+        unit,
+        offeredPricePerUnit: priceNum,
+        deliveryTerms: deliveryTerms.trim() || undefined,
+        message: message.trim() || undefined,
+      });
+      setCreatedOffer(created);
+      setFeedback({
+        tone: "success",
+        message: `Formal offer #${created.offerId} submitted (${created.status}).`,
+      });
+      onSubmitted?.(created);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError || err instanceof Stage6ApiError
+          ? err.message
+          : tCommon("retry");
+      setFeedback({ tone: "error", message: msg });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <FarmerInfoCard
+      title="Submit Formal Offer"
+      subtitle={`${buyerName} · Requirement #${requirementId}`}
+      actions={
+        createdOffer ? (
+          <FarmerStatusBadge tone="success">{createdOffer.status}</FarmerStatusBadge>
+        ) : (
+          <CheckCircle2 className="h-5 w-5 text-[#168653]" />
+        )
+      }
+    >
+      {feedback && (
+        <div className="mb-4">
+          <FarmerFeedbackBanner
+            tone={feedback.tone}
+            message={feedback.message}
+            onDismiss={() => setFeedback(null)}
+          />
+        </div>
+      )}
+
+      {createdOffer ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#168653]/25 bg-[#EAF7EF]/60 p-4 text-xs text-[#174B35]">
+          <div>
+            <p className="font-semibold">
+              Offer #{createdOffer.offerId} · {createdOffer.status}
+            </p>
+            <p className="mt-0.5">
+              {createdOffer.offeredQuantity} {createdOffer.unit} @ ₹
+              {Number(createdOffer.currentProposedPrice).toLocaleString("en-IN")}/
+              {createdOffer.unit}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <FarmerButton size="sm" href={`/farmer/bids/${createdOffer.offerId}`}>
+              Open Offer
+            </FarmerButton>
+            <FarmerButton size="sm" variant="secondary" href="/farmer/bids/sent">
+              View Sent Offers
+            </FarmerButton>
+          </div>
+        </div>
+      ) : eligibleSupplies.length === 0 ? (
+        <div className="space-y-3 rounded-xl border border-[#E5EAE5] bg-[#F6F8F5] p-4 text-xs text-[#64748B]">
+          <p>{tReq("noEligibleSupplies")}</p>
+          <FarmerButton variant="secondary" size="sm" href="/farmer/supply/add">
+            + Add Supply Listing
+          </FarmerButton>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <FarmerSelect
+            label="Select Supply Lot"
+            value={selectedSupplyId}
+            onChange={(e) => handleSupplyChange(e.target.value)}
+          >
+            {eligibleSupplies.map((s) => (
+              <option key={s.supplyId} value={s.supplyId}>
+                #{s.supplyId} {s.cropName || s.productName} — {s.remainingQuantity} {s.unit} @ ₹
+                {s.expectedPricePerUnit}/{s.unit}
+              </option>
+            ))}
+          </FarmerSelect>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <FarmerInput
+              label="Offered Quantity"
+              type="number"
+              min="0.001"
+              step="0.001"
+              value={offeredQuantity}
+              onChange={(e) => setOfferedQuantity(e.target.value)}
+            />
+            <FarmerSelect
+              label="Unit"
+              value={unit}
+              onChange={(e) => handleUnitChange(e.target.value as QuantityUnit)}
+            >
+              {availableUnits.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
+            </FarmerSelect>
+            <FarmerInput
+              label={`Offered Price (₹/${unit})`}
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={offeredPrice}
+              onChange={(e) => setOfferedPrice(e.target.value)}
+            />
+          </div>
+
+          {incompatibleReqUnit && (
+            <FarmerFeedbackBanner
+              tone="error"
+              message={`Selected supply unit (${selectedSupply?.unit}) is incompatible with requirement unit (${requirementUnit}).`}
+            />
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FarmerInput
+              label="Delivery / Pickup Terms (optional)"
+              value={deliveryTerms}
+              onChange={(e) => setDeliveryTerms(e.target.value)}
+              placeholder="Farm-gate pickup / 48h dispatch"
+            />
+            <FarmerInput
+              label="Offer Note (optional)"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Firm commercial quote against your requirement"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <FarmerButton variant="secondary" size="sm" href="/farmer/bids/sent">
+              View Sent Offers
+            </FarmerButton>
+            <FarmerButton
+              disabled={
+                submitting ||
+                !selectedSupply ||
+                incompatibleReqUnit ||
+                Number(offeredQuantity) <= 0 ||
+                Number(offeredPrice) <= 0
+              }
+              onClick={() => void handleSubmitOffer()}
+            >
+              <Send className="h-4 w-4" />
+              {submitting ? tCommon("submitting") : "Submit Formal Offer"}
             </FarmerButton>
           </div>
         </div>

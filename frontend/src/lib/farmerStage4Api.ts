@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api/apiClient";
 import { ApiError } from "@/lib/api/apiError";
+import type { QuantityUnit } from "@/lib/quantityUnits";
 
 export interface ProfileSectionCompletion {
   sectionKey: "personal" | "contact" | "farms" | "crops" | "documents" | string;
@@ -182,7 +183,7 @@ export interface FarmerCropItem {
   cropStatus: "PLANNED" | "ACTIVE" | "HARVESTED" | "COMPLETED" | "FAILED";
   irrigationMethod: string | null;
   harvestedQuantity: number | null;
-  harvestQuantityUnit: "KG" | "QUINTAL" | "TON" | null;
+  harvestQuantityUnit: QuantityUnit | null;
   harvestStatus: "PENDING" | "PARTIAL" | "COMPLETED" | "NOT_HARVESTED";
   fertilizerNotes: string | null;
   pestDiseaseNotes: string | null;
@@ -228,7 +229,7 @@ export interface CropUpsertPayload {
   cropStatus?: string;
   irrigationMethod?: string;
   harvestedQuantity?: number | null;
-  harvestQuantityUnit?: "KG" | "QUINTAL" | "TON" | null;
+  harvestQuantityUnit?: QuantityUnit | null;
   harvestStatus?: string;
   fertilizerNotes?: string;
   pestDiseaseNotes?: string;

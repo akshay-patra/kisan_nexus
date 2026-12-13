@@ -14,6 +14,7 @@ import {
   Wheat,
 } from "lucide-react";
 import { useI18n, useTranslations } from "@/i18n/I18nProvider";
+import { ALL_QUANTITY_UNITS, type QuantityUnit } from "@/lib/quantityUnits";
 import {
   FarmerButton,
   FarmerConfirmDialog,
@@ -72,7 +73,7 @@ interface CropFormState {
   cropStatus: string;
   irrigationMethod: string;
   harvestedQuantity: string;
-  harvestQuantityUnit: "" | "KG" | "QUINTAL" | "TON";
+  harvestQuantityUnit: "" | QuantityUnit;
   harvestStatus: string;
   fertilizerNotes: string;
   pestDiseaseNotes: string;
@@ -1079,7 +1080,7 @@ function HarvestRowEditor({
   const [qty, setQty] = useState(
     crop.harvestedQuantity !== null ? String(crop.harvestedQuantity) : ""
   );
-  const [unit, setUnit] = useState<"" | "KG" | "QUINTAL" | "TON">(
+  const [unit, setUnit] = useState<"" | QuantityUnit>(
     crop.harvestQuantityUnit ?? "KG"
   );
   const [status, setStatus] = useState<string>(crop.harvestStatus ?? "PENDING");
@@ -1115,11 +1116,13 @@ function HarvestRowEditor({
         <FarmerSelect
           label={t("fields.harvestQuantityUnit")}
           value={unit}
-          onChange={(e) => setUnit(e.target.value as "" | "KG" | "QUINTAL" | "TON")}
+          onChange={(e) => setUnit(e.target.value as "" | QuantityUnit)}
         >
-          <option value="KG">{tStage3("statuses.KG")}</option>
-          <option value="QUINTAL">{tStage3("statuses.QUINTAL")}</option>
-          <option value="TON">{tStage3("statuses.TON")}</option>
+          {ALL_QUANTITY_UNITS.map((u) => (
+            <option key={u} value={u}>
+              {tStage3(`statuses.${u}`)}
+            </option>
+          ))}
         </FarmerSelect>
         <FarmerSelect
           label={t("fields.harvestStatus")}

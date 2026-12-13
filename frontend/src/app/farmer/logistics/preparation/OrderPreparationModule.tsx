@@ -9,6 +9,7 @@ import {
   updateOrderPreparation,
   type OrderDetailDto,
   type PreparationStatus,
+  type QualityGrade,
 } from "@/lib/farmerStage7Api";
 import { OrderStatusBadge, PrepStatusBadge } from "@/components/farmer/OrdersFulfilmentUi";
 
@@ -21,19 +22,22 @@ export default function OrderPreparationModule() {
 
   const [selectedId, setSelectedId] = useState<number | "">("");
   const [preparedQty, setPreparedQty] = useState("");
-  const [grade, setGrade] = useState("A");
+  const [grade, setGrade] = useState<QualityGrade>("A");
   const [packagingNotes, setPackagingNotes] = useState("");
   const [prepStatus, setPrepStatus] = useState<PreparationStatus>("IN_PROGRESS");
   const [remarks, setRemarks] = useState("");
+
+  const toValidGrade = (val: string | null | undefined): QualityGrade =>
+    val === "B" || val === "C" ? val : "A";
 
   const syncForm = useCallback((order: OrderDetailDto | null) => {
     if (!order) return;
     const totalQty = order.items.reduce((acc, i) => acc + Number(i.quantity), 0);
     setPreparedQty(String(order.preparation?.preparedQuantity ?? totalQty));
     setGrade(
-      order.preparation?.qualityGradeConfirmed ??
-        order.items[0]?.qualityGrade ??
-        "A"
+      toValidGrade(
+        order.preparation?.qualityGradeConfirmed ?? order.items[0]?.qualityGrade
+      )
     );
     setPackagingNotes(order.preparation?.packagingNotes ?? "");
     setPrepStatus(order.preparation?.preparationStatus ?? "IN_PROGRESS");
@@ -233,13 +237,12 @@ export default function OrderPreparationModule() {
                   {t("farmer.stage7.logistics.confirmedGrade")}
                   <select
                     value={grade}
-                    onChange={(e) => setGrade(e.target.value)}
+                    onChange={(e) => setGrade(toValidGrade(e.target.value))}
                     className="mt-1 w-full rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] px-3 py-2 text-sm text-[#17251F] focus:border-[#087C53] focus:outline-none"
                   >
                     <option value="A">A</option>
                     <option value="B">B</option>
                     <option value="C">C</option>
-                    <option value="PREMIUM">PREMIUM</option>
                   </select>
                 </label>
 

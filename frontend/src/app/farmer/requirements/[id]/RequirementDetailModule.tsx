@@ -8,6 +8,7 @@ import { useTranslations } from "@/i18n/I18nProvider";
 import {
   FarmerButton,
   FarmerErrorState,
+  FarmerFeedbackBanner,
   FarmerInfoCard,
   FarmerLoadingState,
   FarmerPageHeader,
@@ -16,6 +17,7 @@ import {
 import {
   MatchFactorBreakdownPanel,
   MatchScoreBadge,
+  SendFormalOfferPanel,
   SendInquiryPanel,
   useStage6Labels,
 } from "@/components/farmer/MarketplaceUi";
@@ -24,6 +26,7 @@ import {
   Stage6ApiError,
   type RequirementDetailResponse,
 } from "@/lib/farmerStage6Api";
+import { computeCompatibleDefaultQuantity } from "@/lib/quantityUnits";
 
 export default function RequirementDetailModule() {
   const params = useParams<{ id: string }>();
@@ -71,6 +74,25 @@ export default function RequirementDetailModule() {
   const req = detail?.requirement;
   const buyer = detail?.buyer;
   const topMatch = detail?.existingMatches?.[0] ?? null;
+
+  const canInquireRequirement = Boolean(
+    req && !req.expired && (req.status === "OPEN" || req.status === "PARTIALLY_FULFILLED")
+  );
+  const defaultSupply =
+    (topMatch
+      ? detail?.eligibleSupplies.find((s) => s.supplyId === topMatch.supplyListingId)
+      : null) ??
+    detail?.eligibleSupplies?.[0] ??
+    null;
+  const compatibleDefault =
+    req && defaultSupply
+      ? computeCompatibleDefaultQuantity(
+        Number(defaultSupply.remainingQuantity),
+        defaultSupply.unit,
+        Number(req.requestedQuantity),
+        req.unit
+      )
+      : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -205,14 +227,32 @@ export default function RequirementDetailModule() {
             </FarmerInfoCard>
           )}
 
-          {!req.expired && (
-            <SendInquiryPanel
-              buyerId={req.buyerId}
-              buyerName={req.buyerDisplayName}
-              requirementId={req.requirementId}
-              defaultSupplyId={topMatch?.supplyListingId ?? null}
-              defaultQuantity={req.requestedQuantity}
-              eligibleSupplies={detail.eligibleSupplies}
+          {canInquireRequirement ? (
+            <div className="space-y-6">
+              <SendInquiryPanel
+                buyerId={req.buyerId}
+                buyerName={req.buyerDisplayName}
+                requirementId={req.requirementId}
+                defaultSupplyId={topMatch?.supplyListingId ?? null}
+                defaultQuantity={compatibleDefault ? compatibleDefault.quantity : null}
+                requirementUnit={req.unit}
+                requirementQuantity={Number(req.requestedQuantity)}
+                eligibleSupplies={detail.eligibleSupplies}
+              />
+              <SendFormalOfferPanel
+                buyerName={req.buyerDisplayName}
+                requirementId={req.requirementId}
+                defaultSupplyId={topMatch?.supplyListingId ?? null}
+                defaultQuantity={compatibleDefault ? compatibleDefault.quantity : null}
+                requirementUnit={req.unit}
+                requirementQuantity={Number(req.requestedQuantity)}
+                eligibleSupplies={detail.eligibleSupplies}
+              />
+            </div>
+          ) : (
+            <FarmerFeedbackBanner
+              tone="error"
+              message={`This buyer requirement (${req.effectiveStatus}) is closed or expired and no longer accepts inquiries or offers.`}
             />
           )}
         </>

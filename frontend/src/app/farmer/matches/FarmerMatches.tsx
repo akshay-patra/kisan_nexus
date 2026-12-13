@@ -81,7 +81,8 @@ export default function FarmerMatches() {
       if (cancelled) return;
       await loadMatches(true);
     });
-    return () => {
+
+  return () => {
       cancelled = true;
     };
   }, [loadMatches]);
@@ -246,7 +247,20 @@ export default function FarmerMatches() {
                         · {categoryLabel(match.buyerCategory)}
                       </p>
                     </div>
-                    <MatchScoreBadge score={match.score} tier={match.matchTier} />
+                    <div className="flex flex-col items-end gap-1">
+                      <MatchScoreBadge score={match.score} tier={match.matchTier} />
+                      <FarmerStatusBadge
+                        tone={
+                          match.matchStatus === "EXPIRED" || match.matchStatus === "REJECTED"
+                            ? "danger"
+                            : match.matchStatus === "CONVERTED" || match.matchStatus === "ACCEPTED"
+                              ? "success"
+                              : "neutral"
+                        }
+                      >
+                        {match.matchStatus}
+                      </FarmerStatusBadge>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F6F8F5] p-3 text-xs">

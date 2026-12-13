@@ -2,9 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, Download, RefreshCw } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
 import {
+  downloadFarmerOrderIssueEvidence,
   getFarmerOrdersDashboard,
   listFarmerOrderIssues,
   reportOrderIssue,
@@ -34,6 +35,17 @@ export default function DeliveryIssuesModule() {
 
   const [resolvingId, setResolvingId] = useState<number | null>(null);
   const [resolutionText, setResolutionText] = useState("");
+
+  const issueCategoryOptions: OrderIssueCategory[] = [
+    "PICKUP_DELAY",
+    "DELIVERY_DELAY",
+    "MISSING_QUANTITY",
+    "QUALITY_MISMATCH",
+    "DAMAGED_PRODUCE",
+    "INCORRECT_PRODUCT",
+    "CANCELLATION_REQUEST",
+    "OTHER",
+  ];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,9 +119,15 @@ export default function DeliveryIssuesModule() {
     }
   }
 
-  // Commented by agent, reason: Use canonical Tailwind v4 spacing class min-w-50 instead of min-w-[200px]
-  // className="min-w-[200px] flex-1 rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] px-3 py-1.5 text-sm text-[#17251F]"
-  // End commented by agent
+  async function handleDownloadEvidence(issueId: number) {
+    setError(null);
+    try {
+      await downloadFarmerOrderIssueEvidence(issueId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -171,13 +189,11 @@ export default function DeliveryIssuesModule() {
               onChange={(e) => setCategory(e.target.value as OrderIssueCategory)}
               className="mt-1 w-full rounded-xl border border-[#D4E6DA] bg-[#F9FCFA] px-3 py-2 text-sm text-[#17251F] focus:border-[#087C53] focus:outline-none"
             >
-              <option value="PICKUP_DELAY">{t("farmer.stage7.issueCategory.PICKUP_DELAY")}</option>
-              <option value="DELIVERY_DELAY">{t("farmer.stage7.issueCategory.DELIVERY_DELAY")}</option>
-              <option value="QUANTITY_SHORTAGE">{t("farmer.stage7.issueCategory.QUANTITY_SHORTAGE")}</option>
-              <option value="QUALITY_ISSUE">{t("farmer.stage7.issueCategory.QUALITY_ISSUE")}</option>
-              <option value="BUYER_UNAVAILABLE">{t("farmer.stage7.issueCategory.BUYER_UNAVAILABLE")}</option>
-              <option value="DAMAGED_GOODS">{t("farmer.stage7.issueCategory.DAMAGED_GOODS")}</option>
-              <option value="OTHER">{t("farmer.stage7.issueCategory.OTHER")}</option>
+              {issueCategoryOptions.map((cat) => (
+                <option key={cat} value={cat}>
+                  {t(`farmer.stage7.issueCategory.${cat}`)}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -250,6 +266,18 @@ export default function DeliveryIssuesModule() {
                   {getIssueCategoryLabel(t, issue.category)}
                 </h3>
                 <p className="text-sm text-[#17251F]">{issue.description}</p>
+                {issue.hasEvidence && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadEvidence(issue.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4E6DA] bg-[#F4FBF7] px-3 py-1.5 text-xs font-semibold text-[#087C53] hover:bg-[#DFF8EA]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      {t("farmer.stage7.logistics.evidenceUpload")}
+                    </button>
+                  </div>
+                )}
                 {issue.resolutionRemarks && (
                   <p className="rounded-xl bg-[#F4FBF7] p-3 text-xs text-[#103D30]">
                     {issue.resolutionRemarks}

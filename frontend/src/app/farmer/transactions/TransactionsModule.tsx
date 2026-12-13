@@ -3,13 +3,16 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, ReceiptText, RefreshCw } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
-import { listFarmerTransactions, type TransactionPageDto } from "@/lib/farmerStage8Api";
+import {
+  exportFarmerTransactionsCsv,
+  listFarmerTransactions,
+  type TransactionPageDto,
+} from "@/lib/farmerStage8Api";
 import {
   FinanceStatusBadge,
   formatDateTime,
   formatInr,
 } from "@/components/farmer/FinanceUi";
-import { tokenStore } from "@/lib/auth/tokenStore";
 
 export default function TransactionsModule() {
   const t = useTranslations();
@@ -41,22 +44,23 @@ export default function TransactionsModule() {
   }, [load, page]);
 
   async function handleDownloadCsv() {
+    setError(null);
+    let url: string | null = null;
     try {
-      const token = tokenStore.getAccessToken();
-      const res = await fetch("/api/farmer/finance/transactions/export", {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Export failed");
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
+      const { blob } = await exportFarmerTransactionsCsv();
+      url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = "kisan-nexus-statement.csv";
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("farmer.stage8.common.errorFallback"));
+    } finally {
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
     }
   }
 

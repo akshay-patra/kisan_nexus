@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api/apiClient";
 import { ApiError } from "@/lib/api/apiError";
+import type { QuantityUnit } from "@/lib/quantityUnits";
 
 export type BuyerCategoryType =
   | "RETAIL"
@@ -39,7 +40,7 @@ export interface BuyerCropPrefDto {
   preferredQuality: "A" | "B" | "C" | null;
   minQuantity: number | null;
   maxQuantity: number | null;
-  unit: "KG" | "QUINTAL" | "TON" | null;
+  unit: QuantityUnit | null;
 }
 
 export interface PublicBuyerCardDto {
@@ -68,7 +69,7 @@ export interface PublicRequirementSummaryItemDto {
   cropCategory: string | null;
   varietyPreference: string | null;
   requestedQuantity: number;
-  unit: "KG" | "QUINTAL" | "TON";
+  unit: QuantityUnit;
   targetPricePerUnit: number | null;
   currency: string;
   minQuality: "A" | "B" | "C";
@@ -143,7 +144,7 @@ export interface EligibleSupplyOptionDto {
   cropName: string | null;
   cropVariety: string | null;
   remainingQuantity: number;
-  unit: "KG" | "QUINTAL" | "TON";
+  unit: QuantityUnit;
   expectedPricePerUnit: number;
   currency: string;
   quality: "A" | "B" | "C";
@@ -168,7 +169,7 @@ export interface SmartMatchDto {
   cropName: string;
   supplyVariety: string | null;
   supplyRemainingQuantity: number;
-  supplyUnit: "KG" | "QUINTAL" | "TON";
+  supplyUnit: QuantityUnit;
   supplyPricePerUnit: number;
   supplyCurrency: string;
   supplyQuality: "A" | "B" | "C";
@@ -179,7 +180,7 @@ export interface SmartMatchDto {
   buyerCategory: BuyerCategoryType | null;
   buyerVerificationStatus: string;
   requirementQuantity: number;
-  requirementUnit: "KG" | "QUINTAL" | "TON";
+  requirementUnit: QuantityUnit;
   requirementPricePerUnit: number | null;
   requirementCurrency: string;
   requirementMinQuality: "A" | "B" | "C";
@@ -260,7 +261,7 @@ export interface BuyerInquiryDto {
   cropName: string;
   cropVariety: string | null;
   proposedQuantity: number;
-  unit: "KG" | "QUINTAL" | "TON";
+  unit: QuantityUnit;
   proposedPricePerUnit: number | null;
   currency: string;
   message: string;
@@ -396,7 +397,7 @@ export function submitBuyerInquiry(payload: {
   requirementId?: number | null;
   supplyListingId: number;
   proposedQuantity: number;
-  unit: "KG" | "QUINTAL" | "TON";
+  unit: QuantityUnit;
   proposedPricePerUnit?: number | null;
   message: string;
 }): Promise<BuyerInquiryDto> {

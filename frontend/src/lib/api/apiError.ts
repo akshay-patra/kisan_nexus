@@ -75,18 +75,25 @@ function extractFieldErrors(payload: unknown): Record<string, string> {
     return result;
   }
   const record = payload as ApiErrorResponsePayload;
-  if (!Array.isArray(record.errors)) {
-    return result;
+  if (record.fieldErrors && typeof record.fieldErrors === "object" && !Array.isArray(record.fieldErrors)) {
+    for (const [field, msg] of Object.entries(record.fieldErrors)) {
+      if (field.trim() && typeof msg === "string" && msg.trim()) {
+        result[field] = msg.trim();
+      }
+    }
   }
-  for (const item of record.errors) {
-    if (
-      item &&
-      typeof item.field === "string" &&
-      item.field.trim() &&
-      typeof item.defaultMessage === "string" &&
-      item.defaultMessage.trim()
-    ) {
-      result[item.field] = item.defaultMessage.trim();
+  if (Array.isArray(record.errors)) {
+    for (const item of record.errors) {
+      if (
+        item &&
+        typeof item.field === "string" &&
+        item.field.trim() &&
+        typeof item.defaultMessage === "string" &&
+        item.defaultMessage.trim() &&
+        !(item.field in result)
+      ) {
+        result[item.field] = item.defaultMessage.trim();
+      }
     }
   }
   return result;
@@ -129,6 +136,10 @@ export function normalizeHttpApiError(
     409: {
       code: "CONFLICT",
       message: "This request conflicts with existing account or resource data.",
+    },
+    413: {
+      code: "VALIDATION_ERROR",
+      message: "Uploaded file exceeds maximum allowed size.",
     },
     422: {
       code: "UNPROCESSABLE_ENTITY",

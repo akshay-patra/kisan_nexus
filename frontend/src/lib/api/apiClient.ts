@@ -31,6 +31,13 @@ export interface ApiClientConfig {
 
 const IDEMPOTENT_METHODS = new Set(["GET", "HEAD", "OPTIONS", "PUT", "DELETE"]);
 
+export function createIdempotencyKey(prefix = "kn"): string {
+  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.randomUUID === "function") {
+    return `${prefix}-${globalThis.crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 const NO_REFRESH_PATHS = [
   "/api/auth/login",
   "/api/auth/register",
@@ -132,7 +139,7 @@ export class ApiClient {
   async requestBlob(
     path: string,
     options: ApiRequestOptions = {}
-  ): Promise<{ blob: Blob; contentType: string }> {
+  ): Promise<{ blob: Blob; contentType: string; contentDisposition?: string | null }> {
     return this.requestBlobInternal(path, options, false);
   }
 
@@ -140,7 +147,7 @@ export class ApiClient {
     path: string,
     options: ApiRequestOptions,
     hasRetried: boolean
-  ): Promise<{ blob: Blob; contentType: string }> {
+  ): Promise<{ blob: Blob; contentType: string; contentDisposition?: string | null }> {
     const res = await this.executeFetch(path, {
       ...options,
       headers: {
@@ -153,6 +160,7 @@ export class ApiClient {
       return {
         blob,
         contentType: res.headers.get("content-type") ?? blob.type ?? "application/octet-stream",
+        contentDisposition: res.headers.get("content-disposition"),
       };
     }
 

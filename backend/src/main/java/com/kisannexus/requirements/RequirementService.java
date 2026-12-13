@@ -47,16 +47,48 @@ public class RequirementService {
             QualityGrade maxQuality,
             String deliveryLocation,
             @NotNull LocalDate requiredBy,
-            String deliveryWindow
+            String deliveryWindow,
+            String varietyPreference,
+            String packagingRequirements,
+            String deliveryOrPickupMode,
+            LocalDate expiresAt,
+            String currency
     ) {
+        public RequirementCreateRequest(
+                Long productId,
+                BigDecimal requestedQuantity,
+                QuantityUnit unit,
+                BigDecimal targetPricePerUnit,
+                QualityGrade minQuality,
+                QualityGrade maxQuality,
+                String deliveryLocation,
+                LocalDate requiredBy,
+                String deliveryWindow
+        ) {
+            this(productId, requestedQuantity, unit, targetPricePerUnit, minQuality, maxQuality,
+                    deliveryLocation, requiredBy, deliveryWindow, null, null, null, null, null);
+        }
     }
 
     public record RequirementUpdateRequest(
             @DecimalMin("0.001") BigDecimal requestedQuantity,
             BigDecimal targetPricePerUnit,
             String deliveryLocation,
-            LocalDate requiredBy
+            LocalDate requiredBy,
+            String varietyPreference,
+            String packagingRequirements,
+            String deliveryOrPickupMode,
+            LocalDate expiresAt,
+            String currency
     ) {
+        public RequirementUpdateRequest(
+                BigDecimal requestedQuantity,
+                BigDecimal targetPricePerUnit,
+                String deliveryLocation,
+                LocalDate requiredBy
+        ) {
+            this(requestedQuantity, targetPricePerUnit, deliveryLocation, requiredBy, null, null, null, null, null);
+        }
     }
 
     public record BuyerRequirementResponse(
@@ -72,7 +104,12 @@ public class RequirementService {
             String deliveryLocation,
             LocalDate requiredBy,
             String deliveryWindow,
-            RequirementStatus status
+            RequirementStatus status,
+            String varietyPreference,
+            String packagingRequirements,
+            String deliveryOrPickupMode,
+            LocalDate expiresAt,
+            String currency
     ) {
     }
 
@@ -84,7 +121,12 @@ public class RequirementService {
             QuantityUnit unit,
             QualityGrade minQuality,
             LocalDate requiredBy,
-            RequirementStatus status
+            RequirementStatus status,
+            String varietyPreference,
+            String packagingRequirements,
+            String deliveryOrPickupMode,
+            LocalDate expiresAt,
+            String currency
     ) {
     }
 
@@ -111,6 +153,12 @@ public class RequirementService {
                 : buyer.getDeliveryLocation());
         req.setRequiredBy(request.requiredBy());
         req.setDeliveryWindow(request.deliveryWindow());
+        req.setVarietyPreference(trimToNull(request.varietyPreference()));
+        req.setPackagingRequirements(trimToNull(request.packagingRequirements()));
+        req.setDeliveryOrPickupMode(trimToNull(request.deliveryOrPickupMode()));
+        req.setExpiresAt(request.expiresAt());
+        String currency = trimToNull(request.currency());
+        req.setCurrency(currency != null ? currency.toUpperCase() : "INR");
         req.setStatus(RequirementStatus.OPEN);
         req = requirementRepository.save(req);
         return toResponse(req);
@@ -159,6 +207,21 @@ public class RequirementService {
         if (request.requiredBy() != null) {
             req.setRequiredBy(request.requiredBy());
         }
+        if (request.varietyPreference() != null) {
+            req.setVarietyPreference(trimToNull(request.varietyPreference()));
+        }
+        if (request.packagingRequirements() != null) {
+            req.setPackagingRequirements(trimToNull(request.packagingRequirements()));
+        }
+        if (request.deliveryOrPickupMode() != null) {
+            req.setDeliveryOrPickupMode(trimToNull(request.deliveryOrPickupMode()));
+        }
+        if (request.expiresAt() != null) {
+            req.setExpiresAt(request.expiresAt());
+        }
+        if (request.currency() != null && !request.currency().isBlank()) {
+            req.setCurrency(request.currency().trim().toUpperCase());
+        }
         return toResponse(requirementRepository.save(req));
     }
 
@@ -184,7 +247,12 @@ public class RequirementService {
                         r.getUnit(),
                         r.getMinQuality(),
                         r.getRequiredBy(),
-                        r.getStatus()
+                        r.getStatus(),
+                        r.getVarietyPreference(),
+                        r.getPackagingRequirements(),
+                        r.getDeliveryOrPickupMode(),
+                        r.getExpiresAt(),
+                        r.getCurrency()
                 ))
                 .toList();
     }
@@ -203,7 +271,18 @@ public class RequirementService {
                 r.getDeliveryLocation(),
                 r.getRequiredBy(),
                 r.getDeliveryWindow(),
-                r.getStatus()
+                r.getStatus(),
+                r.getVarietyPreference(),
+                r.getPackagingRequirements(),
+                r.getDeliveryOrPickupMode(),
+                r.getExpiresAt(),
+                r.getCurrency()
         );
+    }
+
+    private static String trimToNull(String val) {
+        if (val == null) return null;
+        String t = val.trim();
+        return t.isEmpty() ? null : t;
     }
 }

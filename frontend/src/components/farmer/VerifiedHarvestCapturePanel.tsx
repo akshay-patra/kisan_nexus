@@ -84,6 +84,25 @@ export function VerifiedHarvestCapturePanel({
   }, []);
 
   useEffect(() => {
+    stopCamera();
+    setSession(null);
+    setPhotos((prev) => {
+      for (const p of prev) {
+        URL.revokeObjectURL(p.previewUrl);
+      }
+      return [];
+    });
+    setCameraError(null);
+    setGpsStatus("idle");
+    setGpsError(null);
+    setLatitude("");
+    setLongitude("");
+    setAccuracyMeters(null);
+    setLocationSource(null);
+    setFeedback(null);
+  }, [supply.id, stopCamera]);
+
+  useEffect(() => {
     return () => {
       stopCamera();
       for (const p of photos) {
@@ -231,8 +250,7 @@ export function VerifiedHarvestCapturePanel({
 
     try {
       const hasAnyCamera = photos.some((p) => p.source === "CAMERA_CAPTURE");
-      const allCamera = photos.every((p) => p.source === "CAMERA_CAPTURE");
-      const evidenceSource = allCamera && hasAnyCamera ? "CAMERA_CAPTURE" : "FILE_UPLOAD";
+      const evidenceSource = hasAnyCamera ? "CAMERA_CAPTURE" : "FILE_UPLOAD";
 
       const latNum = latitude.trim() ? Number(latitude) : null;
       const lngNum = longitude.trim() ? Number(longitude) : null;
@@ -243,6 +261,7 @@ export function VerifiedHarvestCapturePanel({
 
       const res = await submitCaptureEvidence(supply.id, {
         sessionToken: session.sessionToken,
+        challengeNonce: session.challengeNonce,
         evidenceSource,
         latitude: latNum,
         longitude: lngNum,
@@ -250,6 +269,8 @@ export function VerifiedHarvestCapturePanel({
         locationSource: effectiveLocSource,
         deviceCapturedAt: photos[0].capturedAt,
         files: photos.map((p) => p.file),
+        fileSources: photos.map((p) => p.source),
+        fileCapturedAts: photos.map((p) => p.capturedAt),
       });
 
       stopCamera();

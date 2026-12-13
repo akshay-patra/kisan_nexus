@@ -225,15 +225,25 @@ export default function FarmerSupply() {
   );
 
   const handlePauseResume = async (item: SupplyDetailDto) => {
-    const targetStatus = item.status === "PAUSED" ? "AVAILABLE" : "PAUSED";
+    const isVerifiedPaused =
+      item.status === "PAUSED" &&
+      item.verificationStatus === "EVIDENCE_ACCEPTED";
+    const targetStatus =
+      item.status === "AVAILABLE"
+        ? "PAUSED"
+        : isVerifiedPaused
+          ? "AVAILABLE"
+          : "PENDING_VERIFICATION";
+    const reason =
+      targetStatus === "PAUSED"
+        ? "Paused by farmer from My Supplies"
+        : targetStatus === "PENDING_VERIFICATION"
+          ? "Submitted for Admin verification from My Supplies"
+          : "Resumed verified supply listing by farmer";
     setBusyId(item.id);
     setFeedback(null);
     try {
-      await transitionSupplyStatus(
-        item.id,
-        targetStatus,
-        targetStatus === "PAUSED" ? "Paused by farmer from My Supplies" : "Resumed by farmer"
-      );
+      await transitionSupplyStatus(item.id, targetStatus, reason);
       setFeedback({ tone: "success", message: t("statusUpdated") });
       await loadSupplies();
     } catch (err) {
@@ -479,7 +489,12 @@ export default function FarmerSupply() {
                       {paginatedSupplies.map((item) => {
                         const firstImg = item.images[0];
                         const canPauseResume =
-                          item.status === "AVAILABLE" || item.status === "PAUSED";
+                          item.status === "AVAILABLE" ||
+                          item.status === "PAUSED" ||
+                          item.status === "DRAFT";
+                        const isVerifiedPaused =
+                          item.status === "PAUSED" &&
+                          item.verificationStatus === "EVIDENCE_ACCEPTED";
                         const canDelete = Number(item.quantityReserved ?? 0) <= 0;
                         return (
                           <tr
@@ -574,15 +589,15 @@ export default function FarmerSupply() {
                                     disabled={busyId === item.id}
                                     onClick={() => void handlePauseResume(item)}
                                   >
-                                    {item.status === "PAUSED" ? (
-                                      <>
-                                        <PlayCircle className="h-3.5 w-3.5" />
-                                        {t("resume")}
-                                      </>
-                                    ) : (
+                                    {item.status === "AVAILABLE" ? (
                                       <>
                                         <PauseCircle className="h-3.5 w-3.5" />
                                         {t("pause")}
+                                      </>
+                                    ) : (
+                                      <>
+                                        <PlayCircle className="h-3.5 w-3.5" />
+                                        {isVerifiedPaused ? t("resume") : t("submitForVerification")}
                                       </>
                                     )}
                                   </FarmerButton>
@@ -610,7 +625,12 @@ export default function FarmerSupply() {
               <div className="grid gap-3 lg:hidden">
                 {paginatedSupplies.map((item) => {
                   const canPauseResume =
-                    item.status === "AVAILABLE" || item.status === "PAUSED";
+                    item.status === "AVAILABLE" ||
+                    item.status === "PAUSED" ||
+                    item.status === "DRAFT";
+                  const isVerifiedPaused =
+                    item.status === "PAUSED" &&
+                    item.verificationStatus === "EVIDENCE_ACCEPTED";
                   const canDelete = Number(item.quantityReserved ?? 0) <= 0;
                   return (
                     <div
@@ -678,7 +698,11 @@ export default function FarmerSupply() {
                               disabled={busyId === item.id}
                               onClick={() => void handlePauseResume(item)}
                             >
-                              {item.status === "PAUSED" ? t("resume") : t("pause")}
+                              {item.status === "AVAILABLE"
+                                ? t("pause")
+                                : isVerifiedPaused
+                                  ? t("resume")
+                                  : t("submitForVerification")}
                             </FarmerButton>
                           )}
                           {canDelete && (

@@ -136,8 +136,9 @@ class SupplyStage5IntegrationTest {
                         .content("{\"supplyListingId\":" + listingId + "}"))
                 .andExpect(status().isCreated())
                 .andReturn();
-        String expiredToken = objectMapper.readTree(expiredSessRes.getResponse().getContentAsString())
-                .get("sessionToken").asString();
+        JsonNode expiredSessJson = objectMapper.readTree(expiredSessRes.getResponse().getContentAsString());
+        String expiredToken = expiredSessJson.get("sessionToken").asString();
+        String expiredNonce = expiredSessJson.get("challengeNonce").asString();
         CaptureSession expSession = captureSessionRepository
                 .findBySessionTokenAndFarmerId(expiredToken, farmerA.farmer().getId())
                 .orElseThrow();
@@ -150,6 +151,7 @@ class SupplyStage5IntegrationTest {
         mockMvc.perform(multipart("/api/farmer/supply-portal/" + listingId + "/evidence")
                         .file(validJpg)
                         .param("sessionToken", expiredToken)
+                        .param("challengeNonce", expiredNonce)
                         .param("evidenceSource", "CAMERA_CAPTURE")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + farmerA.token()))
                 .andExpect(status().isBadRequest());
@@ -161,14 +163,16 @@ class SupplyStage5IntegrationTest {
                         .content("{\"supplyListingId\":" + listingId + "}"))
                 .andExpect(status().isCreated())
                 .andReturn();
-        String sessionToken = objectMapper.readTree(sessRes.getResponse().getContentAsString())
-                .get("sessionToken").asString();
+        JsonNode sessJson = objectMapper.readTree(sessRes.getResponse().getContentAsString());
+        String sessionToken = sessJson.get("sessionToken").asString();
+        String challengeNonce = sessJson.get("challengeNonce").asString();
 
         // Invalid non-image rejected
         MockMultipartFile fakeImg = new MockMultipartFile("files", "bad.txt", "text/plain", "hello".getBytes());
         mockMvc.perform(multipart("/api/farmer/supply-portal/" + listingId + "/evidence")
                         .file(fakeImg)
                         .param("sessionToken", sessionToken)
+                        .param("challengeNonce", challengeNonce)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + farmerA.token()))
                 .andExpect(status().isBadRequest());
 
@@ -176,6 +180,7 @@ class SupplyStage5IntegrationTest {
         MvcResult evRes = mockMvc.perform(multipart("/api/farmer/supply-portal/" + listingId + "/evidence")
                         .file(validJpg)
                         .param("sessionToken", sessionToken)
+                        .param("challengeNonce", challengeNonce)
                         .param("evidenceSource", "CAMERA_CAPTURE")
                         .param("latitude", "18.2345")
                         .param("longitude", "75.6789")
@@ -208,12 +213,14 @@ class SupplyStage5IntegrationTest {
                         .content("{\"supplyListingId\":" + listingId + "}"))
                 .andExpect(status().isCreated())
                 .andReturn();
-        String session2Token = objectMapper.readTree(sess2Res.getResponse().getContentAsString())
-                .get("sessionToken").asString();
+        JsonNode sess2Json = objectMapper.readTree(sess2Res.getResponse().getContentAsString());
+        String session2Token = sess2Json.get("sessionToken").asString();
+        String session2Nonce = sess2Json.get("challengeNonce").asString();
 
         mockMvc.perform(multipart("/api/farmer/supply-portal/" + listingId + "/evidence")
                         .file(validJpg)
                         .param("sessionToken", session2Token)
+                        .param("challengeNonce", session2Nonce)
                         .param("evidenceSource", "CAMERA_CAPTURE")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + farmerA.token()))
                 .andExpect(status().isBadRequest());

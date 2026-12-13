@@ -302,6 +302,26 @@ public class SupplyStage5Service {
             throw new IllegalArgumentException(
                     "Invalid status transition from " + current.name() + " to " + target.name());
         }
+        if (target == SupplyStatus.AVAILABLE) {
+            if (listing.getVerificationStatus() != SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+                    || listing.getVerifiedAt() == null) {
+                throw new IllegalStateException(
+                        "Supply listing cannot transition to AVAILABLE without accepted Admin verification");
+            }
+            if (listing.getInspectionStatus() == InspectionStatus.FAILED) {
+                throw new IllegalStateException(
+                        "Supply listing failed quality inspection and cannot become AVAILABLE");
+            }
+            if (isExpired(listing, LocalDate.now(IST))) {
+                throw new IllegalStateException(
+                        "Expired supply listing cannot be resumed as AVAILABLE");
+            }
+            if (listing.getUnreservedQuantity().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalStateException(
+                        "Supply listing has no remaining available quantity");
+            }
+            validateSupplyDates(listing.getHarvestDate(), listing.getAvailableFrom(), listing.getAvailableUntil());
+        }
 
         listing.setStatus(target);
         listing = supplyRepository.save(listing);
@@ -350,10 +370,10 @@ public class SupplyStage5Service {
     ) {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
 
-        SupplyListing listing = null;
-        if (request.supplyListingId() != null) {
-            listing = requireOwnedSupply(request.supplyListingId(), farmer);
+        if (request.supplyListingId() == null) {
+            throw new IllegalArgumentException("Supply listing ID is required to start an evidence capture session");
         }
+        SupplyListing listing = requireOwnedSupply(request.supplyListingId(), farmer);
         FarmerFarm farm = request.farmId() != null
                 ? farmRepository.findByIdAndFarmerId(request.farmId(), farmer.getId())
                         .orElseThrow(() -> new AccessDeniedException("Farm not found or access denied"))
@@ -393,13 +413,16 @@ public class SupplyStage5Service {
             AuthenticatedPrincipal principal,
             Long listingId,
             String sessionToken,
+            String challengeNonce,
             String evidenceSource,
             BigDecimal latitude,
             BigDecimal longitude,
             Integer accuracyMeters,
             String locationSource,
             Instant deviceCapturedAt,
-            List<MultipartFile> files
+            List<MultipartFile> files,
+            List<String> fileSources,
+            List<Instant> fileCapturedAts
     ) {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
         SupplyListing listing = requireOwnedSupply(listingId, farmer);
@@ -407,13 +430,16 @@ public class SupplyStage5Service {
         if (!hasText(sessionToken)) {
             throw new IllegalArgumentException("Capture session token is required");
         }
+        if (!hasText(challengeNonce)) {
+            throw new IllegalArgumentException("Capture challenge nonce is required");
+        }
 
         CaptureSession session = captureSessionRepository
                 .findBySessionTokenAndFarmerId(sessionToken.trim(), farmer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Capture session not found or access denied"));
 
         Instant now = Instant.now();
-        if (!"OPEN".equals(session.getStatus())) {
+        if (!"OPEN".equals(session.getStatus()) || session.getSubmittedAt() != null) {
             throw new IllegalArgumentException("Capture session is no longer open (" + session.getStatus() + ")");
         }
         if (session.getExpiresAt().isBefore(now)) {
@@ -421,33 +447,53 @@ public class SupplyStage5Service {
             captureSessionRepository.save(session);
             throw new IllegalArgumentException("Capture session has expired; start a fresh capture session");
         }
-        if (session.getSupplyListing() != null && !Objects.equals(session.getSupplyListing().getId(), listing.getId())) {
+        if (session.getSupplyListing() == null || !Objects.equals(session.getSupplyListing().getId(), listing.getId())) {
             throw new AccessDeniedException("Capture session does not match this supply listing");
+        }
+        if (!Objects.equals(session.getChallengeNonce(), challengeNonce.trim())) {
+            throw new IllegalArgumentException("Capture challenge nonce mismatch; start a fresh capture session");
         }
 
         if (files == null || files.isEmpty()) {
             throw new IllegalArgumentException("Attach at least one captured photograph");
+        }
+        if (fileSources != null && !fileSources.isEmpty() && fileSources.size() != files.size()) {
+            throw new IllegalArgumentException("Evidence source list count must match uploaded file count");
+        }
+        if (fileCapturedAts != null && !fileCapturedAts.isEmpty() && fileCapturedAts.size() != files.size()) {
+            throw new IllegalArgumentException("Evidence timestamp list count must match uploaded file count");
         }
         List<SupplyListingImage> existingImages = imageRepository.findByListingIdOrderBySortOrderAsc(listing.getId());
         if (existingImages.size() + files.size() > MAX_IMAGES_PER_LISTING) {
             throw new IllegalArgumentException("Maximum " + MAX_IMAGES_PER_LISTING + " images allowed per supply listing");
         }
 
-        String normalizedPhotoSource = "CAMERA_CAPTURE".equalsIgnoreCase(evidenceSource)
-                ? "CAMERA_CAPTURE"
-                : "FILE_UPLOAD";
-
-        List<String> warnings = new ArrayList<>();
-        if ("FILE_UPLOAD".equals(normalizedPhotoSource)) {
-            warnings.add("Standard file upload submitted; not classified as live browser camera capture.");
-        }
+        String fallbackPhotoSource = normalizeEvidenceSource(evidenceSource, true);
+        boolean anyCamera = false;
+        boolean anyUpload = false;
 
         int sortOrder = existingImages.size();
         Set<String> batchHashes = new HashSet<>();
         List<String> storedKeysForCleanup = new ArrayList<>();
 
         try {
-            for (MultipartFile file : files) {
+            for (int i = 0; i < files.size(); i++) {
+                MultipartFile file = files.get(i);
+                String rawSource = (fileSources != null && i < fileSources.size())
+                        ? fileSources.get(i)
+                        : fallbackPhotoSource;
+                String itemSource = normalizeEvidenceSource(rawSource, false);
+                if ("CAMERA_CAPTURE".equals(itemSource)) {
+                    anyCamera = true;
+                } else {
+                    anyUpload = true;
+                }
+
+                Instant rawCapturedAt = (fileCapturedAts != null && i < fileCapturedAts.size() && fileCapturedAts.get(i) != null)
+                        ? fileCapturedAts.get(i)
+                        : deviceCapturedAt;
+                Instant itemCapturedAt = validateEvidenceTimestamp(rawCapturedAt, itemSource, session, now);
+
                 PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedImage(
                         file,
                         "farmer-" + farmer.getId() + "/supply-" + listing.getId()
@@ -468,8 +514,8 @@ public class SupplyStage5Service {
                 img.setContentType(stored.contentType());
                 img.setFileSizeBytes(stored.fileSizeBytes());
                 img.setSha256Hash(stored.sha256Hash());
-                img.setEvidenceSource(normalizedPhotoSource);
-                img.setCapturedAt(deviceCapturedAt != null ? deviceCapturedAt : now);
+                img.setEvidenceSource(itemSource);
+                img.setCapturedAt(itemCapturedAt);
                 img.setSortOrder(sortOrder++);
                 imageRepository.save(img);
             }
@@ -478,6 +524,13 @@ public class SupplyStage5Service {
                 storageService.deleteIfExists(key);
             }
             throw ex;
+        }
+
+        List<String> warnings = new ArrayList<>();
+        if (!anyCamera && anyUpload) {
+            warnings.add("Standard file upload submitted; not classified as live browser camera capture.");
+        } else if (anyCamera && anyUpload) {
+            warnings.add("Mixed evidence batch recorded: live camera captures and uploaded files stored with per-item sources.");
         }
 
         boolean flagged = false;
@@ -654,17 +707,53 @@ public class SupplyStage5Service {
                 .orElseThrow(() -> new AccessDeniedException("Supply listing is not accessible"));
     }
 
+    private String normalizeEvidenceSource(String raw, boolean allowDefault) {
+        if (!hasText(raw)) {
+            if (allowDefault) return "FILE_UPLOAD";
+            throw new IllegalArgumentException("Evidence source is required for each uploaded item");
+        }
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        if ("CAMERA_CAPTURE".equals(upper) || "FILE_UPLOAD".equals(upper)) {
+            return upper;
+        }
+        throw new IllegalArgumentException("Unsupported evidence source: " + raw);
+    }
+
+    private Instant validateEvidenceTimestamp(
+            Instant rawCapturedAt,
+            String itemSource,
+            CaptureSession session,
+            Instant serverNow
+    ) {
+        if (rawCapturedAt == null) {
+            return serverNow;
+        }
+        if (rawCapturedAt.isAfter(serverNow.plus(5, ChronoUnit.MINUTES))) {
+            throw new IllegalArgumentException("Captured timestamp cannot be in the future");
+        }
+        if ("CAMERA_CAPTURE".equals(itemSource) && session.getCreatedAt() != null
+                && rawCapturedAt.isBefore(session.getCreatedAt().minusSeconds(60))) {
+            throw new IllegalArgumentException("Live camera capture timestamp predates the active capture session");
+        }
+        return rawCapturedAt;
+    }
+
     private Product resolveProduct(Long productId, String productName, FarmerCrop crop) {
-        if (crop != null && crop.getProduct() != null) {
-            return crop.getProduct();
-        }
-        if (productId != null) {
-            return productRepository.findById(productId)
-                    .orElseThrow(() -> new IllegalArgumentException("Selected product does not exist"));
-        }
         String cleanName = hasText(productName)
                 ? productName.trim()
                 : (crop != null && hasText(crop.getCropName()) ? crop.getCropName().trim() : null);
+
+        if (productId != null) {
+            Product selected = productRepository.findById(productId)
+                    .orElseThrow(() -> new IllegalArgumentException("Selected product does not exist"));
+            if (cleanName == null || selected.getName().equalsIgnoreCase(cleanName)) {
+                return selected;
+            }
+        }
+        if (crop != null && crop.getProduct() != null
+                && (cleanName == null || crop.getProduct().getName().equalsIgnoreCase(cleanName))) {
+            return crop.getProduct();
+        }
         if (cleanName == null) {
             throw new IllegalArgumentException("Select a registered crop or specify a produce name");
         }
@@ -690,7 +779,7 @@ public class SupplyStage5Service {
 
     private boolean isPermittedFarmerTransition(SupplyStatus current, SupplyStatus target) {
         return switch (current) {
-            case DRAFT -> EnumSet.of(SupplyStatus.PENDING_VERIFICATION, SupplyStatus.AVAILABLE, SupplyStatus.CANCELLED).contains(target);
+            case DRAFT -> EnumSet.of(SupplyStatus.PENDING_VERIFICATION, SupplyStatus.CANCELLED).contains(target);
             case PENDING_VERIFICATION -> EnumSet.of(SupplyStatus.PAUSED, SupplyStatus.DRAFT, SupplyStatus.CANCELLED).contains(target);
             case AVAILABLE -> EnumSet.of(SupplyStatus.PAUSED, SupplyStatus.CANCELLED).contains(target);
             case PAUSED -> EnumSet.of(SupplyStatus.AVAILABLE, SupplyStatus.PENDING_VERIFICATION, SupplyStatus.CANCELLED).contains(target);

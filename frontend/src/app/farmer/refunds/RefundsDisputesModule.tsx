@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
+import { createIdempotencyKey } from "@/lib/api/apiClient";
 import {
   createFarmerDispute,
   listFarmerDisputes,
@@ -28,6 +29,7 @@ export default function RefundsDisputesModule() {
   const [paymentId, setPaymentId] = useState("");
   const [refundAmount, setRefundAmount] = useState("");
   const [refundReason, setRefundReason] = useState("");
+  const pendingRefundKeyRef = useRef<string | null>(null);
 
   const [orderId, setOrderId] = useState("");
   const [subject, setSubject] = useState("");
@@ -62,12 +64,17 @@ export default function RefundsDisputesModule() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    if (!pendingRefundKeyRef.current) {
+      pendingRefundKeyRef.current = createIdempotencyKey("ref");
+    }
     try {
       await requestFarmerRefund({
         paymentId: Number(paymentId),
         refundAmount: Number(refundAmount),
         reason: refundReason.trim(),
+        idempotencyKey: pendingRefundKeyRef.current,
       });
+      pendingRefundKeyRef.current = null;
       setPaymentId("");
       setRefundAmount("");
       setRefundReason("");

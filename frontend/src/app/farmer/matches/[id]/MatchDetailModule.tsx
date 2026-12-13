@@ -8,6 +8,7 @@ import { useTranslations } from "@/i18n/I18nProvider";
 import {
   FarmerButton,
   FarmerErrorState,
+  FarmerFeedbackBanner,
   FarmerInfoCard,
   FarmerLoadingState,
   FarmerPageHeader,
@@ -15,6 +16,7 @@ import {
 import {
   MatchFactorBreakdownPanel,
   MatchScoreBadge,
+  SendFormalOfferPanel,
   SendInquiryPanel,
   useStage6Labels,
 } from "@/components/farmer/MarketplaceUi";
@@ -23,6 +25,7 @@ import {
   Stage6ApiError,
   type MatchDetailResponse,
 } from "@/lib/farmerStage6Api";
+import { computeCompatibleDefaultQuantity } from "@/lib/quantityUnits";
 
 export default function MatchDetailModule() {
   const params = useParams<{ id: string }>();
@@ -71,6 +74,31 @@ export default function MatchDetailModule() {
   const supply = detail?.supply;
   const req = detail?.requirement;
   const buyer = detail?.buyer;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const canInquireRequirement = Boolean(
+    req && !req.expired && (req.status === "OPEN" || req.status === "PARTIALLY_FULFILLED")
+  );
+  const isSupplyActionable = Boolean(
+    supply &&
+      Number(supply.remainingQuantity) > 0 &&
+      (!supply.availableUntil || supply.availableUntil >= todayIso)
+  );
+  const isMatchActionable = Boolean(
+    m &&
+      m.matchStatus !== "EXPIRED" &&
+      m.matchStatus !== "REJECTED" &&
+      canInquireRequirement &&
+      isSupplyActionable
+  );
+  const compatibleDefault =
+    supply && req
+      ? computeCompatibleDefaultQuantity(
+          Number(supply.remainingQuantity),
+          supply.unit,
+          Number(req.requestedQuantity),
+          req.unit
+        )
+      : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -195,17 +223,34 @@ export default function MatchDetailModule() {
             </ul>
           </FarmerInfoCard>
 
-          <SendInquiryPanel
-            buyerId={buyer.buyerId}
-            buyerName={buyer.displayName}
-            requirementId={req.requirementId}
-            defaultSupplyId={supply.supplyId}
-            defaultQuantity={Math.min(
-              Number(supply.remainingQuantity),
-              Number(req.requestedQuantity)
-            )}
-            eligibleSupplies={[supply]}
-          />
+          {isMatchActionable && compatibleDefault ? (
+            <div className="space-y-6">
+              <SendInquiryPanel
+                buyerId={buyer.buyerId}
+                buyerName={buyer.displayName}
+                requirementId={req.requirementId}
+                defaultSupplyId={supply.supplyId}
+                defaultQuantity={compatibleDefault.quantity}
+                requirementUnit={req.unit}
+                requirementQuantity={Number(req.requestedQuantity)}
+                eligibleSupplies={[supply]}
+              />
+              <SendFormalOfferPanel
+                buyerName={buyer.displayName}
+                requirementId={req.requirementId}
+                defaultSupplyId={supply.supplyId}
+                defaultQuantity={compatibleDefault.quantity}
+                requirementUnit={req.unit}
+                requirementQuantity={Number(req.requestedQuantity)}
+                eligibleSupplies={[supply]}
+              />
+            </div>
+          ) : (
+            <FarmerFeedbackBanner
+              tone="error"
+              message={`This match (${m.matchStatus}) is no longer actionable because the match, supply lot, or buyer requirement has expired, been exhausted, or closed.`}
+            />
+          )}
         </>
       )}
     </div>

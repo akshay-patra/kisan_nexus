@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, Wallet } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
+import { createIdempotencyKey } from "@/lib/api/apiClient";
 import {
   getFarmerSettlements,
   requestFarmerSettlement,
@@ -24,6 +25,7 @@ export default function SettlementsModule() {
   const [error, setError] = useState<string | null>(null);
   const [orderId, setOrderId] = useState("");
   const [periodLabel, setPeriodLabel] = useState("");
+  const pendingKeyRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,11 +53,16 @@ export default function SettlementsModule() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    if (!pendingKeyRef.current) {
+      pendingKeyRef.current = createIdempotencyKey("stl");
+    }
     try {
       await requestFarmerSettlement({
         orderId: Number(orderId),
         periodLabel: periodLabel.trim() || undefined,
+        idempotencyKey: pendingKeyRef.current,
       });
+      pendingKeyRef.current = null;
       setOrderId("");
       setPeriodLabel("");
       await load();

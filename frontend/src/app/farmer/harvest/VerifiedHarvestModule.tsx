@@ -69,7 +69,8 @@ export default function VerifiedHarvestModule() {
       if (cancelled) return;
       await loadSupplies();
     });
-    return () => {
+
+  return () => {
       cancelled = true;
     };
   }, [loadSupplies]);
@@ -182,6 +183,7 @@ export default function VerifiedHarvestModule() {
           {selectedSupply && (
             <>
               <VerifiedHarvestCapturePanel
+                key={selectedSupply.id}
                 supply={selectedSupply}
                 onSubmitted={(result) => {
                   setSupplies((prev) =>

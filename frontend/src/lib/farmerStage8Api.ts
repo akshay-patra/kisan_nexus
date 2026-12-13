@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api/apiClient";
+import { apiClient, createIdempotencyKey } from "@/lib/api/apiClient";
 
 export type PaymentStatus =
   | "CREATED"
@@ -259,7 +259,10 @@ export function requestFarmerSettlement(payload: {
 }): Promise<SettlementDto> {
   return apiClient.request<SettlementDto>("/api/farmer/finance/settlements", {
     method: "POST",
-    body: payload,
+    body: {
+      ...payload,
+      idempotencyKey: payload.idempotencyKey?.trim() || createIdempotencyKey("stl"),
+    },
   });
 }
 
@@ -267,6 +270,13 @@ export function listFarmerTransactions(page = 0, size = 20): Promise<Transaction
   return apiClient.request<TransactionPageDto>(
     `/api/farmer/finance/transactions?page=${page}&size=${size}`
   );
+}
+
+export function exportFarmerTransactionsCsv(): Promise<{
+  blob: Blob;
+  contentType: string;
+}> {
+  return apiClient.requestBlob("/api/farmer/finance/transactions/export");
 }
 
 export function listFarmerInvoices(): Promise<InvoiceDto[]> {
@@ -291,7 +301,10 @@ export function requestFarmerRefund(payload: {
 }): Promise<RefundDto> {
   return apiClient.request<RefundDto>("/api/farmer/finance/refunds", {
     method: "POST",
-    body: payload,
+    body: {
+      ...payload,
+      idempotencyKey: payload.idempotencyKey?.trim() || createIdempotencyKey("ref"),
+    },
   });
 }
 

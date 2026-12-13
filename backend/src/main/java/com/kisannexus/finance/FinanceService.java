@@ -15,6 +15,7 @@ import com.kisannexus.security.AuthenticatedPrincipal;
 import com.kisannexus.authorization.DomainIdentityResolver;
 import com.kisannexus.users.User;
 import com.kisannexus.users.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -103,7 +104,7 @@ public class FinanceService {
         List<Settlement> settlements = settlementRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId());
         List<Refund> refunds = refundRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId());
         List<FinancialTransaction> txs = transactionRepository.findByFarmerIdOrderByCreatedAtDesc(farmer.getId());
-        PlatformFeeConfig feeCfg = getDefaultFeeConfig();
+        PlatformFeeConfig feeCfg = readDefaultFeeConfig();
 
         BigDecimal totalOrderValue = BigDecimal.ZERO;
         BigDecimal grossEarnings = BigDecimal.ZERO;
@@ -392,7 +393,7 @@ public class FinanceService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Order must have a verified buyer payment before settlement"));
 
-        PlatformFeeConfig feeCfg = getDefaultFeeConfig();
+        PlatformFeeConfig feeCfg = getOrCreateDefaultFeeConfig();
         BigDecimal gross = verifiedPayment.getPaymentAmount().subtract(verifiedPayment.getRefundedAmount());
         BigDecimal fee = gross.multiply(feeCfg.getPlatformFeePercent())
                 .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
@@ -594,20 +595,72 @@ public class FinanceService {
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
         Farmer farmer = resolveOrderFarmer(order);
         String role = principal.activeRole();
-        if ("FARMER".equals(role) && !Objects.equals(farmer.getId(), identityResolver.requireActiveFarmer(principal).getId())) {
+        if ("FARMER".equals(role)) {
+            if (!Objects.equals(farmer.getId(), identityResolver.requireActiveFarmer(principal).getId())) {
+                throw new AccessDeniedException("Not authorized");
+            }
+        } else if ("BUYER".equals(role)) {
+            if (!Objects.equals(order.getBuyer().getId(), identityResolver.requireActiveBuyer(principal).getId())) {
+                throw new AccessDeniedException("Not authorized");
+            }
+        } else {
             throw new AccessDeniedException("Not authorized");
         }
-        if ("BUYER".equals(role) && !Objects.equals(order.getBuyer().getId(), identityResolver.requireActiveBuyer(principal).getId())) {
-            throw new AccessDeniedException("Not authorized");
+
+        if (order.getStatus() == OrderStatus.PENDING || order.getStatus() == OrderStatus.AGGREGATING) {
+            throw new IllegalStateException("Financial dispute cannot be opened while order is in status " + order.getStatus().name());
         }
+
+        Payment validatedPayment = null;
+        if (request.paymentId() != null) {
+            validatedPayment = paymentRepository.findById(request.paymentId())
+                    .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+            if ("FARMER".equals(role) && !Objects.equals(validatedPayment.getFarmer().getId(), farmer.getId())) {
+                throw new AccessDeniedException("Not authorized to dispute this payment");
+            }
+            if ("BUYER".equals(role) && !Objects.equals(validatedPayment.getBuyer().getId(), order.getBuyer().getId())) {
+                throw new AccessDeniedException("Not authorized to dispute this payment");
+            }
+            if (validatedPayment.getOrder() == null || !Objects.equals(validatedPayment.getOrder().getId(), order.getId())) {
+                throw new IllegalArgumentException("Payment does not belong to the specified order");
+            }
+            if (validatedPayment.getStatus() == PaymentStatus.CREATED
+                    || validatedPayment.getStatus() == PaymentStatus.CANCELLED) {
+                throw new IllegalStateException("Financial dispute is not permitted for payment in status " + validatedPayment.getStatus().name());
+            }
+        } else if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalStateException("Financial dispute on a cancelled order requires a linked payment");
+        }
+
+        if (request.disputedAmount() != null) {
+            if (request.disputedAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Disputed amount must be greater than zero");
+            }
+            BigDecimal maxAllowed = validatedPayment != null ? validatedPayment.getPaymentAmount() : order.getTotalAmount();
+            if (maxAllowed != null && request.disputedAmount().compareTo(maxAllowed) > 0) {
+                throw new IllegalArgumentException("Disputed amount exceeds order or payment amount");
+            }
+        }
+
+        EnumSet<FinancialDisputeStatus> activeDisputeStatuses = EnumSet.of(
+                FinancialDisputeStatus.OPEN,
+                FinancialDisputeStatus.UNDER_REVIEW,
+                FinancialDisputeStatus.AWAITING_INFO
+        );
+        if (validatedPayment != null
+                && disputeRepository.existsByPaymentIdAndStatusIn(validatedPayment.getId(), activeDisputeStatuses)) {
+            throw new IllegalStateException("An active financial dispute already exists for this payment");
+        }
+        if (disputeRepository.existsByOrderIdAndRaisedByRoleAndStatusIn(order.getId(), role, activeDisputeStatuses)) {
+            throw new IllegalStateException("An active financial dispute already exists for this order");
+        }
+
         User actor = userRepository.findById(principal.userId()).orElseThrow();
 
         FinancialDispute d = new FinancialDispute();
         d.setDisputeReference("DSP-" + UUID.randomUUID().toString().substring(0, 10).toUpperCase());
         d.setOrder(order);
-        if (request.paymentId() != null) {
-            d.setPayment(paymentRepository.findById(request.paymentId()).orElse(null));
-        }
+        d.setPayment(validatedPayment);
         d.setFarmer(farmer);
         d.setBuyer(order.getBuyer());
         d.setRaisedByUser(actor);
@@ -675,7 +728,7 @@ public class FinanceService {
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN')")
     public PlatformFeeConfigDto getPlatformFeeConfig() {
-        PlatformFeeConfig c = getDefaultFeeConfig();
+        PlatformFeeConfig c = readDefaultFeeConfig();
         return new PlatformFeeConfigDto(c.getId(), c.getConfigKey(), c.getPlatformFeePercent(),
                 c.getTaxPercent(), c.getSettlementHoldDays(), c.isActive(), c.getNotes(), c.getUpdatedAt());
     }
@@ -683,7 +736,7 @@ public class FinanceService {
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     public PlatformFeeConfigDto updatePlatformFeeConfig(AuthenticatedPrincipal principal, UpdatePlatformFeeConfigRequest req) {
-        PlatformFeeConfig c = getDefaultFeeConfig();
+        PlatformFeeConfig c = getOrCreateDefaultFeeConfig();
         c.setPlatformFeePercent(req.platformFeePercent());
         c.setTaxPercent(req.taxPercent());
         c.setSettlementHoldDays(req.settlementHoldDays());
@@ -790,15 +843,29 @@ public class FinanceService {
     // Helpers
     // -------------------------------------------------------------------------
 
-    private PlatformFeeConfig getDefaultFeeConfig() {
+    private static PlatformFeeConfig buildDefaultFeeConfigEntity() {
+        PlatformFeeConfig c = new PlatformFeeConfig();
+        c.setConfigKey("DEFAULT");
+        c.setPlatformFeePercent(BigDecimal.ZERO);
+        c.setTaxPercent(BigDecimal.ZERO);
+        c.setSettlementHoldDays(0);
+        c.setActive(true);
+        return c;
+    }
+
+    private PlatformFeeConfig readDefaultFeeConfig() {
+        return feeConfigRepository.findByConfigKey("DEFAULT")
+                .orElseGet(FinanceService::buildDefaultFeeConfigEntity);
+    }
+
+    @Transactional
+    public PlatformFeeConfig getOrCreateDefaultFeeConfig() {
         return feeConfigRepository.findByConfigKey("DEFAULT").orElseGet(() -> {
-            PlatformFeeConfig c = new PlatformFeeConfig();
-            c.setConfigKey("DEFAULT");
-            c.setPlatformFeePercent(BigDecimal.ZERO);
-            c.setTaxPercent(BigDecimal.ZERO);
-            c.setSettlementHoldDays(0);
-            c.setActive(true);
-            return feeConfigRepository.save(c);
+            try {
+                return feeConfigRepository.saveAndFlush(buildDefaultFeeConfigEntity());
+            } catch (DataIntegrityViolationException ex) {
+                return feeConfigRepository.findByConfigKey("DEFAULT").orElseThrow(() -> ex);
+            }
         });
     }
 
@@ -812,7 +879,7 @@ public class FinanceService {
     private Invoice ensureInvoiceForOrder(Order order, Payment payment, String docType) {
         return invoiceRepository.findByOrderIdAndDocumentType(order.getId(), docType).orElseGet(() -> {
             Farmer farmer = resolveOrderFarmer(order);
-            PlatformFeeConfig feeCfg = getDefaultFeeConfig();
+            PlatformFeeConfig feeCfg = getOrCreateDefaultFeeConfig();
             BigDecimal gross = order.getTotalAmount();
             BigDecimal fee = gross.multiply(feeCfg.getPlatformFeePercent())
                     .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);

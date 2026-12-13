@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api/apiClient";
 import { ApiError } from "@/lib/api/apiError";
+import type { QuantityUnit } from "@/lib/quantityUnits";
 
 export interface SupplyOverviewSummary {
   totalSupplies: number;
@@ -104,7 +105,7 @@ export interface SupplyDetailDto {
   quantityAvailable: number;
   quantityReserved: number;
   remainingQuantity: number;
-  unit: "KG" | "QUINTAL" | "TON";
+  unit: QuantityUnit;
   expectedPricePerUnit: number;
   currency: string;
   quality: "A" | "B" | "C";
@@ -145,7 +146,7 @@ export interface SupplyCreateStage5Payload {
   cropVariety?: string;
   plotReference?: string;
   quantityAvailable: number;
-  unit: "KG" | "QUINTAL" | "TON";
+  unit: QuantityUnit;
   expectedPricePerUnit: number;
   currency?: string;
   quality: "A" | "B" | "C";
@@ -164,7 +165,7 @@ export interface SupplyUpdateStage5Payload {
   cropVariety?: string;
   plotReference?: string;
   quantityAvailable?: number;
-  unit?: "KG" | "QUINTAL" | "TON";
+  unit?: QuantityUnit;
   expectedPricePerUnit?: number;
   quality?: "A" | "B" | "C";
   location?: string;
@@ -277,6 +278,7 @@ export function submitCaptureEvidence(
   listingId: number,
   params: {
     sessionToken: string;
+    challengeNonce: string;
     evidenceSource: "CAMERA_CAPTURE" | "FILE_UPLOAD";
     latitude?: number | null;
     longitude?: number | null;
@@ -284,10 +286,13 @@ export function submitCaptureEvidence(
     locationSource?: "BROWSER_GPS" | "MANUAL_FALLBACK" | null;
     deviceCapturedAt?: string | null;
     files: File[];
+    fileSources?: Array<"CAMERA_CAPTURE" | "FILE_UPLOAD">;
+    fileCapturedAts?: string[];
   }
 ): Promise<SubmitEvidenceResponse> {
   const form = new FormData();
   form.append("sessionToken", params.sessionToken);
+  form.append("challengeNonce", params.challengeNonce);
   form.append("evidenceSource", params.evidenceSource);
   if (params.latitude !== null && params.latitude !== undefined) {
     form.append("latitude", String(params.latitude));
@@ -303,6 +308,12 @@ export function submitCaptureEvidence(
   }
   if (params.deviceCapturedAt) {
     form.append("deviceCapturedAt", params.deviceCapturedAt);
+  }
+  for (const src of params.fileSources ?? []) {
+    form.append("fileSources", src);
+  }
+  for (const ts of params.fileCapturedAts ?? []) {
+    form.append("fileCapturedAts", ts);
   }
   for (const file of params.files) {
     form.append("files", file);

@@ -18,10 +18,13 @@ export interface RoleAccountSummary {
 }
 
 export interface ApiErrorResponsePayload {
+  status?: number;
   message?: string;
   code?: string;
   timestamp?: string;
   error?: string;
+  path?: string;
+  fieldErrors?: Record<string, string>;
   errors?: Array<{
     field?: string;
     defaultMessage?: string;

@@ -258,6 +258,19 @@ public final class FarmerStage7Dtos {
     ) {
     }
 
+    // Commented by agent, reason: 10D.6 include Stage 7 attentionRequired count (CANCELLATION_REQUESTED, DELIVERY_FAILED, DISPUTED, ON_HOLD) with backward-compatible constructor
+    // public record OrdersOverviewSummaryDto(
+    //         int totalOrders,
+    //         int pendingConfirmation,
+    //         int confirmed,
+    //         int preparing,
+    //         int pickupScheduled,
+    //         int inTransit,
+    //         int delivered,
+    //         int completed,
+    //         int cancelled
+    // ) {}
+    // End commented by agent
     public record OrdersOverviewSummaryDto(
             int totalOrders,
             int pendingConfirmation,
@@ -267,8 +280,23 @@ public final class FarmerStage7Dtos {
             int inTransit,
             int delivered,
             int completed,
-            int cancelled
+            int cancelled,
+            int attentionRequired
     ) {
+        public OrdersOverviewSummaryDto(
+                int totalOrders,
+                int pendingConfirmation,
+                int confirmed,
+                int preparing,
+                int pickupScheduled,
+                int inTransit,
+                int delivered,
+                int completed,
+                int cancelled
+        ) {
+            this(totalOrders, pendingConfirmation, confirmed, preparing, pickupScheduled,
+                    inTransit, delivered, completed, cancelled, 0);
+        }
     }
 
     public record OrdersDashboardResponse(

@@ -1,4 +1,5 @@
-import { apiClient } from "@/lib/api/apiClient";
+import { apiClient, createIdempotencyKey } from "@/lib/api/apiClient";
+import { downloadAuthenticatedAttachment } from "@/lib/api/fileDownload";
 
 export interface NotificationDto {
   id: number;
@@ -221,11 +222,14 @@ export function getFarmerConversation(id: number): Promise<ConversationDto> {
 export function sendFarmerMessage(
   id: number,
   body: string,
-  attachment?: File | null
+  attachment?: File | null,
+  idempotencyKey?: string
 ): Promise<ConversationMessageDto> {
+  const key = idempotencyKey?.trim() || createIdempotencyKey("msg");
   if (attachment) {
     const form = new FormData();
     form.append("body", body);
+    form.append("idempotencyKey", key);
     form.append("attachment", attachment);
     return apiClient.request<ConversationMessageDto>(
       `/api/farmer/stage9/conversations/${id}/messages`,
@@ -234,7 +238,7 @@ export function sendFarmerMessage(
   }
   return apiClient.request<ConversationMessageDto>(
     `/api/farmer/stage9/conversations/${id}/messages`,
-    { method: "POST", body: { body } }
+    { method: "POST", body: { body, idempotencyKey: key } }
   );
 }
 
@@ -282,11 +286,44 @@ export function createFarmerTicket(payload: {
   });
 }
 
-export function replyFarmerTicket(ticketId: number, message: string): Promise<SupportTicketDto> {
+export function replyFarmerTicket(
+  ticketId: number,
+  message: string,
+  attachment?: File | null
+): Promise<SupportTicketDto> {
+  if (attachment) {
+    const form = new FormData();
+    form.append("message", message);
+    form.append("attachment", attachment);
+    return apiClient.request<SupportTicketDto>(`/api/farmer/stage9/tickets/${ticketId}/reply`, {
+      method: "POST",
+      body: form,
+    });
+  }
   return apiClient.request<SupportTicketDto>(`/api/farmer/stage9/tickets/${ticketId}/reply`, {
     method: "POST",
     body: { message },
   });
+}
+
+export function downloadFarmerMessageAttachment(
+  messageId: number,
+  fallbackName?: string | null
+): Promise<string> {
+  return downloadAuthenticatedAttachment(
+    `/api/farmer/stage9/messages/${messageId}/attachment`,
+    fallbackName?.trim() || `message-attachment-${messageId}`
+  );
+}
+
+export function downloadFarmerTicketAttachment(
+  messageId: number,
+  fallbackName?: string | null
+): Promise<string> {
+  return downloadAuthenticatedAttachment(
+    `/api/farmer/stage9/tickets/messages/${messageId}/attachment`,
+    fallbackName?.trim() || `ticket-attachment-${messageId}`
+  );
 }
 
 export function listUnifiedComplaints(): Promise<UnifiedComplaintDto[]> {

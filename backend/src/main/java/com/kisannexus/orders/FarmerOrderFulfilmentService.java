@@ -195,9 +195,11 @@ public class FarmerOrderFulfilmentService {
         final Order initialOrder = requireParticipantOrder(orderId, principal, role);
         Order order = initialOrder;
 
-        if (order.getStatus() == OrderStatus.CANCELLED
-                || order.getStatus() == OrderStatus.COMPLETED
-                || order.getStatus() == OrderStatus.DELIVERED) {
+        if (order.getStatus() != OrderStatus.CONFIRMED
+                && order.getStatus() != OrderStatus.PREPARING
+                && order.getStatus() != OrderStatus.READY_FOR_PICKUP
+                && order.getStatus() != OrderStatus.PICKUP_SCHEDULED
+                && order.getStatus() != OrderStatus.DELIVERY_FAILED) {
             throw new IllegalStateException("Cannot schedule pickup for order in status " + order.getStatus());
         }
 
@@ -228,7 +230,7 @@ public class FarmerOrderFulfilmentService {
 
         ShipmentEvent ev = new ShipmentEvent();
         ev.setShipment(shipment);
-        ev.setEventType(ShipmentEventType.PICKUP_STARTED);
+        ev.setEventType(ShipmentEventType.PICKUP_SCHEDULED);
         ev.setLocationText(shipment.getCollectionCentre() != null ? shipment.getCollectionCentre() : shipment.getOrigin());
         ev.setDescription((isReschedule ? "Pickup rescheduled: " : "Pickup scheduled: ") + shipment.getPickupWindow());
         ev.setCreatedByUser(actor);
@@ -237,7 +239,8 @@ public class FarmerOrderFulfilmentService {
         if (role == UserRole.FARMER
                 && (order.getStatus() == OrderStatus.CONFIRMED
                 || order.getStatus() == OrderStatus.PREPARING
-                || order.getStatus() == OrderStatus.READY_FOR_PICKUP)) {
+                || order.getStatus() == OrderStatus.READY_FOR_PICKUP
+                || order.getStatus() == OrderStatus.DELIVERY_FAILED)) {
             if (order.getStatus() == OrderStatus.CONFIRMED) {
                 order = transitionService.transition(order, OrderStatus.PREPARING, actor, UserRole.FARMER, "Preparing for pickup");
             }
@@ -268,12 +271,19 @@ public class FarmerOrderFulfilmentService {
         Order order = requireFarmerOrder(orderId, farmer);
         User actor = userRepository.findById(principal.userId()).orElseThrow();
 
+        if (order.getStatus() == OrderStatus.PENDING
+                || order.getStatus() == OrderStatus.CANCELLED
+                || order.getStatus() == OrderStatus.COMPLETED
+                || order.getStatus() == OrderStatus.DISPUTED) {
+            throw new IllegalStateException("Cannot record delivery milestone for order in status " + order.getStatus());
+        }
+
         Shipment shipment = shipmentRepository.findByOrderId(order.getId()).stream().findFirst()
                 .orElseThrow(() -> new IllegalStateException("Shipment record missing for order"));
 
         Instant now = Instant.now();
         if (proofFile != null && !proofFile.isEmpty()) {
-            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedImage(proofFile, "delivery-proofs");
+            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedDocument(proofFile, "delivery-proofs");
             shipment.setDeliveryProofStorageKey(stored.storageKey());
             shipment.setDeliveryProofContentType(stored.contentType());
         }
@@ -295,42 +305,66 @@ public class FarmerOrderFulfilmentService {
         }
 
         switch (request.eventType()) {
-            case PICKED_UP -> {
-                shipment.setActualPickupAt(now);
-                shipment.setShipmentStatus(ShipmentStatus.IN_TRANSIT);
-                if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED || order.getStatus() == OrderStatus.READY_FOR_PICKUP) {
-                    order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER,
-                            "Produce picked up");
+            case PICKUP_STARTED -> {
+                if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.PICKUP_SCHEDULED) {
+                    throw new IllegalStateException("Cannot start pickup for order in status " + order.getStatus());
                 }
             }
+            case PICKED_UP -> {
+                if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.PICKUP_SCHEDULED) {
+                    throw new IllegalStateException("Cannot mark PICKED_UP from order status " + order.getStatus());
+                }
+                shipment.setActualPickupAt(now);
+                shipment.setShipmentStatus(ShipmentStatus.IN_TRANSIT);
+                order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER,
+                        "Produce picked up");
+            }
             case IN_TRANSIT, ARRIVED_HUB, OUT_FOR_DELIVERY -> {
+                if (order.getStatus() != OrderStatus.PICKUP_SCHEDULED
+                        && order.getStatus() != OrderStatus.PICKED_UP
+                        && order.getStatus() != OrderStatus.DISPATCHED
+                        && order.getStatus() != OrderStatus.IN_TRANSIT) {
+                    throw new IllegalStateException("Cannot record transit milestone from order status " + order.getStatus());
+                }
                 shipment.setShipmentStatus(ShipmentStatus.IN_TRANSIT);
                 if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED) {
                     order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER, "Picked up");
                 }
-                if (order.getStatus() == OrderStatus.PICKED_UP) {
+                if (order.getStatus() == OrderStatus.PICKED_UP || order.getStatus() == OrderStatus.DISPATCHED) {
                     order = transitionService.transition(order, OrderStatus.IN_TRANSIT, actor, UserRole.FARMER,
                             "Dispatched and in transit");
                 }
             }
             case DELIVERED -> {
+                if (order.getStatus() != OrderStatus.PICKUP_SCHEDULED
+                        && order.getStatus() != OrderStatus.PICKED_UP
+                        && order.getStatus() != OrderStatus.DISPATCHED
+                        && order.getStatus() != OrderStatus.IN_TRANSIT) {
+                    throw new IllegalStateException("Cannot mark DELIVERED from order status " + order.getStatus());
+                }
                 shipment.setDeliveredAt(now);
                 shipment.setShipmentStatus(ShipmentStatus.DELIVERED);
                 if (order.getStatus() == OrderStatus.PICKUP_SCHEDULED) {
                     order = transitionService.transition(order, OrderStatus.PICKED_UP, actor, UserRole.FARMER, "Picked up");
                 }
-                if (order.getStatus() == OrderStatus.PICKED_UP) {
+                if (order.getStatus() == OrderStatus.PICKED_UP || order.getStatus() == OrderStatus.DISPATCHED) {
                     order = transitionService.transition(order, OrderStatus.IN_TRANSIT, actor, UserRole.FARMER, "In transit");
                 }
-                if (order.getStatus() == OrderStatus.IN_TRANSIT || order.getStatus() == OrderStatus.DISPATCHED) {
+                if (order.getStatus() == OrderStatus.IN_TRANSIT) {
                     order = transitionService.transition(order, OrderStatus.DELIVERED, actor, UserRole.FARMER,
                             "Delivered — awaiting buyer confirmation");
                 }
             }
-            case DELAY_REPORTED -> shipment.setShipmentStatus(ShipmentStatus.DELAYED);
-            case CANCELLED -> shipment.setShipmentStatus(ShipmentStatus.CANCELLED);
-            case CREATED, PICKUP_STARTED -> {
+            case DELAY_REPORTED -> {
+                if (order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.DELIVERY_FAILED) {
+                    throw new IllegalStateException("Cannot report delay for order in status " + order.getStatus());
+                }
+                shipment.setShipmentStatus(ShipmentStatus.DELAYED);
             }
+            case CREATED, PICKUP_SCHEDULED ->
+                    throw new IllegalStateException("Use pickup scheduling endpoint for " + request.eventType() + " events");
+            case CANCELLED ->
+                    throw new IllegalStateException("Use order cancellation workflow instead of shipment cancellation milestone");
         }
         shipment = shipmentRepository.save(shipment);
 
@@ -440,7 +474,7 @@ public class FarmerOrderFulfilmentService {
         issue.setStatus(OrderIssueStatus.SUBMITTED);
 
         if (evidenceFile != null && !evidenceFile.isEmpty()) {
-            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedImage(evidenceFile, "order-issues");
+            PrivateStorageService.StoredHashedFileResult stored = storageService.storeHashedDocument(evidenceFile, "order-issues");
             issue.setEvidenceStorageKey(stored.storageKey());
             issue.setEvidenceContentType(stored.contentType());
         }
@@ -505,19 +539,44 @@ public class FarmerOrderFulfilmentService {
     }
 
     @Transactional(readOnly = true)
-    @PreAuthorize("hasAuthority('order:read:own')")
+    @PreAuthorize("hasAnyAuthority('order:read:own', 'admin:orders:manage')")
     public PrivateStorageService.StoredHashedFileResult loadDeliveryProof(AuthenticatedPrincipal principal, Long orderId) {
         UserRole role = UserRole.valueOf(principal.activeRole());
-        Order order = requireParticipantOrder(orderId, principal, role);
+        Order order = role == UserRole.ADMIN
+                ? orderRepository.findById(orderId).orElseThrow(() -> new NoSuchElementException("Order not found"))
+                : requireParticipantOrder(orderId, principal, role);
         Shipment shipment = shipmentRepository.findByOrderId(order.getId()).stream().findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Shipment not found"));
+                .orElseThrow(() -> new NoSuchElementException("Shipment not found"));
         if (shipment.getDeliveryProofStorageKey() == null) {
-            throw new IllegalArgumentException("Delivery proof not uploaded");
+            throw new NoSuchElementException("Delivery proof not found");
         }
+        String ext = "application/pdf".equalsIgnoreCase(shipment.getDeliveryProofContentType()) ? ".pdf" : ".bin";
         return new PrivateStorageService.StoredHashedFileResult(
                 shipment.getDeliveryProofStorageKey(),
-                "delivery-proof",
+                "delivery-proof-" + order.getId() + ext,
                 shipment.getDeliveryProofContentType(),
+                0L,
+                ""
+        );
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyAuthority('order:read:own', 'admin:orders:manage')")
+    public PrivateStorageService.StoredHashedFileResult loadIssueEvidence(AuthenticatedPrincipal principal, Long issueId) {
+        OrderIssue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new NoSuchElementException("Order issue not found"));
+        UserRole role = UserRole.valueOf(principal.activeRole());
+        if (role != UserRole.ADMIN) {
+            requireParticipantOrder(issue.getOrder().getId(), principal, role);
+        }
+        if (issue.getEvidenceStorageKey() == null) {
+            throw new NoSuchElementException("Order issue evidence not found");
+        }
+        String ext = "application/pdf".equalsIgnoreCase(issue.getEvidenceContentType()) ? ".pdf" : ".bin";
+        return new PrivateStorageService.StoredHashedFileResult(
+                issue.getEvidenceStorageKey(),
+                "issue-evidence-" + issue.getId() + ext,
+                issue.getEvidenceContentType(),
                 0L,
                 ""
         );
@@ -528,7 +587,8 @@ public class FarmerOrderFulfilmentService {
     // -------------------------------------------------------------------------
 
     private OrdersDashboardResponse buildDashboard(List<Order> orders) {
-        int pending = 0, confirmed = 0, preparing = 0, pickupSched = 0, inTransit = 0, delivered = 0, completed = 0, cancelled = 0;
+        int pending = 0, confirmed = 0, preparing = 0, pickupSched = 0, inTransit = 0,
+                delivered = 0, completed = 0, cancelled = 0, attentionRequired = 0;
         List<OrderDetailDto> dtos = new ArrayList<>();
         for (Order o : orders) {
             switch (o.getStatus()) {
@@ -540,14 +600,13 @@ public class FarmerOrderFulfilmentService {
                 case DELIVERED -> delivered++;
                 case COMPLETED -> completed++;
                 case CANCELLED -> cancelled++;
-                case CANCELLATION_REQUESTED, DELIVERY_FAILED, DISPUTED, ON_HOLD -> {
-                }
+                case CANCELLATION_REQUESTED, DELIVERY_FAILED, DISPUTED, ON_HOLD -> attentionRequired++;
             }
             dtos.add(toOrderDetailDto(o));
         }
         return new OrdersDashboardResponse(
                 new OrdersOverviewSummaryDto(orders.size(), pending, confirmed, preparing,
-                        pickupSched, inTransit, delivered, completed, cancelled),
+                        pickupSched, inTransit, delivered, completed, cancelled, attentionRequired),
                 dtos
         );
     }

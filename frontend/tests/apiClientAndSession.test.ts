@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ApiClient } from "../src/lib/api/apiClient";
-import { ApiError } from "../src/lib/api/apiError";
+import { ApiClient, createIdempotencyKey } from "../src/lib/api/apiClient";
+import { ApiError, normalizeHttpApiError } from "../src/lib/api/apiError";
 import { createInMemoryTokenStore } from "../src/lib/auth/tokenStore";
 
 function jsonResponse(
@@ -246,4 +246,120 @@ test("normalizes 429 rate-limit Retry-After and network failures", async () => {
     () => offlineClient.request("/api/auth/me", { requiresAuth: false }),
     (err: unknown) => err instanceof ApiError && err.code === "NETWORK_ERROR"
   );
+});
+
+test("requestBlob attaches Bearer token, retries CSV export on 401 refresh, and fails cleanly on expired session", async () => {
+  const store = createInMemoryTokenStore();
+  store.setAccessToken("expired.csv.jwt");
+  let refreshCount = 0;
+
+  const client = new ApiClient({
+    baseUrl: "",
+    tokenStore: store,
+    fetchImpl: async (input, init) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      if (url === "/api/auth/refresh") {
+        refreshCount += 1;
+        return jsonResponse(200, { accessToken: "fresh.csv.jwt", expiresIn: 900 });
+      }
+      if (url === "/api/farmer/finance/transactions/export") {
+        if (headers.get("authorization") === "Bearer expired.csv.jwt") {
+          return jsonResponse(401, { message: "Expired access token" });
+        }
+        return new Response("TransactionRef,OrderNumber,Category\nTXN-1,ORD-1,SETTLEMENT", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+  });
+
+  const { blob, contentType } = await client.requestBlob("/api/farmer/finance/transactions/export");
+  assert.equal(refreshCount, 1);
+  assert.equal(contentType, "text/csv");
+  assert.match(await blob.text(), /^TransactionRef,OrderNumber,Category/);
+
+  // Expired refresh session triggers onSessionExpired and clears in-memory access token
+  let expiredTriggered = 0;
+  const expiredClient = new ApiClient({
+    baseUrl: "",
+    tokenStore: store,
+    onSessionExpired: () => {
+      expiredTriggered += 1;
+    },
+    fetchImpl: async (input) => {
+      if (String(input) === "/api/auth/refresh") {
+        return jsonResponse(401, { message: "Refresh expired" });
+      }
+      return jsonResponse(401, { message: "Unauthorized" });
+    },
+  });
+
+  await assert.rejects(
+    () => expiredClient.requestBlob("/api/farmer/finance/transactions/export"),
+    (err: unknown) => err instanceof ApiError && err.status === 401 && err.code === "UNAUTHORIZED"
+  );
+  assert.equal(expiredTriggered, 1);
+  assert.equal(store.getAccessToken(), null);
+});
+
+test("PATCH mutations do not auto-retry on 401 and createIdempotencyKey generates unique prefixed keys", async () => {
+  const store = createInMemoryTokenStore();
+  store.setAccessToken("old.patch.jwt");
+  let patchCalls = 0;
+
+  const client = new ApiClient({
+    baseUrl: "",
+    tokenStore: store,
+    fetchImpl: async (input) => {
+      if (String(input) === "/api/auth/refresh") {
+        return jsonResponse(200, { accessToken: "new.patch.jwt" });
+      }
+      patchCalls += 1;
+      return jsonResponse(401, { message: "Expired" });
+    },
+  });
+
+  await assert.rejects(
+    () => client.request("/api/farmer/stage7/orders/5/status", { method: "PATCH", body: { nextStatus: "PREPARING" } }),
+    (err: unknown) => err instanceof ApiError && err.status === 401
+  );
+  assert.equal(patchCalls, 1);
+
+  const k1 = createIdempotencyKey("stl");
+  const k2 = createIdempotencyKey("stl");
+  assert.match(k1, /^stl-/);
+  assert.notEqual(k1, k2);
+});
+
+test("normalizeHttpApiError parses fieldErrors map, preserves errors[] compatibility, and handles 413/500 safely", () => {
+  const structuredErr = normalizeHttpApiError(400, {
+    status: 400,
+    code: "VALIDATION_ERROR",
+    message: "Subject is required",
+    fieldErrors: {
+      subject: "Subject is required",
+      description: "Description must not be blank",
+    },
+  });
+  assert.equal(structuredErr.status, 400);
+  assert.equal(structuredErr.code, "VALIDATION_ERROR");
+  assert.equal(structuredErr.fieldErrors.subject, "Subject is required");
+  assert.equal(structuredErr.fieldErrors.description, "Description must not be blank");
+
+  const legacyArrayErr = normalizeHttpApiError(400, {
+    message: "Invalid request",
+    errors: [{ field: "mobileNumber", defaultMessage: "Invalid phone number" }],
+  });
+  assert.equal(legacyArrayErr.fieldErrors.mobileNumber, "Invalid phone number");
+
+  const oversizeErr = normalizeHttpApiError(413, { code: "PAYLOAD_TOO_LARGE", message: "Uploaded file exceeds maximum allowed size" });
+  assert.equal(oversizeErr.status, 413);
+  assert.equal(oversizeErr.code, "VALIDATION_ERROR");
+
+  const serverErr = normalizeHttpApiError(500, { message: "org.hibernate.exception.SQLGrammarException leaked" });
+  assert.equal(serverErr.status, 500);
+  assert.equal(serverErr.message, "An unexpected server error occurred. Please try again later.");
 });

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { HelpCircle, RefreshCw } from "lucide-react";
+import { Download, HelpCircle, Paperclip, RefreshCw } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
 import {
   createFarmerTicket,
+  downloadFarmerTicketAttachment,
   listFarmerTickets,
   replyFarmerTicket,
   type SupportTicketDto,
@@ -23,6 +24,7 @@ export default function SupportTicketsModule() {
   const [description, setDescription] = useState("");
   const [orderId, setOrderId] = useState("");
   const [replyMap, setReplyMap] = useState<Record<number, string>>({});
+  const [replyFileMap, setReplyFileMap] = useState<Record<number, File | null>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,9 +73,24 @@ export default function SupportTicketsModule() {
   async function handleReply(ticketId: number) {
     const msg = (replyMap[ticketId] ?? "").trim();
     if (!msg) return;
-    await replyFarmerTicket(ticketId, msg);
-    setReplyMap((prev) => ({ ...prev, [ticketId]: "" }));
-    await load();
+    setError(null);
+    try {
+      await replyFarmerTicket(ticketId, msg, replyFileMap[ticketId] ?? null);
+      setReplyMap((prev) => ({ ...prev, [ticketId]: "" }));
+      setReplyFileMap((prev) => ({ ...prev, [ticketId]: null }));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage9.common.errorFallback"));
+    }
+  }
+
+  async function handleDownloadTicketAttachment(messageId: number, attachmentName?: string | null) {
+    setError(null);
+    try {
+      await downloadFarmerTicketAttachment(messageId, attachmentName);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage9.common.errorFallback"));
+    }
   }
 
   return (
@@ -172,17 +189,36 @@ export default function SupportTicketsModule() {
                           <span>{formatDateTime(m.createdAt)}</span>
                         </div>
                         <p className="mt-1 text-[#1E2933]">{m.message}</p>
+                        {m.hasAttachment && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDownloadTicketAttachment(m.id, m.attachmentName)}
+                            className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#168653] hover:underline"
+                          >
+                            <Paperclip className="h-3 w-3" />
+                            <Download className="h-3 w-3" />
+                            {m.attachmentName || `ticket-attachment-${m.id}`}
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
                 )}
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <input
                     type="text"
                     value={replyMap[tkt.id] ?? ""}
                     onChange={(e) => setReplyMap((prev) => ({ ...prev, [tkt.id]: e.target.value }))}
                     placeholder={t("farmer.stage9.support.replyPlaceholder")}
-                    className="flex-1 rounded-xl border border-[#D4E6DA] bg-[#F6F8F5] px-3 py-1.5 text-sm"
+                    className="min-w-45 flex-1 rounded-xl border border-[#D4E6DA] bg-[#F6F8F5] px-3 py-1.5 text-sm"
+                  />
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={(e) =>
+                      setReplyFileMap((prev) => ({ ...prev, [tkt.id]: e.target.files?.[0] ?? null }))
+                    }
+                    className="max-w-44 text-xs text-[#64748B]"
                   />
                   <button
                     type="button"

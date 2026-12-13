@@ -2,9 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, RefreshCw, Truck } from "lucide-react";
+import { CheckCircle2, Download, RefreshCw, Truck } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
 import {
+  downloadFarmerDeliveryProof,
   getFarmerOrdersDashboard,
   recordDeliveryMilestone,
   type OrderDetailDto,
@@ -55,7 +56,17 @@ export default function DeliveryTrackingModule() {
         await load();
       }
     });
-    return () => {
+
+  async function handleDownloadProof(orderId: number) {
+    setError(null);
+    try {
+      await downloadFarmerDeliveryProof(orderId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
+    }
+  }
+
+  return () => {
       cancelled = true;
     };
   }, [load]);
@@ -94,6 +105,15 @@ export default function DeliveryTrackingModule() {
       setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDownloadProof(orderId: number) {
+    setError(null);
+    try {
+      await downloadFarmerDeliveryProof(orderId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
     }
   }
 
@@ -141,7 +161,17 @@ export default function DeliveryTrackingModule() {
           <div className="space-y-3">
             {orders.map((o) => {
               const active = o.orderId === Number(selectedId);
-              return (
+  
+  async function handleDownloadProof(orderId: number) {
+    setError(null);
+    try {
+      await downloadFarmerDeliveryProof(orderId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
+    }
+  }
+
+  return (
                 <button
                   key={o.orderId}
                   type="button"
@@ -282,10 +312,15 @@ export default function DeliveryTrackingModule() {
                     {t("farmer.stage7.logistics.shipmentEvents")}
                   </h3>
                   {selectedOrder.shipment?.hasDeliveryProof && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#DFF8EA] px-2.5 py-0.5 text-xs font-semibold text-[#087C53]">
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadProof(selectedOrder.orderId)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#DFF8EA] px-3 py-1 text-xs font-semibold text-[#087C53] hover:bg-[#CBEFD9]"
+                    >
                       <CheckCircle2 className="h-3.5 w-3.5" />
+                      <Download className="h-3.5 w-3.5" />
                       {t("farmer.stage7.logistics.proofUploaded")}
-                    </span>
+                    </button>
                   )}
                 </div>
                 {!selectedOrder.shipment || selectedOrder.shipment.events.length === 0 ? (

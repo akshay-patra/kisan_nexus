@@ -2,9 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Calendar, CheckCircle2, Info, Package, Truck } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, Download, Info, Package, Truck } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
 import {
+  downloadFarmerDeliveryProof,
+  downloadFarmerOrderIssueEvidence,
   getFarmerOrderDetail,
   transitionFarmerOrderStatus,
   type OrderDetailDto,
@@ -71,6 +73,24 @@ export default function OrderDetailModule({ orderId }: { orderId: number }) {
       setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
     } finally {
       setUpdating(false);
+    }
+  }
+
+  async function handleDownloadProof(targetOrderId: number) {
+    setError(null);
+    try {
+      await downloadFarmerDeliveryProof(targetOrderId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
+    }
+  }
+
+  async function handleDownloadIssueEvidence(issueId: number) {
+    setError(null);
+    try {
+      await downloadFarmerOrderIssueEvidence(issueId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
     }
   }
 
@@ -254,6 +274,18 @@ export default function OrderDetailModule({ orderId }: { orderId: number }) {
                   {formatDateTime(order.shipment.plannedPickupAt)} ({order.shipment.pickupWindow})
                 </p>
               )}
+              {order.shipment.hasDeliveryProof && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadProof(order.orderId)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4E6DA] bg-[#F4FBF7] px-3 py-1.5 text-xs font-semibold text-[#087C53] hover:bg-[#DFF8EA]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {t("farmer.stage7.logistics.proofUploaded")}
+                  </button>
+                </div>
+              )}
               {order.shipment.events.length > 0 && (
                 <ul className="space-y-2 pt-2">
                   {order.shipment.events.map((ev) => (
@@ -292,6 +324,16 @@ export default function OrderDetailModule({ orderId }: { orderId: number }) {
                       <IssueStatusBadge status={issue.status} t={t} />
                     </div>
                     <p className="mt-1 text-xs text-[#5D7067]">{issue.description}</p>
+                    {issue.hasEvidence && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadIssueEvidence(issue.id)}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#D4E6DA] bg-white px-2.5 py-1 text-xs font-semibold text-[#087C53] hover:bg-[#F4FBF7]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {t("farmer.stage7.logistics.evidenceUpload")}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>

@@ -207,8 +207,11 @@ public class FarmerMarketplaceService {
         if ("requirementsDesc".equalsIgnoreCase(sort)) {
             sorted.sort(Comparator.comparingInt((PublicBuyerCardDto c) -> c.activeRequirementsCount()).reversed());
         } else if ("verifiedFirst".equalsIgnoreCase(sort)) {
-            sorted.sort(Comparator.comparing((PublicBuyerCardDto c) -> c.verificationStatus() == VerificationStatus.VERIFIED).reversed()
-                    .thenComparingInt(c -> c.activeRequirementsCount()).reversed());
+            sorted.sort(Comparator
+                    .comparing((PublicBuyerCardDto c) -> c.verificationStatus() == VerificationStatus.VERIFIED)
+                    .reversed()
+                    .thenComparing(Comparator.comparingInt((PublicBuyerCardDto c) -> c.activeRequirementsCount()).reversed())
+                    .thenComparing((PublicBuyerCardDto c) -> c.displayName(), Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
         } else {
             sorted.sort(Comparator.comparing((PublicBuyerCardDto c) -> c.displayName(), String.CASE_INSENSITIVE_ORDER));
         }
@@ -464,7 +467,13 @@ public class FarmerMarketplaceService {
             throw new AccessDeniedException("Match record is not accessible");
         }
 
-        if (match.getMatchStatus() == MatchStatus.SUGGESTED) {
+        Instant now = Instant.now();
+        if (!matchingService.isMatchActionable(match, today, now)) {
+            if (match.getMatchStatus() == MatchStatus.SUGGESTED || match.getMatchStatus() == MatchStatus.VIEWED) {
+                match.setMatchStatus(MatchStatus.EXPIRED);
+                match = matchRepository.save(match);
+            }
+        } else if (match.getMatchStatus() == MatchStatus.SUGGESTED) {
             match.setMatchStatus(MatchStatus.VIEWED);
             match = matchRepository.save(match);
         }
@@ -559,6 +568,10 @@ public class FarmerMarketplaceService {
             if (!Objects.equals(requirement.getBuyer().getId(), buyer.getId())) {
                 throw new IllegalArgumentException("Selected requirement does not belong to the selected buyer");
             }
+            if (requirement.getStatus() != RequirementStatus.OPEN
+                    && requirement.getStatus() != RequirementStatus.PARTIALLY_FULFILLED) {
+                throw new IllegalStateException("Inquiries are only permitted for OPEN or PARTIALLY_FULFILLED requirements");
+            }
             if (!matchingService.isRequirementEligible(requirement, today)) {
                 throw new IllegalStateException("Selected buyer requirement is closed or expired");
             }
@@ -578,6 +591,20 @@ public class FarmerMarketplaceService {
             }
         }
 
+        BigDecimal resolvedPricePerUnit;
+        if (request.proposedPricePerUnit() != null) {
+            if (request.proposedPricePerUnit().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Proposed price per unit must be greater than zero");
+            }
+            resolvedPricePerUnit = request.proposedPricePerUnit();
+        } else {
+            resolvedPricePerUnit = UnitConverter.convertPricePerUnit(
+                    supply.getExpectedPricePerUnit(),
+                    supply.getUnit(),
+                    request.unit()
+            );
+        }
+
         BuyerInquiry inquiry = new BuyerInquiry();
         inquiry.setFarmer(farmer);
         inquiry.setBuyer(buyer);
@@ -585,9 +612,7 @@ public class FarmerMarketplaceService {
         inquiry.setSupplyListing(supply);
         inquiry.setProposedQuantity(request.proposedQuantity());
         inquiry.setUnit(request.unit());
-        inquiry.setProposedPricePerUnit(request.proposedPricePerUnit() != null
-                ? request.proposedPricePerUnit()
-                : supply.getExpectedPricePerUnit());
+        inquiry.setProposedPricePerUnit(resolvedPricePerUnit);
         inquiry.setCurrency(supply.getCurrency());
         inquiry.setMessage(request.message().trim());
         inquiry.setStatus(InquiryStatus.SENT);

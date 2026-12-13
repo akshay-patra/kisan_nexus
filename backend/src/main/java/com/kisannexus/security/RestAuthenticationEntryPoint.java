@@ -34,6 +34,16 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
         String message = authException != null && authException.getMessage() != null
                 ? authException.getMessage()
                 : "Authentication required";
-        objectMapper.writeValue(response.getOutputStream(), new ErrorResponse(message));
+        objectMapper.writeValue(
+                response.getOutputStream(),
+                new ErrorResponse(
+                        HttpServletResponse.SC_UNAUTHORIZED,
+                        "Unauthorized",
+                        "UNAUTHORIZED",
+                        message,
+                        request != null ? request.getRequestURI() : null,
+                        null
+                )
+        );
     }
 }

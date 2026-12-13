@@ -2,6 +2,7 @@ package com.kisannexus.common.enums;
 
 public enum ShipmentEventType {
     CREATED,
+    PICKUP_SCHEDULED,
     PICKUP_STARTED,
     PICKED_UP,
     IN_TRANSIT,

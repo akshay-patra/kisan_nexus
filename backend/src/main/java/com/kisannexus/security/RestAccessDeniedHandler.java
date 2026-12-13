@@ -34,6 +34,16 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
         String message = accessDeniedException != null && accessDeniedException.getMessage() != null
                 ? accessDeniedException.getMessage()
                 : "Access denied";
-        objectMapper.writeValue(response.getOutputStream(), new ErrorResponse(message));
+        objectMapper.writeValue(
+                response.getOutputStream(),
+                new ErrorResponse(
+                        HttpServletResponse.SC_FORBIDDEN,
+                        "Forbidden",
+                        "FORBIDDEN",
+                        message,
+                        request != null ? request.getRequestURI() : null,
+                        null
+                )
+        );
     }
 }
