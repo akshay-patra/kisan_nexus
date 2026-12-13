@@ -107,7 +107,7 @@ export default function AddFarmerSupply() {
     } finally {
       setLoadingContext(false);
     }
-  }, [selectedFarmId, selectedProductId, tCommon]);
+  }, [selectedFarmId, tCommon]);
 
   useEffect(() => {
     let cancelled = false;

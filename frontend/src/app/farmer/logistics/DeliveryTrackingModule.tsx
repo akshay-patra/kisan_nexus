@@ -57,16 +57,7 @@ export default function DeliveryTrackingModule() {
       }
     });
 
-  async function handleDownloadProof(orderId: number) {
-    setError(null);
-    try {
-      await downloadFarmerDeliveryProof(orderId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
-    }
-  }
-
-  return () => {
+    return () => {
       cancelled = true;
     };
   }, [load]);
@@ -161,26 +152,15 @@ export default function DeliveryTrackingModule() {
           <div className="space-y-3">
             {orders.map((o) => {
               const active = o.orderId === Number(selectedId);
-  
-  async function handleDownloadProof(orderId: number) {
-    setError(null);
-    try {
-      await downloadFarmerDeliveryProof(orderId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
-    }
-  }
-
-  return (
+              return (
                 <button
                   key={o.orderId}
                   type="button"
                   onClick={() => setSelectedId(o.orderId)}
-                  className={`w-full rounded-2xl border p-4 text-left transition ${
-                    active
+                  className={`w-full rounded-2xl border p-4 text-left transition ${active
                       ? "border-[#087C53] bg-[#F4FBF7]"
                       : "border-[#E3EFE7] bg-white hover:border-[#087C53]/40"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-[#103D30]">

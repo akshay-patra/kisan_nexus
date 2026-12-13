@@ -84,22 +84,26 @@ export function VerifiedHarvestCapturePanel({
   }, []);
 
   useEffect(() => {
-    stopCamera();
-    setSession(null);
-    setPhotos((prev) => {
-      for (const p of prev) {
-        URL.revokeObjectURL(p.previewUrl);
-      }
-      return [];
-    });
-    setCameraError(null);
-    setGpsStatus("idle");
-    setGpsError(null);
-    setLatitude("");
-    setLongitude("");
-    setAccuracyMeters(null);
-    setLocationSource(null);
-    setFeedback(null);
+    const resetTimer = window.setTimeout(() => {
+      stopCamera();
+      setSession(null);
+      setPhotos((prev) => {
+        for (const p of prev) {
+          URL.revokeObjectURL(p.previewUrl);
+        }
+        return [];
+      });
+      setCameraError(null);
+      setGpsStatus("idle");
+      setGpsError(null);
+      setLatitude("");
+      setLongitude("");
+      setAccuracyMeters(null);
+      setLocationSource(null);
+      setFeedback(null);
+    }, 0);
+
+    return () => window.clearTimeout(resetTimer);
   }, [supply.id, stopCamera]);
 
   useEffect(() => {
