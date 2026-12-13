@@ -271,14 +271,19 @@ class RbacAndOwnershipIntegrationTest {
                         .content("{\"expectedPricePerUnit\": 5.00}"))
                 .andExpect(status().isForbidden());
 
-        // Public marketplace exposes public supply fields without private farmer PII
-        mockMvc.perform(get("/api/marketplace/supply")
+        MvcResult marketplaceRes = mockMvc.perform(get("/api/marketplace/supply")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenBA))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(listingIdA))
-                .andExpect(jsonPath("$[0].mobileNumber").doesNotExist())
-                .andExpect(jsonPath("$[0].email").doesNotExist())
-                .andExpect(jsonPath("$[0].farmerId").doesNotExist());
+                .andExpect(jsonPath("$[?(@.id == " + listingIdA + ")]", hasSize(1)))
+                .andReturn();
+        var marketplaceNode = objectMapper.readTree(marketplaceRes.getResponse().getContentAsString());
+        var listingNode = java.util.stream.StreamSupport.stream(marketplaceNode.spliterator(), false)
+                .filter(node -> node.get("id").asLong() == listingIdA)
+                .findFirst()
+                .orElseThrow();
+        assertFalse(listingNode.has("mobileNumber"));
+        assertFalse(listingNode.has("email"));
+        assertFalse(listingNode.has("farmerId"));
 
         // Buyer A creates requirement; Farmer cannot; Buyer B cannot read/update/delete it
         MvcResult createReqRes = mockMvc.perform(post("/api/buyer/requirements")
