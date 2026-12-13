@@ -52,16 +52,36 @@ export default function BuyerMarketplace() {
     }
   }, []);
 
+  // Commented by agent, reason: Defer URL query param hydration inside async microtask to satisfy react-hooks/set-state-in-effect without hydration mismatch
+  // useEffect(() => {
+  //   const params = new URLSearchParams(window.location.search);
+  //   const q = params.get("q");
+  //   if (q) setSearch(q);
+  //   const listingId = params.get("listingId");
+  //   if (listingId) {
+  //     const parsed = Number(listingId);
+  //     if (!Number.isNaN(parsed)) setHighlightId(parsed);
+  //   }
+  //   void load();
+  // }, [load]);
+  // End commented by agent
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const q = params.get("q");
-    if (q) setSearch(q);
-    const listingId = params.get("listingId");
-    if (listingId) {
-      const parsed = Number(listingId);
-      if (!Number.isNaN(parsed)) setHighlightId(parsed);
-    }
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q");
+      if (q) setSearch(q);
+      const listingId = params.get("listingId");
+      if (listingId) {
+        const parsed = Number(listingId);
+        if (!Number.isNaN(parsed)) setHighlightId(parsed);
+      }
+      void load();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   useEffect(() => {
@@ -96,8 +116,11 @@ export default function BuyerMarketplace() {
     });
   }, [items, search, category, sortBy, highlightId, translateProduce]);
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing class max-w-360 instead of max-w-[1440px]
+  // <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
+  // End commented by agent
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-360 space-y-6 p-4 sm:p-6 lg:p-8">
       <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>

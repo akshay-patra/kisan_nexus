@@ -234,9 +234,12 @@ export default function BuyerLayout({
       : []),
   ];
 
+  // Commented by agent, reason: Resolve min-h-svh/min-h-screen CSS conflict and use canonical Tailwind v4 classes (w-68, lg:w-19, sm:min-h-17, h-4.5, w-4.5, lg:pl-19, lg:pl-68)
+  // min-h-svh min-h-screen, w-[272px], lg:w-[76px], sm:min-h-[68px], h-[18px], w-[18px], lg:pl-[76px], lg:pl-[272px]
+  // End commented by agent
   return (
     <RequireAuth allowedRoles={["BUYER"]}>
-      <div className="min-h-svh min-h-screen overflow-x-clip bg-[#F6F8F5] text-[#1E2933]">
+      <div className="min-h-svh overflow-x-clip bg-[#F6F8F5] text-[#1E2933]">
         {/* Mobile Drawer Backdrop */}
         {mobileMenuOpen && (
           <div
@@ -252,10 +255,10 @@ export default function BuyerLayout({
           aria-label={tPortal("portalName")}
           className={`fixed inset-y-0 left-0 z-50 flex h-svh flex-col border-r border-[#E5EAE5] bg-white shadow-[4px_0_24px_-12px_rgba(23,75,53,0.14)] transition-all duration-300 lg:translate-x-0 lg:shadow-none ${
             mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-          } ${desktopCollapsed ? "w-[272px] lg:w-[76px]" : "w-[272px]"}`}
+          } ${desktopCollapsed ? "w-68 lg:w-19" : "w-68"}`}
         >
           {/* Sidebar Brand & Collapse Control */}
-          <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-[#E5EAE5] px-4 py-2.5 sm:min-h-[68px]">
+          <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-[#E5EAE5] px-4 py-2.5 sm:min-h-17">
             <Link
               href="/buyer/dashboard"
               onClick={() => setMobileMenuOpen(false)}
@@ -366,7 +369,7 @@ export default function BuyerLayout({
                               aria-label={tPortal(item.labelKey)}
                               className="flex h-9 w-9 items-center justify-center rounded-xl text-[#64748B] hover:bg-rose-50 hover:text-rose-600"
                             >
-                              <Icon className="h-[18px] w-[18px]" />
+                              <Icon className="h-4.5 w-4.5" />
                             </button>
                           );
                         }
@@ -384,7 +387,7 @@ export default function BuyerLayout({
                                 : "text-[#64748B] hover:bg-[#EAF7EF] hover:text-[#174B35]"
                             }`}
                           >
-                            <Icon className="h-[18px] w-[18px]" />
+                            <Icon className="h-4.5 w-4.5" />
                           </Link>
                         );
                       })}
@@ -508,12 +511,12 @@ export default function BuyerLayout({
         {/* Main Content Area */}
         <div
           className={`flex min-h-svh flex-col transition-all duration-300 ${
-            desktopCollapsed ? "lg:pl-[76px]" : "lg:pl-[272px]"
+            desktopCollapsed ? "lg:pl-19" : "lg:pl-68"
           }`}
         >
           {/* Sticky Buyer Procurement Header */}
           <header className="sticky top-0 z-30 border-b border-[#E5EAE5] bg-white/95 backdrop-blur">
-            <div className="flex min-h-16 items-center justify-between gap-3 px-4 py-2 sm:min-h-[68px] sm:px-6 lg:px-8">
+            <div className="flex min-h-16 items-center justify-between gap-3 px-4 py-2 sm:min-h-17 sm:px-6 lg:px-8">
               {/* Left: Mobile Trigger, Brand & Current Context */}
               <div className="flex min-w-0 items-center gap-3">
                 <button

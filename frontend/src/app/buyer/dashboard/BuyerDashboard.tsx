@@ -158,8 +158,11 @@ export default function BuyerDashboard() {
     },
   ];
 
+  // Commented by agent, reason: Use canonical Tailwind v4 spacing class max-w-360 instead of max-w-[1440px]
+  // <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
+  // End commented by agent
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-360 space-y-6 p-4 sm:p-6 lg:p-8">
       {/* 1. Welcome & Primary Procurement Actions */}
       <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
