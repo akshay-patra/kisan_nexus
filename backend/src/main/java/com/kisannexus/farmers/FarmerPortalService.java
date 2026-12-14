@@ -2,6 +2,7 @@ package com.kisannexus.farmers;
 
 import com.kisannexus.authentication.AuthenticationFailedException;
 import com.kisannexus.common.enums.IdentityStatus;
+import com.kisannexus.common.enums.InspectionStatus;
 import com.kisannexus.common.enums.MatchStatus;
 import com.kisannexus.common.enums.OrderStatus;
 import com.kisannexus.common.enums.QuantityUnit;
@@ -398,7 +399,13 @@ public class FarmerPortalService {
 
         List<SupplyListing> listings = supplyRepository.findWithProductByFarmerIdOrderByCreatedAtDesc(farmer.getId());
         List<OrderItem> orderItems = orderItemRepository.findFarmerOrderItems(farmer.getId());
-        List<BuyerRequirement> openRequirements = requirementRepository.findOpenRequirementsWithProductAndBuyer(RequirementStatus.OPEN);
+        List<BuyerRequirement> openRequirements = requirementRepository.findOpenRequirementsWithProductAndBuyer(RequirementStatus.OPEN)
+                .stream()
+                .filter(r -> isOverviewRequirementOpen(r, today))
+                .toList();
+        // Commented by agent, reason: Exclude expired requirements from farmer intelligence demand and recommendations
+        // List<BuyerRequirement> openRequirements = requirementRepository.findOpenRequirementsWithProductAndBuyer(RequirementStatus.OPEN);
+        // End commented by agent
         List<DemandForecast> forecasts = forecastRepository.findAllWithProductOrderByForecastDateAsc();
         List<VerificationDocument> documents = verificationDocumentRepository.findByFarmerId(farmer.getId());
         Map<Long, Integer> imageCounts = loadImageCounts(listings);
@@ -701,6 +708,11 @@ public class FarmerPortalService {
         if (s.getStatus() != SupplyStatus.AVAILABLE && s.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED) {
             return false;
         }
+        if (s.getVerificationStatus() != SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+                || s.getInspectionStatus() == InspectionStatus.FAILED) {
+            return false;
+        }
+        if (s.getAvailableFrom() == null || s.getAvailableFrom().isAfter(today)) return false;
         if (isListingExpired(s, today)) return false;
         return s.getUnreservedQuantity() != null && s.getUnreservedQuantity().compareTo(BigDecimal.ZERO) > 0;
     }
@@ -1058,8 +1070,11 @@ public class FarmerPortalService {
 
         Set<Long> matchedReqIds = new HashSet<>();
         for (SupplyListing s : listings) {
-            if (!ACTIVE_SUPPLY_STATUSES.contains(s.getStatus()) || isListingExpired(s, today)) continue;
-            if (s.getUnreservedQuantity().compareTo(BigDecimal.ZERO) <= 0) continue;
+            if (!isOverviewSupplyMatchable(s, today)) continue;
+            // Commented by agent, reason: Unify verified, non-failed, non-expired supply eligibility check via isOverviewSupplyMatchable
+            // if (!ACTIVE_SUPPLY_STATUSES.contains(s.getStatus()) || isListingExpired(s, today)) continue;
+            // if (s.getUnreservedQuantity().compareTo(BigDecimal.ZERO) <= 0) continue;
+            // End commented by agent
 
             for (BuyerRequirement r : openRequirements) {
                 if (!r.getProduct().getId().equals(s.getProduct().getId())) continue;

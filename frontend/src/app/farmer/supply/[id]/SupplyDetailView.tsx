@@ -315,13 +315,16 @@ export default function SupplyDetailView() {
     }
   };
 
+  // Commented by agent, reason: Fix 404 RSC prefetch by pointing Dashboard breadcrumb to /farmer/dashboard instead of non-existent /farmer
+  // { label: tNav("items.dashboard"), href: "/farmer" },
+  // End commented by agent
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <FarmerPageHeader
         title={supply ? `${supply.cropName || supply.productName} #${supply.id}` : tDetails("title")}
         description={tDetails("subtitle")}
         breadcrumbs={[
-          { label: tNav("items.dashboard"), href: "/farmer" },
+          { label: tNav("items.dashboard"), href: "/farmer/dashboard" },
           { label: tNav("items.mySupplies"), href: "/farmer/supply" },
           { label: tDetails("title") },
         ]}

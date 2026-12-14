@@ -101,13 +101,16 @@ export default function VerifiedHarvestModule() {
     }
   };
 
+  // Commented by agent, reason: Fix 404 RSC prefetch by pointing Dashboard breadcrumb to /farmer/dashboard instead of non-existent /farmer
+  // { label: tNav("items.dashboard"), href: "/farmer" },
+  // End commented by agent
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <FarmerPageHeader
         title={t("title")}
         description={t("subtitle")}
         breadcrumbs={[
-          { label: tNav("items.dashboard"), href: "/farmer" },
+          { label: tNav("items.dashboard"), href: "/farmer/dashboard" },
           { label: tNav("items.mySupplies"), href: "/farmer/supply" },
           { label: t("title") },
         ]}

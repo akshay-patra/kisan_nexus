@@ -27,6 +27,32 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
     @Query("SELECT s FROM SupplyListing s JOIN FETCH s.product WHERE s.farmer.id = :farmerId ORDER BY s.createdAt DESC, s.id DESC")
     List<SupplyListing> findWithProductByFarmerIdOrderByCreatedAtDesc(@Param("farmerId") Long farmerId);
 
+    @Query("""
+        SELECT s
+        FROM SupplyListing s
+        JOIN FETCH s.product p
+        JOIN FETCH s.farmer f
+        JOIN FETCH f.roleAccount ra
+        JOIN FETCH ra.user u
+        LEFT JOIN FETCH s.farm
+        LEFT JOIN FETCH s.crop
+        ORDER BY s.createdAt DESC, s.id DESC
+        """)
+    List<SupplyListing> findAllWithDetailsOrderByCreatedAtDesc();
+
+    @Query("""
+        SELECT s
+        FROM SupplyListing s
+        JOIN FETCH s.product p
+        JOIN FETCH s.farmer f
+        JOIN FETCH f.roleAccount ra
+        JOIN FETCH ra.user u
+        LEFT JOIN FETCH s.farm
+        LEFT JOIN FETCH s.crop
+        WHERE s.id = :id
+        """)
+    Optional<SupplyListing> findWithDetailsById(@Param("id") Long id);
+
     List<SupplyListing> findByFarmerRoleAccountId(Long roleAccountId);
 
     Optional<SupplyListing> findByIdAndFarmerRoleAccountId(Long id, Long roleAccountId);
@@ -38,6 +64,17 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
     List<SupplyListing> findByProductIdAndStatus(Long productId,
                                                  SupplyStatus status);
 
+    // Commented by agent, reason: PostgreSQL throws "function lower(bytea) does not exist" for untyped null String parameters in searchMarketplace value & countQuery; replaced with explicit CAST(:param AS string)
+    // AND (:q IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :q, '%'))
+    //      OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :q, '%'))
+    //      OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+    //      OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+    //      OR LOWER(COALESCE(s.cropVariety, '')) LIKE LOWER(CONCAT('%', :q, '%')))
+    // AND (:category IS NULL OR LOWER(COALESCE(p.category, '')) = LOWER(:category))
+    // AND (:variety IS NULL OR LOWER(COALESCE(s.cropVariety, p.variety, '')) LIKE LOWER(CONCAT('%', :variety, '%')))
+    // AND (:district IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :district, '%')))
+    // AND (:state IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :state, '%')))
+    // End commented by agent
     @Query(value = """
         SELECT s
         FROM SupplyListing s
@@ -46,25 +83,27 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
         JOIN f.roleAccount ra
         JOIN ra.user u
         WHERE s.status IN :statuses
+          AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+          AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED
           AND s.availableFrom <= :today
           AND (s.availableUntil IS NULL OR s.availableUntil >= :today)
           AND (s.quantityAvailable - s.quantityReserved) > 0
           AND p.active = true
           AND ra.roleStatus = :roleStatus
           AND u.identityStatus = :identityStatus
-          AND (:q IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(COALESCE(s.cropVariety, '')) LIKE LOWER(CONCAT('%', :q, '%')))
-          AND (:category IS NULL OR LOWER(COALESCE(p.category, '')) = LOWER(:category))
-          AND (:variety IS NULL OR LOWER(COALESCE(s.cropVariety, p.variety, '')) LIKE LOWER(CONCAT('%', :variety, '%')))
+          AND (CAST(:q AS string) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+               OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+               OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+               OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+               OR LOWER(COALESCE(s.cropVariety, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%')))
+          AND (CAST(:category AS string) IS NULL OR LOWER(COALESCE(p.category, '')) = LOWER(CAST(:category AS string)))
+          AND (CAST(:variety AS string) IS NULL OR LOWER(COALESCE(s.cropVariety, p.variety, '')) LIKE LOWER(CONCAT('%', CAST(:variety AS string), '%')))
           AND (:minPrice IS NULL OR s.expectedPricePerUnit >= :minPrice)
           AND (:maxPrice IS NULL OR s.expectedPricePerUnit <= :maxPrice)
           AND (:minQuantity IS NULL OR (s.quantityAvailable - s.quantityReserved) >= :minQuantity)
           AND (:maxQuantity IS NULL OR (s.quantityAvailable - s.quantityReserved) <= :maxQuantity)
-          AND (:district IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :district, '%')))
-          AND (:state IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :state, '%')))
+          AND (CAST(:district AS string) IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', CAST(:district AS string), '%')))
+          AND (CAST(:state AS string) IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', CAST(:state AS string), '%')))
           AND (:harvestFrom IS NULL OR s.harvestDate >= :harvestFrom)
           AND (:harvestTo IS NULL OR s.harvestDate <= :harvestTo)
           AND (:availableFrom IS NULL OR s.availableFrom >= :availableFrom)
@@ -110,25 +149,27 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
         JOIN f.roleAccount ra
         JOIN ra.user u
         WHERE s.status IN :statuses
+          AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+          AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED
           AND s.availableFrom <= :today
           AND (s.availableUntil IS NULL OR s.availableUntil >= :today)
           AND (s.quantityAvailable - s.quantityReserved) > 0
           AND p.active = true
           AND ra.roleStatus = :roleStatus
           AND u.identityStatus = :identityStatus
-          AND (:q IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(COALESCE(s.cropVariety, '')) LIKE LOWER(CONCAT('%', :q, '%')))
-          AND (:category IS NULL OR LOWER(COALESCE(p.category, '')) = LOWER(:category))
-          AND (:variety IS NULL OR LOWER(COALESCE(s.cropVariety, p.variety, '')) LIKE LOWER(CONCAT('%', :variety, '%')))
+          AND (CAST(:q AS string) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+               OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+               OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+               OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+               OR LOWER(COALESCE(s.cropVariety, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%')))
+          AND (CAST(:category AS string) IS NULL OR LOWER(COALESCE(p.category, '')) = LOWER(CAST(:category AS string)))
+          AND (CAST(:variety AS string) IS NULL OR LOWER(COALESCE(s.cropVariety, p.variety, '')) LIKE LOWER(CONCAT('%', CAST(:variety AS string), '%')))
           AND (:minPrice IS NULL OR s.expectedPricePerUnit >= :minPrice)
           AND (:maxPrice IS NULL OR s.expectedPricePerUnit <= :maxPrice)
           AND (:minQuantity IS NULL OR (s.quantityAvailable - s.quantityReserved) >= :minQuantity)
           AND (:maxQuantity IS NULL OR (s.quantityAvailable - s.quantityReserved) <= :maxQuantity)
-          AND (:district IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :district, '%')))
-          AND (:state IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :state, '%')))
+          AND (CAST(:district AS string) IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', CAST(:district AS string), '%')))
+          AND (CAST(:state AS string) IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', CAST(:state AS string), '%')))
           AND (:harvestFrom IS NULL OR s.harvestDate >= :harvestFrom)
           AND (:harvestTo IS NULL OR s.harvestDate <= :harvestTo)
           AND (:availableFrom IS NULL OR s.availableFrom >= :availableFrom)
@@ -205,6 +246,8 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
         JOIN ra.user u
         WHERE s.id = :id
           AND s.status IN :statuses
+          AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+          AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED
           AND s.availableFrom <= :today
           AND (s.availableUntil IS NULL OR s.availableUntil >= :today)
           AND (s.quantityAvailable - s.quantityReserved) > 0
@@ -230,6 +273,8 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
         WHERE p.id = :productId
           AND p.active = true
           AND s.status IN :statuses
+          AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+          AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED
           AND s.availableFrom <= :today
           AND (s.availableUntil IS NULL OR s.availableUntil >= :today)
           AND (s.quantityAvailable - s.quantityReserved) > 0
@@ -253,6 +298,8 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
         JOIN f.roleAccount ra
         JOIN ra.user u
         WHERE s.status IN :statuses
+          AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+          AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED
           AND s.availableFrom <= :today
           AND (s.availableUntil IS NULL OR s.availableUntil >= :today)
           AND (s.quantityAvailable - s.quantityReserved) > 0
@@ -270,6 +317,12 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
             @Param("identityStatus") IdentityStatus identityStatus
     );
 
+    // Commented by agent, reason: PostgreSQL throws "function lower(bytea) does not exist" for untyped null String parameters in findMarketplaceSuppliers value & countQuery; replaced with explicit CAST(:param AS string)
+    // AND (:q IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :q, '%')))
+    // AND (:district IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :district, '%')))
+    // AND (:state IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :state, '%')))
+    // AND (:crop IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :crop, '%')))
+    // End commented by agent
     @Query(value = """
         SELECT f.id, u.fullName, f.district, f.state, f.verificationStatus, COUNT(DISTINCT s.id)
         FROM SupplyListing s
@@ -278,16 +331,18 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
         JOIN f.roleAccount ra
         JOIN ra.user u
         WHERE s.status IN :statuses
+          AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+          AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED
           AND s.availableFrom <= :today
           AND (s.availableUntil IS NULL OR s.availableUntil >= :today)
           AND (s.quantityAvailable - s.quantityReserved) > 0
           AND p.active = true
           AND ra.roleStatus = :roleStatus
           AND u.identityStatus = :identityStatus
-          AND (:q IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :q, '%')))
-          AND (:district IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :district, '%')))
-          AND (:state IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :state, '%')))
-          AND (:crop IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :crop, '%')))
+          AND (CAST(:q AS string) IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%')))
+          AND (CAST(:district AS string) IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', CAST(:district AS string), '%')))
+          AND (CAST(:state AS string) IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', CAST(:state AS string), '%')))
+          AND (CAST(:crop AS string) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:crop AS string), '%')))
           AND (:verifiedOnly = false OR f.verificationStatus = :verified)
           GROUP BY f.id, u.fullName, f.district, f.state, f.verificationStatus
           ORDER BY u.fullName
@@ -300,16 +355,18 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
         JOIN f.roleAccount ra
         JOIN ra.user u
         WHERE s.status IN :statuses
+          AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+          AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED
           AND s.availableFrom <= :today
           AND (s.availableUntil IS NULL OR s.availableUntil >= :today)
           AND (s.quantityAvailable - s.quantityReserved) > 0
           AND p.active = true
           AND ra.roleStatus = :roleStatus
           AND u.identityStatus = :identityStatus
-          AND (:q IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :q, '%')))
-          AND (:district IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', :district, '%')))
-          AND (:state IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', :state, '%')))
-          AND (:crop IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :crop, '%')))
+          AND (CAST(:q AS string) IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%')))
+          AND (CAST(:district AS string) IS NULL OR LOWER(COALESCE(f.district, '')) LIKE LOWER(CONCAT('%', CAST(:district AS string), '%')))
+          AND (CAST(:state AS string) IS NULL OR LOWER(COALESCE(f.state, '')) LIKE LOWER(CONCAT('%', CAST(:state AS string), '%')))
+          AND (CAST(:crop AS string) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:crop AS string), '%')))
           AND (:verifiedOnly = false OR f.verificationStatus = :verified)
         """)
     Page<Object[]> findMarketplaceSuppliers(
@@ -334,6 +391,8 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
             + "JOIN ra.user u "
             + "WHERE f.id IN :farmerIds "
             + "AND s.status IN :statuses "
+            + "AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED "
+            + "AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED "
             + "AND s.availableFrom <= :today "
             + "AND (s.availableUntil IS NULL OR s.availableUntil >= :today) "
             + "AND (s.quantityAvailable - s.quantityReserved) > 0 "
@@ -360,6 +419,8 @@ public interface SupplyRepository extends JpaRepository<SupplyListing, Long> {
         WHERE s.id = :id
           AND (s.quantityAvailable - s.quantityReserved) >= :quantity
           AND s.status IN :allowedStatuses
+          AND s.verificationStatus = com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+          AND s.inspectionStatus <> com.kisannexus.common.enums.InspectionStatus.FAILED
         """)
     int reserveQuantityIfAvailable(
             @Param("id") Long id,

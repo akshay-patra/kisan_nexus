@@ -271,6 +271,18 @@ class RbacAndOwnershipIntegrationTest {
                         .content("{\"expectedPricePerUnit\": 5.00}"))
                 .andExpect(status().isForbidden());
 
+        // Unverified supply created via legacy /api/farmer/supply stays hidden from marketplace until verified
+        mockMvc.perform(get("/api/marketplace/supply")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenBA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + listingIdA + ")]", hasSize(0)));
+
+        SupplyListing createdListingA = supplyRepository.findById(listingIdA).orElseThrow();
+        createdListingA.setStatus(SupplyStatus.AVAILABLE);
+        createdListingA.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
+        createdListingA.setVerifiedAt(java.time.Instant.now());
+        supplyRepository.saveAndFlush(createdListingA);
+
         MvcResult marketplaceRes = mockMvc.perform(get("/api/marketplace/supply")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenBA))
                 .andExpect(status().isOk())
@@ -372,6 +384,7 @@ class RbacAndOwnershipIntegrationTest {
         listA.setExpectedPricePerUnit(new BigDecimal("30.00"));
         listA.setQuality(QualityGrade.A);
         listA.setAvailableFrom(LocalDate.now());
+        listA.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         listA = supplyRepository.saveAndFlush(listA);
 
         SupplyListing listB = new SupplyListing();
@@ -383,6 +396,7 @@ class RbacAndOwnershipIntegrationTest {
         listB.setExpectedPricePerUnit(new BigDecimal("35.00"));
         listB.setQuality(QualityGrade.A);
         listB.setAvailableFrom(LocalDate.now());
+        listB.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         listB = supplyRepository.saveAndFlush(listB);
 
         // Buyer A places multi-farmer order (cannot attach Buyer B's requirement or ID)

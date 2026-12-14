@@ -245,6 +245,7 @@ class SchemaWorkflowIntegrationTest {
         listing.setExpectedPricePerUnit(new BigDecimal("25.00"));
         listing.setQuality(QualityGrade.A);
         listing.setAvailableFrom(LocalDate.now());
+        listing.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         listing = supplyRepository.save(listing);
 
         Long listingId = listing.getId();
@@ -334,6 +335,7 @@ class SchemaWorkflowIntegrationTest {
         lot1.setExpectedPricePerUnit(new BigDecimal("30.00"));
         lot1.setQuality(QualityGrade.A);
         lot1.setAvailableFrom(LocalDate.now());
+        lot1.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         lot1 = supplyRepository.save(lot1);
 
         Aggregation agg = new Aggregation();

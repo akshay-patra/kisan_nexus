@@ -49,3 +49,7 @@ cookies.txt
 # End commented by agent
 /uploads/
 /backend/uploads/
+
+# Local-only demonstration credentials (never commit passwords or secrets)
+*.local.md
+docs/DEMO_CREDENTIALS.local.md

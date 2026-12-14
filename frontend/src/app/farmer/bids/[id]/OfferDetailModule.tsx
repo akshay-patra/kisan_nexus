@@ -76,10 +76,17 @@ export default function OfferDetailModule({
     offer.status === "CONVERTED_TO_ORDER" ||
     offer.status === "ACCEPTED";
 
+  // Commented by agent, reason: Prevent farmer from seeing Accept/Counter controls while waiting on buyer response for farmer-initiated or countered offer
+  // const canFarmerAcceptOrCounter =
+  //   Boolean(offer) &&
+  //   !isTerminal &&
+  //   (offer?.status === "PENDING" ||
+  //     (offer?.status === "COUNTERED" && offer?.farmerAcceptedAt == null));
+  // End commented by agent
   const canFarmerAcceptOrCounter =
     Boolean(offer) &&
     !isTerminal &&
-    (offer?.status === "PENDING" ||
+    ((offer?.status === "PENDING" && offer?.farmerAcceptedAt == null) ||
       (offer?.status === "COUNTERED" && offer?.farmerAcceptedAt == null));
 
   const canFarmerWithdraw =

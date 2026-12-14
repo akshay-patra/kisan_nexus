@@ -1,7 +1,9 @@
 package com.kisannexus.orders;
 
 import com.kisannexus.common.enums.OfferStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -44,6 +46,30 @@ public interface BuyerOfferRepository extends JpaRepository<BuyerOffer, Long> {
     Optional<BuyerOffer> findByIdAndFarmerId(Long id, Long farmerId);
 
     Optional<BuyerOffer> findByIdAndBuyerId(Long id, Long buyerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM BuyerOffer o WHERE o.id = :id AND o.farmer.id = :farmerId")
+    Optional<BuyerOffer> findByIdAndFarmerIdForUpdate(@Param("id") Long id, @Param("farmerId") Long farmerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM BuyerOffer o WHERE o.id = :id AND o.buyer.id = :buyerId")
+    Optional<BuyerOffer> findByIdAndBuyerIdForUpdate(@Param("id") Long id, @Param("buyerId") Long buyerId);
+
+    @Query("""
+        SELECT o
+        FROM BuyerOffer o
+        JOIN FETCH o.buyer b
+        JOIN FETCH b.roleAccount bra
+        JOIN FETCH bra.user bu
+        JOIN FETCH o.farmer f
+        JOIN FETCH f.roleAccount fra
+        JOIN FETCH fra.user fu
+        JOIN FETCH o.supplyListing s
+        JOIN FETCH s.product p
+        LEFT JOIN FETCH o.requirement r
+        WHERE o.id = :id
+        """)
+    Optional<BuyerOffer> findByIdWithOrderCreationDetails(@Param("id") Long id);
 
     boolean existsByBuyerIdAndSupplyListingIdAndStatusIn(
             Long buyerId,

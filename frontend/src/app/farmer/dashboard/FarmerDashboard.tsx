@@ -23,6 +23,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useI18n, useTranslations } from "@/i18n/I18nProvider";
+import { DEMO_MVP_MODE } from "@/lib/mvpVisibility";
 import {
   FarmerButton,
   FarmerEmptyState,
@@ -141,10 +142,12 @@ export default function FarmerDashboard() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
-                <FarmerButton href="/farmer/intelligence" variant="secondary">
-                  <BarChart3 className="h-4 w-4" />
-                  {t("actions.viewIntelligence")}
-                </FarmerButton>
+                {!DEMO_MVP_MODE && (
+                  <FarmerButton href="/farmer/intelligence" variant="secondary">
+                    <BarChart3 className="h-4 w-4" />
+                    {t("actions.viewIntelligence")}
+                  </FarmerButton>
+                )}
                 <FarmerButton href="/farmer/supply/add" variant="primary">
                   <Plus className="h-4 w-4" />
                   {t("actions.addSupply")}
@@ -260,15 +263,17 @@ export default function FarmerDashboard() {
               icon={ShoppingBag}
               href="/farmer/dashboard/orders"
             />
-            <FarmerKpiCard
-              label={t("kpis.realizedEarnings")}
-              value={formatInr(kpis.realizedEarnings, locale)}
-              subtext={t("kpis.realizedEarningsMeta", {
-                pending: formatNumber(kpis.pendingReceivables, locale, 0),
-              })}
-              icon={IndianRupee}
-              href="/farmer/dashboard/earnings"
-            />
+            {!DEMO_MVP_MODE && (
+              <FarmerKpiCard
+                label={t("kpis.realizedEarnings")}
+                value={formatInr(kpis.realizedEarnings, locale)}
+                subtext={t("kpis.realizedEarningsMeta", {
+                  pending: formatNumber(kpis.pendingReceivables, locale, 0),
+                })}
+                icon={IndianRupee}
+                href="/farmer/dashboard/earnings"
+              />
+            )}
             <FarmerKpiCard
               label={t("kpis.deliveredQty")}
               value={`${formatNumber(kpis.deliveredQuantityKg, locale)} ${t("statuses.KG")}`}
@@ -477,6 +482,7 @@ export default function FarmerDashboard() {
               </FarmerInfoCard>
 
               {/* A5. Earnings Overview */}
+              {!DEMO_MVP_MODE && (
               <FarmerInfoCard
                 title={t("overview.earningsTitle")}
                 subtitle={t("overview.earningsSubtitle")}
@@ -533,6 +539,7 @@ export default function FarmerDashboard() {
                   )}
                 </div>
               </FarmerInfoCard>
+              )}
             </div>
 
             {/* Right 5 Cols: Smart Matching, Recent Activity, Notifications, Quick Actions */}
@@ -554,9 +561,11 @@ export default function FarmerDashboard() {
                     title={t("overview.emptyMatchesTitle")}
                     subtitle={t("overview.emptyMatchesSubtitle")}
                     action={
-                      <FarmerButton href="/farmer/intelligence/demand" variant="secondary" size="sm">
-                        {t("actions.viewIntelligence")}
-                      </FarmerButton>
+                      !DEMO_MVP_MODE ? (
+                        <FarmerButton href="/farmer/intelligence/demand" variant="secondary" size="sm">
+                          {t("actions.viewIntelligence")}
+                        </FarmerButton>
+                      ) : undefined
                     }
                   />
                 ) : (
@@ -725,10 +734,12 @@ export default function FarmerDashboard() {
                     <Plus className="h-4 w-4" />
                     {t("actions.addSupply")}
                   </FarmerButton>
-                  <FarmerButton href="/farmer/intelligence" variant="secondary" size="sm" className="justify-start">
-                    <BarChart3 className="h-4 w-4" />
-                    {t("actions.viewIntelligence")}
-                  </FarmerButton>
+                  {!DEMO_MVP_MODE && (
+                    <FarmerButton href="/farmer/intelligence" variant="secondary" size="sm" className="justify-start">
+                      <BarChart3 className="h-4 w-4" />
+                      {t("actions.viewIntelligence")}
+                    </FarmerButton>
+                  )}
                   <FarmerButton href="/farmer/dashboard/supply" variant="secondary" size="sm" className="justify-start">
                     <Package className="h-4 w-4" />
                     {t("actions.viewSupply")}
@@ -737,14 +748,18 @@ export default function FarmerDashboard() {
                     <ShoppingBag className="h-4 w-4" />
                     {t("actions.viewOrders")}
                   </FarmerButton>
-                  <FarmerButton href="/farmer/dashboard/earnings" variant="secondary" size="sm" className="justify-start">
-                    <IndianRupee className="h-4 w-4" />
-                    {t("actions.viewEarnings")}
-                  </FarmerButton>
-                  <FarmerButton href="/farmer/intelligence/reports" variant="secondary" size="sm" className="justify-start">
-                    <FileSpreadsheet className="h-4 w-4" />
-                    {t("actions.viewReports")}
-                  </FarmerButton>
+                  {!DEMO_MVP_MODE && (
+                    <>
+                      <FarmerButton href="/farmer/dashboard/earnings" variant="secondary" size="sm" className="justify-start">
+                        <IndianRupee className="h-4 w-4" />
+                        {t("actions.viewEarnings")}
+                      </FarmerButton>
+                      <FarmerButton href="/farmer/intelligence/reports" variant="secondary" size="sm" className="justify-start">
+                        <FileSpreadsheet className="h-4 w-4" />
+                        {t("actions.viewReports")}
+                      </FarmerButton>
+                    </>
+                  )}
                 </div>
               </FarmerInfoCard>
             </div>

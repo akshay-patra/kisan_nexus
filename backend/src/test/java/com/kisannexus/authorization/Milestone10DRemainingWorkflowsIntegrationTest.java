@@ -574,6 +574,7 @@ class Milestone10DRemainingWorkflowsIntegrationTest {
         s.setAvailableFrom(LocalDate.now());
         s.setAvailableUntil(LocalDate.now().plusDays(15));
         s.setStatus(status);
+        s.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         return supplyRepository.save(s);
     }
 

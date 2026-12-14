@@ -1,6 +1,8 @@
 package com.kisannexus.supply;
 
+import com.kisannexus.common.enums.InspectionStatus;
 import com.kisannexus.common.enums.QuantityUnit;
+import com.kisannexus.common.enums.SupplyEvidenceStatus;
 import com.kisannexus.common.enums.SupplyStatus;
 import com.kisannexus.common.util.UnitConverter;
 
@@ -9,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -19,6 +23,7 @@ public class SupplyReservationService {
 
     private static final List<SupplyStatus> RESERVABLE_STATUSES =
             List.of(SupplyStatus.AVAILABLE, SupplyStatus.PARTIALLY_ALLOCATED);
+    private static final ZoneId MARKET_ZONE = ZoneId.of("Asia/Kolkata");
 
     private final SupplyRepository supplyRepository;
 
@@ -42,8 +47,21 @@ public class SupplyReservationService {
         if (!RESERVABLE_STATUSES.contains(listing.getStatus())) {
             throw new IllegalStateException("Supply listing is not available for reservation: " + listing.getStatus());
         }
+        if (listing.getVerificationStatus() != SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+                || listing.getInspectionStatus() == InspectionStatus.FAILED) {
+            throw new IllegalStateException("Supply listing is not verified for reservation");
+        }
+        LocalDate today = LocalDate.now(MARKET_ZONE);
+        if (listing.getAvailableFrom() == null
+                || listing.getAvailableFrom().isAfter(today)
+                || (listing.getAvailableUntil() != null && listing.getAvailableUntil().isBefore(today))) {
+            throw new IllegalStateException("Supply listing is outside its availability window");
+        }
 
         BigDecimal quantityInListingUnit = UnitConverter.convert(requestedQuantity, requestedUnit, listing.getUnit());
+        if (quantityInListingUnit.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Converted reservation quantity is too small for the listing unit");
+        }
 
         int updated = supplyRepository.reserveQuantityIfAvailable(
                 listing.getId(),

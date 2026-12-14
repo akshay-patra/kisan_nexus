@@ -308,6 +308,11 @@ public class SupplyMatchingService {
 
     public boolean isSupplyEligibleForMatching(SupplyListing s, LocalDate today) {
         if (s == null || (s.getStatus() != SupplyStatus.AVAILABLE && s.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED)) return false;
+        if (s.getVerificationStatus() != SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+                || s.getInspectionStatus() == InspectionStatus.FAILED) {
+            return false;
+        }
+        if (s.getAvailableFrom() == null || s.getAvailableFrom().isAfter(today)) return false;
         if (s.getAvailableUntil() != null && s.getAvailableUntil().isBefore(today)) return false;
         return s.getUnreservedQuantity().compareTo(BigDecimal.ZERO) > 0;
     }

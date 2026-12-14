@@ -76,3 +76,26 @@ test("proxy returns 503 JSON without leaking backend internals when backend is u
   const text = await res.text();
   assert.equal(text.includes("internal-secret-host"), false);
 });
+
+test("proxy forwards Content-Disposition header for attachment/proof downloads", async () => {
+  const req = new Request("http://localhost:3000/api/buyer/stage7/orders/5/delivery-proof", {
+    method: "GET",
+  });
+
+  const res = await forwardApiRequest(req, ["buyer", "stage7", "orders", "5", "delivery-proof"], {
+    backendBaseUrl: "http://127.0.0.1:8080",
+    fetchImpl: async () =>
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: {
+          "content-type": "image/jpeg",
+          "content-disposition": 'inline; filename="delivery-proof-5.jpg"',
+          "cache-control": "no-store",
+        },
+      }),
+  });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "image/jpeg");
+  assert.equal(res.headers.get("content-disposition"), 'inline; filename="delivery-proof-5.jpg"');
+});

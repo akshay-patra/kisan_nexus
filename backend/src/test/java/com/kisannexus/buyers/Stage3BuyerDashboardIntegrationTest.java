@@ -222,6 +222,9 @@ class Stage3BuyerDashboardIntegrationTest {
         accepted.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         supplyRepository.save(accepted);
         SupplyListing recent = createMarketplaceSupply(farmer.farmer(), tomato, "40.00", null);
+        recent.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
+        supplyRepository.save(recent);
+        createMarketplaceSupply(farmer.farmer(), tomato, "5.00", null);
         createMarketplaceSupply(farmer.farmer(), tomato, "10.00", LocalDate.now().minusDays(1));
 
         mockMvc.perform(get("/api/buyer/marketplace/supplies")
@@ -251,7 +254,10 @@ class Stage3BuyerDashboardIntegrationTest {
                         .param("q", tomato.getName())
                         .param("evidenceAccepted", "true"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
+                // Commented by agent, reason: Both accepted and recent now hold EVIDENCE_ACCEPTED because marketplace requires verified listings
+                // .andExpect(jsonPath("$.totalElements").value(1))
+                // End commented by agent
+                .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.content[0].evidenceStatus").value("EVIDENCE_ACCEPTED"));
 
         mockMvc.perform(post("/api/buyer/marketplace/saved/" + accepted.getId())
@@ -299,6 +305,7 @@ class Stage3BuyerDashboardIntegrationTest {
         supply.setAvailableFrom(LocalDate.now().minusDays(1));
         supply.setAvailableUntil(LocalDate.now().plusDays(20));
         supply.setStatus(SupplyStatus.AVAILABLE);
+        supply.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         supply = supplyRepository.save(supply);
 
         MvcResult draftResult = mockMvc.perform(post("/api/buyer/requirements/drafts")

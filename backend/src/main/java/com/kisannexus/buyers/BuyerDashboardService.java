@@ -138,11 +138,21 @@ public class BuyerDashboardService {
                 })
                 .toList();
 
+        // Commented by agent, reason: Include PARTIALLY_FULFILLED requirements in active open requirements KPI count
+        // int openReqs = (int) requirementsOverview.stream()
+        //         .filter(r -> r.status() == RequirementStatus.OPEN)
+        //         .count();
+        // int awaitingResponseReqs = (int) requirementsOverview.stream()
+        //         .filter(r -> r.status() == RequirementStatus.OPEN && r.responseCount() == 0)
+        //         .count();
+        // End commented by agent
         int openReqs = (int) requirementsOverview.stream()
-                .filter(r -> r.status() == RequirementStatus.OPEN)
+                .filter(r -> r.status() == RequirementStatus.OPEN
+                        || r.status() == RequirementStatus.PARTIALLY_FULFILLED)
                 .count();
         int awaitingResponseReqs = (int) requirementsOverview.stream()
-                .filter(r -> r.status() == RequirementStatus.OPEN && r.responseCount() == 0)
+                .filter(r -> (r.status() == RequirementStatus.OPEN
+                        || r.status() == RequirementStatus.PARTIALLY_FULFILLED) && r.responseCount() == 0)
                 .count();
 
         List<OfferDto> receivedOffers = myOffers.stream()
@@ -320,7 +330,15 @@ public class BuyerDashboardService {
     private MarketIntelligenceDto buildMarketIntelligence(
             List<SupplyListing> activeSupplies
     ) {
-        List<BuyerRequirement> openDemands = requirementRepository.findByStatus(RequirementStatus.OPEN);
+        LocalDate today = LocalDate.now(IST);
+        List<BuyerRequirement> openDemands = requirementRepository
+                .findByStatusIn(List.of(RequirementStatus.OPEN, RequirementStatus.PARTIALLY_FULFILLED)).stream()
+                .filter(r -> (r.getExpiresAt() == null || !r.getExpiresAt().isBefore(today))
+                        && (r.getRequiredBy() == null || !r.getRequiredBy().isBefore(today)))
+                .toList();
+        // Commented by agent, reason: Filter expired requirements out of market intelligence demand counts
+        // List<BuyerRequirement> openDemands = requirementRepository.findByStatus(RequirementStatus.OPEN);
+        // End commented by agent
 
         Map<Long, List<SupplyListing>> supplyByProduct = activeSupplies.stream()
                 .collect(Collectors.groupingBy(s -> s.getProduct().getId()));

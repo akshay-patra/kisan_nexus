@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
+import { DemoModuleUnavailable } from "@/components/DemoModuleUnavailable";
 import { useAuth } from "@/lib/auth/AuthContext";
 import {
   ArrowRight,
@@ -27,6 +28,11 @@ import {
   isFarmerNavItemActive,
   resolveActiveNavMatch,
 } from "@/lib/farmerNavigation";
+import {
+  DEMO_MVP_MODE,
+  getVisibleFarmerNavGroups,
+  isFarmerRouteVisible,
+} from "@/lib/mvpVisibility";
 import {
   fetchNotifications,
   formatShortDate,
@@ -212,6 +218,12 @@ export default function FarmerLayout({
       : []),
   ];
 
+  const visibleNavGroups = getVisibleFarmerNavGroups(FARMER_NAV_GROUPS);
+  const routeAllowed = isFarmerRouteVisible(pathname);
+
+  // Commented by agent, reason: Replaced direct FARMER_NAV_GROUPS mapping with centralized getVisibleFarmerNavGroups for DEMO_MVP_MODE
+  // {FARMER_NAV_GROUPS.map((group) => { ... })}
+  // End commented by agent
   // Commented by agent, reason: Resolve min-h-svh/min-h-screen CSS conflict and use canonical Tailwind v4 spacing classes (w-66, lg:w-19, sm:min-h-17, h-4.5, w-4.5, lg:pl-19, lg:pl-66, [&_select]:min-w-20.5, sm:[&_select]:min-w-24, sm:h-4.5, sm:w-4.5)
   // min-h-svh min-h-screen, w-[264px], lg:w-[76px], sm:min-h-[68px], h-[18px], w-[18px], lg:pl-[76px], lg:pl-[264px], [&_select]:min-w-[82px], sm:[&_select]:min-w-[96px], sm:h-[18px], sm:w-[18px]
   // End commented by agent
@@ -310,7 +322,7 @@ export default function FarmerLayout({
             aria-label={tPortal("portalName")}
             className="kn-farmer-nav-scroll flex-1 space-y-2 overflow-y-auto px-3 py-3.5"
           >
-            {FARMER_NAV_GROUPS.map((group) => {
+            {visibleNavGroups.map((group) => {
               const isActiveGroup = activeMatch.group?.id === group.id;
               const defaultExpanded =
                 group.id === "overview" || isActiveGroup;
@@ -712,15 +724,17 @@ export default function FarmerLayout({
                         <Lock className="h-4 w-4 text-[#168653]" />
                         {tPortal("items.security")}
                       </Link>
-                      <Link
-                        role="menuitem"
-                        href="/farmer/support"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-medium text-[#1E2933] transition-colors hover:bg-[#EAF7EF]/70 hover:text-[#174B35]"
-                      >
-                        <HelpCircle className="h-4 w-4 text-[#168653]" />
-                        {tPortal("items.helpSupport")}
-                      </Link>
+                      {!DEMO_MVP_MODE && (
+                        <Link
+                          role="menuitem"
+                          href="/farmer/support"
+                          onClick={() => setProfileMenuOpen(false)}
+                          className="flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-medium text-[#1E2933] transition-colors hover:bg-[#EAF7EF]/70 hover:text-[#174B35]"
+                        >
+                          <HelpCircle className="h-4 w-4 text-[#168653]" />
+                          {tPortal("items.helpSupport")}
+                        </Link>
+                      )}
                     </div>
 
                     <div className="border-t border-[#E5EAE5] pt-1.5">
@@ -746,7 +760,17 @@ export default function FarmerLayout({
           </div>
 
           {/* Main Scrollable Content Area */}
-          <main className="flex min-w-0 flex-1 flex-col bg-[#F6F8F5]">{children}</main>
+          <main className="flex min-w-0 flex-1 flex-col bg-[#F6F8F5]">
+            {routeAllowed ? (
+              children
+            ) : (
+              <DemoModuleUnavailable
+                portalName="Farmer"
+                dashboardHref="/farmer/dashboard"
+                requestedPath={pathname}
+              />
+            )}
+          </main>
         </div>
       </div>
     </RequireAuth>

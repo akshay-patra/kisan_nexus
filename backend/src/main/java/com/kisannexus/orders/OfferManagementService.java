@@ -85,6 +85,9 @@ public class OfferManagementService {
             throw new IllegalArgumentException("Offer unit (" + request.unit() + ") is incompatible with supply unit (" + supply.getUnit() + ")");
         }
         BigDecimal requestedInSupplyUnit = UnitConverter.convert(request.offeredQuantity(), request.unit(), supply.getUnit());
+        if (requestedInSupplyUnit.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Offered quantity is too small after unit conversion");
+        }
         if (requestedInSupplyUnit.compareTo(supply.getUnreservedQuantity()) > 0) {
             throw new IllegalArgumentException("Offered quantity exceeds remaining unreserved supply");
         }
@@ -102,6 +105,11 @@ public class OfferManagementService {
             if (req.getStatus() != RequirementStatus.OPEN
                     && req.getStatus() != RequirementStatus.PARTIALLY_FULFILLED) {
                 throw new IllegalStateException("Purchase requirement is no longer open");
+            }
+            LocalDate today = LocalDate.now(MARKET_ZONE);
+            if ((req.getExpiresAt() != null && req.getExpiresAt().isBefore(today))
+                    || (req.getRequiredBy() != null && req.getRequiredBy().isBefore(today))) {
+                throw new IllegalStateException("Purchase requirement has expired and can no longer receive offers");
             }
         }
 
@@ -182,6 +190,9 @@ public class OfferManagementService {
             throw new IllegalArgumentException("Offer unit incompatible with requirement unit");
         }
         BigDecimal requestedInSupplyUnit = UnitConverter.convert(request.offeredQuantity(), request.unit(), supply.getUnit());
+        if (requestedInSupplyUnit.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Proposed offer quantity is too small after unit conversion");
+        }
         if (requestedInSupplyUnit.compareTo(supply.getUnreservedQuantity()) > 0) {
             throw new IllegalArgumentException("Proposed offer quantity exceeds remaining unreserved supply");
         }
@@ -239,8 +250,12 @@ public class OfferManagementService {
     @PreAuthorize("hasAuthority('supply:read:own')")
     public OfferDto farmerCounterOffer(AuthenticatedPrincipal principal, Long offerId, CounterOfferRequest request) {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
-        BuyerOffer offer = offerRepository.findByIdAndFarmerId(offerId, farmer.getId())
+        BuyerOffer offer = offerRepository.findByIdAndFarmerIdForUpdate(offerId, farmer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // Commented by agent, reason: Acquire pessimistic write lock on offer mutations
+        // BuyerOffer offer = offerRepository.findByIdAndFarmerId(offerId, farmer.getId())
+        //         .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // End commented by agent
         return applyCounterOffer(offer, userRepository.findById(principal.userId()).orElseThrow(), "FARMER", request);
     }
 
@@ -248,8 +263,12 @@ public class OfferManagementService {
     @PreAuthorize("hasRole('BUYER')")
     public OfferDto buyerCounterOffer(AuthenticatedPrincipal principal, Long offerId, CounterOfferRequest request) {
         Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
-        BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+        BuyerOffer offer = offerRepository.findByIdAndBuyerIdForUpdate(offerId, buyer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // Commented by agent, reason: Acquire pessimistic write lock on offer mutations
+        // BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+        //         .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // End commented by agent
         return applyCounterOffer(offer, userRepository.findById(principal.userId()).orElseThrow(), "BUYER", request);
     }
 
@@ -257,8 +276,12 @@ public class OfferManagementService {
     @PreAuthorize("hasAuthority('supply:read:own')")
     public OfferDto farmerAcceptOffer(AuthenticatedPrincipal principal, Long offerId, OfferDecisionRequest request) {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
-        BuyerOffer offer = offerRepository.findByIdAndFarmerId(offerId, farmer.getId())
+        BuyerOffer offer = offerRepository.findByIdAndFarmerIdForUpdate(offerId, farmer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // Commented by agent, reason: Acquire pessimistic write lock on offer acceptance to prevent concurrent duplicate orders
+        // BuyerOffer offer = offerRepository.findByIdAndFarmerId(offerId, farmer.getId())
+        //         .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // End commented by agent
         return applyAccept(offer, userRepository.findById(principal.userId()).orElseThrow(), "FARMER", request);
     }
 
@@ -266,8 +289,12 @@ public class OfferManagementService {
     @PreAuthorize("hasRole('BUYER')")
     public OfferDto buyerAcceptOffer(AuthenticatedPrincipal principal, Long offerId, OfferDecisionRequest request) {
         Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
-        BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+        BuyerOffer offer = offerRepository.findByIdAndBuyerIdForUpdate(offerId, buyer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // Commented by agent, reason: Acquire pessimistic write lock on offer acceptance to prevent concurrent duplicate orders
+        // BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+        //         .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // End commented by agent
         return applyAccept(offer, userRepository.findById(principal.userId()).orElseThrow(), "BUYER", request);
     }
 
@@ -275,8 +302,12 @@ public class OfferManagementService {
     @PreAuthorize("hasAuthority('supply:read:own')")
     public OfferDto farmerRejectOffer(AuthenticatedPrincipal principal, Long offerId, OfferDecisionRequest request) {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
-        BuyerOffer offer = offerRepository.findByIdAndFarmerId(offerId, farmer.getId())
+        BuyerOffer offer = offerRepository.findByIdAndFarmerIdForUpdate(offerId, farmer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // Commented by agent, reason: Acquire pessimistic write lock on offer mutations
+        // BuyerOffer offer = offerRepository.findByIdAndFarmerId(offerId, farmer.getId())
+        //         .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // End commented by agent
         return applyRejectOrWithdraw(offer, userRepository.findById(principal.userId()).orElseThrow(),
                 "FARMER", OfferStatus.REJECTED, OfferEventType.REJECTED, request);
     }
@@ -285,8 +316,12 @@ public class OfferManagementService {
     @PreAuthorize("hasAuthority('supply:read:own')")
     public OfferDto farmerWithdrawOffer(AuthenticatedPrincipal principal, Long offerId, OfferDecisionRequest request) {
         Farmer farmer = domainIdentityResolver.requireActiveFarmer(principal);
-        BuyerOffer offer = offerRepository.findByIdAndFarmerId(offerId, farmer.getId())
+        BuyerOffer offer = offerRepository.findByIdAndFarmerIdForUpdate(offerId, farmer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // Commented by agent, reason: Acquire pessimistic write lock on offer mutations
+        // BuyerOffer offer = offerRepository.findByIdAndFarmerId(offerId, farmer.getId())
+        //         .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // End commented by agent
         if (!"FARMER".equals(offer.getInitiatedBy())) {
             throw new AccessDeniedException("Only the initiating party can withdraw this offer");
         }
@@ -298,8 +333,12 @@ public class OfferManagementService {
     @PreAuthorize("hasRole('BUYER')")
     public OfferDto buyerRejectOffer(AuthenticatedPrincipal principal, Long offerId, OfferDecisionRequest request) {
         Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
-        BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+        BuyerOffer offer = offerRepository.findByIdAndBuyerIdForUpdate(offerId, buyer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // Commented by agent, reason: Acquire pessimistic write lock on offer mutations
+        // BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+        //         .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // End commented by agent
         return applyRejectOrWithdraw(offer, userRepository.findById(principal.userId()).orElseThrow(),
                 "BUYER", OfferStatus.REJECTED, OfferEventType.REJECTED, request);
     }
@@ -308,8 +347,12 @@ public class OfferManagementService {
     @PreAuthorize("hasRole('BUYER')")
     public OfferDto buyerWithdrawOffer(AuthenticatedPrincipal principal, Long offerId, OfferDecisionRequest request) {
         Buyer buyer = domainIdentityResolver.requireActiveBuyer(principal);
-        BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+        BuyerOffer offer = offerRepository.findByIdAndBuyerIdForUpdate(offerId, buyer.getId())
                 .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // Commented by agent, reason: Acquire pessimistic write lock on offer mutations
+        // BuyerOffer offer = offerRepository.findByIdAndBuyerId(offerId, buyer.getId())
+        //         .orElseThrow(() -> new AccessDeniedException("Offer is not accessible"));
+        // End commented by agent
         if (!"BUYER".equals(offer.getInitiatedBy())) {
             throw new AccessDeniedException("Only the initiating party can withdraw this offer");
         }
@@ -390,11 +433,15 @@ public class OfferManagementService {
     ) {
         ensureMutableAndNotExpired(offer);
         ensureOfferableSupply(offer.getSupplyListing());
+        ensureLinkedRequirementEligible(offer.getRequirement());
         BigDecimal nextQty = request.proposedQuantity() != null
                 ? request.proposedQuantity()
                 : offer.getCurrentProposedQuantity();
 
         BigDecimal qtyInSupplyUnit = UnitConverter.convert(nextQty, offer.getUnit(), offer.getSupplyListing().getUnit());
+        if (qtyInSupplyUnit.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Counter-offer quantity is too small after unit conversion");
+        }
         if (qtyInSupplyUnit.compareTo(offer.getSupplyListing().getUnreservedQuantity()) > 0) {
             throw new IllegalArgumentException("Counter-offer quantity exceeds remaining unreserved supply");
         }
@@ -437,8 +484,12 @@ public class OfferManagementService {
     ) {
         ensureMutableAndNotExpired(offer);
         ensureOfferableSupply(offer.getSupplyListing());
+        ensureLinkedRequirementEligible(offer.getRequirement());
         BigDecimal quantityInSupplyUnit = UnitConverter.convert(
                 offer.getCurrentProposedQuantity(), offer.getUnit(), offer.getSupplyListing().getUnit());
+        if (quantityInSupplyUnit.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalStateException("Offer quantity is too small after unit conversion");
+        }
         if (quantityInSupplyUnit.compareTo(offer.getSupplyListing().getUnreservedQuantity()) > 0) {
             throw new IllegalStateException("Offer quantity exceeds remaining unreserved supply");
         }
@@ -464,8 +515,15 @@ public class OfferManagementService {
                 offer.getDeliveryTerms(), request != null ? trimToNull(request.note()) : "Accepted terms");
 
         if (offer.getFarmerAcceptedAt() != null && offer.getBuyerAcceptedAt() != null) {
+            Long acceptedOfferId = offer.getId();
+            Long actorUserId = actorUser.getId();
             orderCreationService.createConfirmedOrderFromOffer(offer, actorUser);
-            offer = offerRepository.save(offer);
+            offer = offerRepository.findByIdWithOrderCreationDetails(acceptedOfferId).orElseThrow();
+            actorUser = userRepository.findById(actorUserId).orElseThrow();
+            // Commented by agent, reason: Reload managed offer and actorUser after createConfirmedOrderFromOffer because reserveSupply clears the persistence context
+            // orderCreationService.createConfirmedOrderFromOffer(offer, actorUser);
+            // offer = offerRepository.save(offer);
+            // End commented by agent
         }
 
         recordAudit(actorUser, actorRole + "_ACCEPTED_OFFER", offer.getId());
@@ -513,10 +571,25 @@ public class OfferManagementService {
         }
     }
 
+    private void ensureLinkedRequirementEligible(BuyerRequirement requirement) {
+        if (requirement == null) return;
+        if (requirement.getStatus() != RequirementStatus.OPEN
+                && requirement.getStatus() != RequirementStatus.PARTIALLY_FULFILLED) {
+            throw new IllegalStateException("Linked purchase requirement is no longer open");
+        }
+        LocalDate today = LocalDate.now(MARKET_ZONE);
+        if ((requirement.getExpiresAt() != null && requirement.getExpiresAt().isBefore(today))
+                || (requirement.getRequiredBy() != null && requirement.getRequiredBy().isBefore(today))) {
+            throw new IllegalStateException("Linked purchase requirement has expired");
+        }
+    }
+
     private void ensureOfferableSupply(SupplyListing supply) {
         LocalDate today = LocalDate.now(MARKET_ZONE);
         if ((supply.getStatus() != SupplyStatus.AVAILABLE
                 && supply.getStatus() != SupplyStatus.PARTIALLY_ALLOCATED)
+                || supply.getVerificationStatus() != SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+                || supply.getInspectionStatus() == InspectionStatus.FAILED
                 || supply.getUnreservedQuantity().compareTo(BigDecimal.ZERO) <= 0
                 || supply.getAvailableFrom() == null
                 || supply.getAvailableFrom().isAfter(today)
@@ -593,6 +666,11 @@ public class OfferManagementService {
                 .multiply(o.getCurrentProposedQuantity())
                 .setScale(2, RoundingMode.HALF_UP);
 
+        BigDecimal remainingInSupplyUnit = o.getSupplyListing().getUnreservedQuantity().max(BigDecimal.ZERO);
+        BigDecimal remainingInOfferUnit = UnitConverter.areCompatible(o.getSupplyListing().getUnit(), o.getUnit())
+                ? UnitConverter.convert(remainingInSupplyUnit, o.getSupplyListing().getUnit(), o.getUnit())
+                : remainingInSupplyUnit;
+
         return new OfferDto(
                 o.getId(),
                 o.getInitiatedBy(),
@@ -605,7 +683,10 @@ public class OfferManagementService {
                 o.getSupplyListing().getProduct().getName(),
                 o.getSupplyListing().getCropVariety(),
                 o.getRequirement() != null ? o.getRequirement().getId() : null,
-                o.getSupplyListing().getUnreservedQuantity().max(BigDecimal.ZERO),
+                remainingInOfferUnit,
+                // Commented by agent, reason: Express remaining supply quantity in offer unit when units are compatible
+                // o.getSupplyListing().getUnreservedQuantity().max(BigDecimal.ZERO),
+                // End commented by agent
                 o.getUnit(),
                 o.getOriginalAskingPrice(),
                 o.getOfferedPricePerUnit(),

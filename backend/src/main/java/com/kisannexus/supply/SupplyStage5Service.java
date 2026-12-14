@@ -223,6 +223,8 @@ public class SupplyStage5Service {
         LocalDate nextUntil = request.availableUntil() != null ? request.availableUntil() : listing.getAvailableUntil();
         validateSupplyDates(nextHarvest, nextFrom, nextUntil);
 
+        boolean hasActiveReservations = listing.getQuantityReserved() != null
+                && listing.getQuantityReserved().compareTo(BigDecimal.ZERO) > 0;
         boolean materialSpecChanged = false;
 
         if (request.farmId() != null) {
@@ -248,16 +250,25 @@ public class SupplyStage5Service {
             listing.setQuantityAvailable(request.quantityAvailable());
         }
         if (request.unit() != null) {
+            if (hasActiveReservations && listing.getUnit() != request.unit()) {
+                throw new IllegalStateException("Cannot change supply unit while stock is reserved");
+            }
             if (listing.getUnit() != request.unit()) materialSpecChanged = true;
             listing.setUnit(request.unit());
         }
         if (request.expectedPricePerUnit() != null) {
+            if (hasActiveReservations && listing.getExpectedPricePerUnit().compareTo(request.expectedPricePerUnit()) != 0) {
+                throw new IllegalStateException("Cannot change expected price while supply has active reservations");
+            }
             if (listing.getExpectedPricePerUnit().compareTo(request.expectedPricePerUnit()) != 0) {
                 materialSpecChanged = true;
             }
             listing.setExpectedPricePerUnit(request.expectedPricePerUnit());
         }
         if (request.quality() != null) {
+            if (hasActiveReservations && listing.getQuality() != request.quality()) {
+                throw new IllegalStateException("Cannot change quality grade while supply has active reservations");
+            }
             if (listing.getQuality() != request.quality()) materialSpecChanged = true;
             listing.setQuality(request.quality());
         }
@@ -270,7 +281,14 @@ public class SupplyStage5Service {
 
         if (materialSpecChanged && listing.getVerificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED) {
             listing.setVerificationStatus(SupplyEvidenceStatus.UNDER_REVIEW);
+            listing.setVerifiedAt(null);
             listing.setEvidenceRemarks("Supply specifications updated; re-verification review pending.");
+            if (listing.getStatus() == SupplyStatus.AVAILABLE || listing.getStatus() == SupplyStatus.PAUSED) {
+                String prevStatus = listing.getStatus().name();
+                listing.setStatus(SupplyStatus.PENDING_VERIFICATION);
+                recordHistory(listing, principal.userId(), prevStatus, SupplyStatus.PENDING_VERIFICATION.name(),
+                        "Re-verification required after supply specification update");
+            }
         }
 
         listing = supplyRepository.save(listing);
@@ -615,6 +633,46 @@ public class SupplyStage5Service {
         domainIdentityResolver.requireActiveFarmer(principal);
         SupplyListingImage image = imageRepository.findByIdAndListingId(imageId, listingId)
                 .orElseThrow(() -> new AccessDeniedException("Supply image not found or access denied"));
+        return buildImageBinaryPayload(image);
+        // Commented by agent, reason: Extract shared image payload builder reused by farmer and admin image endpoints
+        // byte[] bytes = storageService.loadFileBytes(image.getStorageKey());
+        // String contentType = hasText(image.getContentType()) ? image.getContentType() : "image/jpeg";
+        // String filename = hasText(image.getOriginalFileName()) ? image.getOriginalFileName() : "evidence-" + image.getId() + ".jpg";
+        // return new ImageBinaryPayload(bytes, contentType, filename);
+        // End commented by agent
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('admin:supply:read')")
+    public List<SupplyDetailDto> listSuppliesForAdmin(
+            SupplyStatus status,
+            SupplyEvidenceStatus verificationStatus
+    ) {
+        LocalDate today = LocalDate.now(IST);
+        return supplyRepository.findAllWithDetailsOrderByCreatedAtDesc().stream()
+                .filter(s -> status == null || s.getStatus() == status)
+                .filter(s -> verificationStatus == null || s.getVerificationStatus() == verificationStatus)
+                .map(s -> toDetailDto(s, s.getFarmer(), today))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('admin:supply:read')")
+    public SupplyDetailDto getSupplyDetailForAdmin(Long listingId) {
+        SupplyListing listing = supplyRepository.findWithDetailsById(listingId)
+                .orElseThrow(() -> new IllegalArgumentException("Supply listing not found"));
+        return toDetailDto(listing, listing.getFarmer(), LocalDate.now(IST));
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('admin:supply:read')")
+    public ImageBinaryPayload loadSupplyImageForAdmin(Long listingId, Long imageId) {
+        SupplyListingImage image = imageRepository.findByIdAndListingId(imageId, listingId)
+                .orElseThrow(() -> new IllegalArgumentException("Supply image not found"));
+        return buildImageBinaryPayload(image);
+    }
+
+    private ImageBinaryPayload buildImageBinaryPayload(SupplyListingImage image) {
         byte[] bytes = storageService.loadFileBytes(image.getStorageKey());
         String contentType = hasText(image.getContentType()) ? image.getContentType() : "image/jpeg";
         String filename = hasText(image.getOriginalFileName()) ? image.getOriginalFileName() : "evidence-" + image.getId() + ".jpg";
@@ -650,16 +708,37 @@ public class SupplyStage5Service {
             Long listingId,
             AdminVerificationDecisionRequest request
     ) {
+        if (request == null || request.verificationStatus() == null) {
+            throw new IllegalArgumentException("Verification status decision is required");
+        }
         SupplyListing listing = supplyRepository.findById(listingId)
                 .orElseThrow(() -> new IllegalArgumentException("Supply listing not found"));
+        if (listing.getStatus() == SupplyStatus.DRAFT) {
+            throw new IllegalStateException("Draft supply listings cannot be verified before submission");
+        }
         Farmer farmer = listing.getFarmer();
+
+        InspectionStatus effectiveInspection = request.inspectionStatus() != null
+                ? request.inspectionStatus()
+                : listing.getInspectionStatus();
+        if (request.verificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED) {
+            if (effectiveInspection == InspectionStatus.FAILED) {
+                throw new IllegalStateException("Supply listing failed quality inspection and cannot be verified");
+            }
+            if (!imageRepository.existsByListingId(listingId) && effectiveInspection != InspectionStatus.PASSED) {
+                throw new IllegalStateException("Cannot approve supply verification without uploaded evidence or passed inspection");
+            }
+        }
 
         SupplyEvidenceStatus prevEvidence = listing.getVerificationStatus();
         listing.setVerificationStatus(request.verificationStatus());
         if (hasText(request.remarks())) {
             listing.setEvidenceRemarks(request.remarks().trim());
         }
-        if (request.verificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED) {
+        boolean hasReservedStock = listing.getQuantityReserved() != null
+                && listing.getQuantityReserved().compareTo(BigDecimal.ZERO) > 0;
+        if (request.verificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+                && effectiveInspection != InspectionStatus.FAILED) {
             listing.setVerifiedAt(Instant.now());
             if (listing.getStatus() == SupplyStatus.PENDING_VERIFICATION) {
                 String prevStatus = listing.getStatus().name();
@@ -667,14 +746,48 @@ public class SupplyStage5Service {
                 recordHistory(listing, adminPrincipal.userId(), prevStatus, SupplyStatus.AVAILABLE.name(),
                         "Approved after supply verification review");
             }
-        } else if (request.verificationStatus() == SupplyEvidenceStatus.EVIDENCE_REJECTED) {
+        } else if (request.verificationStatus() == SupplyEvidenceStatus.EVIDENCE_REJECTED
+                || effectiveInspection == InspectionStatus.FAILED) {
+            listing.setVerifiedAt(null);
             String prevStatus = listing.getStatus().name();
-            if (listing.getStatus() == SupplyStatus.PENDING_VERIFICATION || listing.getStatus() == SupplyStatus.AVAILABLE) {
+            if (listing.getStatus() == SupplyStatus.PENDING_VERIFICATION
+                    || listing.getStatus() == SupplyStatus.AVAILABLE
+                    || listing.getStatus() == SupplyStatus.PAUSED) {
+                if (hasReservedStock) {
+                    throw new IllegalStateException("Cannot reject supply listing with active reservations");
+                }
                 listing.setStatus(SupplyStatus.REJECTED);
                 recordHistory(listing, adminPrincipal.userId(), prevStatus, SupplyStatus.REJECTED.name(),
                         hasText(request.remarks()) ? request.remarks().trim() : "Rejected during verification review");
             }
+        } else {
+            listing.setVerifiedAt(null);
+            if ((listing.getStatus() == SupplyStatus.AVAILABLE || listing.getStatus() == SupplyStatus.PAUSED)
+                    && !hasReservedStock) {
+                String prevStatus = listing.getStatus().name();
+                listing.setStatus(SupplyStatus.PENDING_VERIFICATION);
+                recordHistory(listing, adminPrincipal.userId(), prevStatus, SupplyStatus.PENDING_VERIFICATION.name(),
+                        "Verification status reverted to review");
+            }
         }
+        // Commented by agent, reason: Guard Admin verification transitions against DRAFT/FAILED/missing-evidence and clear verifiedAt on downgrade/rejection
+        // if (request.verificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED) {
+        //     listing.setVerifiedAt(Instant.now());
+        //     if (listing.getStatus() == SupplyStatus.PENDING_VERIFICATION) {
+        //         String prevStatus = listing.getStatus().name();
+        //         listing.setStatus(SupplyStatus.AVAILABLE);
+        //         recordHistory(listing, adminPrincipal.userId(), prevStatus, SupplyStatus.AVAILABLE.name(),
+        //                 "Approved after supply verification review");
+        //     }
+        // } else if (request.verificationStatus() == SupplyEvidenceStatus.EVIDENCE_REJECTED) {
+        //     String prevStatus = listing.getStatus().name();
+        //     if (listing.getStatus() == SupplyStatus.PENDING_VERIFICATION || listing.getStatus() == SupplyStatus.AVAILABLE) {
+        //         listing.setStatus(SupplyStatus.REJECTED);
+        //         recordHistory(listing, adminPrincipal.userId(), prevStatus, SupplyStatus.REJECTED.name(),
+        //                 hasText(request.remarks()) ? request.remarks().trim() : "Rejected during verification review");
+        //     }
+        // }
+        // End commented by agent
 
         if (request.inspectionStatus() != null) {
             listing.setInspectionStatus(request.inspectionStatus());

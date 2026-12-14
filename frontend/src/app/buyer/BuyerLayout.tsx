@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
+import { DemoModuleUnavailable } from "@/components/DemoModuleUnavailable";
 import { useAuth } from "@/lib/auth/AuthContext";
 import {
   Bell,
@@ -32,6 +33,10 @@ import {
   isBuyerNavItemActive,
   resolveActiveBuyerNavMatch,
 } from "@/lib/buyerNavigation";
+import {
+  getVisibleBuyerNavGroups,
+  isBuyerRouteVisible,
+} from "@/lib/mvpVisibility";
 import {
   fetchBuyerNotifications,
   fetchBuyerProfile,
@@ -270,6 +275,12 @@ export default function BuyerLayout({
       : []),
   ];
 
+  const visibleNavGroups = getVisibleBuyerNavGroups(BUYER_NAV_GROUPS);
+  const routeAllowed = isBuyerRouteVisible(pathname);
+
+  // Commented by agent, reason: Replaced direct BUYER_NAV_GROUPS mapping with centralized getVisibleBuyerNavGroups for DEMO_MVP_MODE
+  // {BUYER_NAV_GROUPS.map((group) => { ... })}
+  // End commented by agent
   // Commented by agent, reason: Resolve min-h-svh/min-h-screen CSS conflict and use canonical Tailwind v4 classes (w-68, lg:w-19, sm:min-h-17, h-4.5, w-4.5, lg:pl-19, lg:pl-68)
   // min-h-svh min-h-screen, w-[272px], lg:w-[76px], sm:min-h-[68px], h-[18px], w-[18px], lg:pl-[76px], lg:pl-[272px]
   // End commented by agent
@@ -370,7 +381,7 @@ export default function BuyerLayout({
             aria-label={tPortal("portalName")}
             className="flex-1 space-y-2 overflow-y-auto px-3 py-3.5"
           >
-            {BUYER_NAV_GROUPS.map((group) => {
+            {visibleNavGroups.map((group) => {
               const isActiveGroup = activeMatch.group?.id === group.id;
               const defaultExpanded =
                 group.id === "procurementOverview" ||
@@ -793,7 +804,17 @@ export default function BuyerLayout({
           </header>
 
           {/* Main Content Wrapper */}
-          <main className="min-w-0 flex-1">{children}</main>
+          <main className="min-w-0 flex-1">
+            {routeAllowed ? (
+              children
+            ) : (
+              <DemoModuleUnavailable
+                portalName="Buyer"
+                dashboardHref="/buyer/dashboard"
+                requestedPath={pathname}
+              />
+            )}
+          </main>
         </div>
       </div>
     </RequireAuth>

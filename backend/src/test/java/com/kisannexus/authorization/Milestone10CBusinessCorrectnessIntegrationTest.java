@@ -320,6 +320,7 @@ class Milestone10CBusinessCorrectnessIntegrationTest {
         supplyQuintal.setAvailableFrom(LocalDate.now());
         supplyQuintal.setAvailableUntil(LocalDate.now().plusDays(15));
         supplyQuintal.setStatus(SupplyStatus.AVAILABLE);
+        supplyQuintal.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         supplyQuintal = supplyRepository.save(supplyQuintal);
 
         BuyerRequirement partialReq = saveRequirement(buyer, prod, RequirementStatus.PARTIALLY_FULFILLED, QuantityUnit.KG, "200");

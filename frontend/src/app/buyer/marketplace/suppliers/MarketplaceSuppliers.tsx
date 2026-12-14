@@ -6,6 +6,7 @@ import { BadgeCheck, MapPin, Search, Sprout, Star } from "lucide-react";
 import { BuyerButton, BuyerEmptyState, BuyerErrorState, BuyerSectionHeader, BuyerStatusBadge } from "@/components/buyer/BuyerUi";
 import { fetchMarketplaceSuppliers, type MarketplaceSupplierDto } from "@/lib/buyerPortalApi";
 import { addBuyerPreferredSupplier, listBuyerPreferredSuppliers } from "@/lib/buyerStage9Api";
+import { isBuyerRouteVisible } from "@/lib/mvpVisibility";
 
 export default function MarketplaceSuppliers() {
   const [items, setItems] = useState<MarketplaceSupplierDto[]>([]);
@@ -88,8 +89,13 @@ export default function MarketplaceSuppliers() {
     reload(0, { q: q.trim() || undefined, crop: crop.trim() || undefined, district: district.trim() || undefined, state: state.trim() || undefined, verifiedOnly });
   };
 
+  const canMessageSupplier = isBuyerRouteVisible("/buyer/messages");
+
+  // Commented by agent, reason: Hide contextual Message supplier CTA when /buyer/messages is disabled under DEMO_MVP_MODE
+  // <BuyerButton href={`/buyer/messages?farmerId=${supplier.id}`} variant="secondary" size="sm">Message supplier</BuyerButton>
+  // End commented by agent
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-360 space-y-5 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <BuyerSectionHeader eyebrow="Buyer marketplace" title="Browse farmers" subtitle="Supplier cards and listing counts use currently available farmer supplies only." />
         <BuyerButton href="/buyer/marketplace" variant="secondary" size="sm">Browse products</BuyerButton>
@@ -119,7 +125,9 @@ export default function MarketplaceSuppliers() {
                 <div className="flex flex-wrap gap-1.5">{supplier.availableCrops.map((name) => <span key={name} className="rounded-full bg-[#EAF7EF] px-2.5 py-1 text-[11px] font-medium text-[#174B35]">{name}</span>)}</div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <BuyerButton href={`/buyer/marketplace?supplierId=${supplier.id}`} variant="secondary" size="sm">View listings</BuyerButton>
-                  <BuyerButton href={`/buyer/messages?farmerId=${supplier.id}`} variant="secondary" size="sm">Message supplier</BuyerButton>
+                  {canMessageSupplier && (
+                    <BuyerButton href={`/buyer/messages?farmerId=${supplier.id}`} variant="secondary" size="sm">Message supplier</BuyerButton>
+                  )}
                   <BuyerButton type="button" variant="primary" size="sm" disabled={preferredIds.has(supplier.id) || savingId === supplier.id} onClick={() => void saveSupplier(supplier.id)} className="sm:col-span-2">
                     <Star className="h-4 w-4" />{preferredIds.has(supplier.id) ? "Preferred supplier" : "Save supplier"}
                   </BuyerButton>

@@ -6,6 +6,7 @@ import com.kisannexus.authorization.DomainIdentityResolver;
 import com.kisannexus.buyers.Buyer;
 import com.kisannexus.common.enums.*;
 import com.kisannexus.common.storage.PrivateStorageService;
+import com.kisannexus.common.util.UnitConverter;
 import com.kisannexus.farmers.Farmer;
 import com.kisannexus.farmers.dto.FarmerStage7Dtos.*;
 import com.kisannexus.logistics.Shipment;
@@ -145,6 +146,9 @@ public class FarmerOrderFulfilmentService {
 
         User buyerUser = userRepository.findById(principal.userId()).orElseThrow();
         order = transitionService.transition(order, nextStatus, buyerUser, UserRole.BUYER, note);
+        if (nextStatus == OrderStatus.CANCELLED) {
+            cancelOrderShipments(orderId);
+        }
         return toOrderDetailDto(order, true);
     }
 
@@ -507,22 +511,43 @@ public class FarmerOrderFulfilmentService {
         Order order = orderRepository.findByIdAndBuyerRoleAccountId(orderId, buyer.getRoleAccount().getId())
                 .orElseThrow(() -> new AccessDeniedException("Order is not accessible"));
 
-        if (order.getStatus() != OrderStatus.DELIVERED && order.getStatus() != OrderStatus.IN_TRANSIT) {
-            throw new IllegalStateException("Order must be IN_TRANSIT or DELIVERED before buyer confirmation");
+        // Commented by agent, reason: Enforce strict IN_TRANSIT -> DELIVERED -> Buyer confirms receipt -> COMPLETED rule; reject confirming receipt on IN_TRANSIT orders
+        // if (order.getStatus() != OrderStatus.DELIVERED && order.getStatus() != OrderStatus.IN_TRANSIT) {
+        //     throw new IllegalStateException("Order must be IN_TRANSIT or DELIVERED before buyer confirmation");
+        // }
+        // End commented by agent
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new IllegalStateException("Order must be DELIVERED before buyer delivery confirmation");
         }
-        if (order.getItems().size() != 1) {
-            throw new IllegalStateException(
-                    "Order-level delivery confirmation supports one order item only; record quantities per item instead");
+        if (order.getItems().isEmpty()) {
+            throw new IllegalStateException("Order has no items to confirm delivery");
         }
+        QuantityUnit primaryUnit = order.getItems().get(0).getUnit();
+        BigDecimal confirmedQty = BigDecimal.ZERO;
+        for (OrderItem item : order.getItems()) {
+            if (!UnitConverter.areCompatible(item.getUnit(), primaryUnit)) {
+                throw new IllegalStateException(
+                        "Order items use incompatible units; record delivery quantities per item instead");
+            }
+            confirmedQty = confirmedQty.add(UnitConverter.convert(item.getQuantity(), item.getUnit(), primaryUnit));
+        }
+        // Commented by agent, reason: Support multi-item orders with compatible units and retain unit-safe quantity sum
+        // if (order.getItems().size() != 1) {
+        //     throw new IllegalStateException(
+        //             "Order-level delivery confirmation supports one order item only; record quantities per item instead");
+        // }
+        // End commented by agent
 
         User buyerUser = userRepository.findById(principal.userId()).orElseThrow();
         Shipment shipment = shipmentRepository.findByOrderId(order.getId()).stream().findFirst()
                 .orElseThrow(() -> new IllegalStateException("Shipment record missing"));
 
-        BigDecimal confirmedQty = order.getItems().stream()
-                .map(item -> item.getQuantity())
-                .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
         Instant now = Instant.now();
+        // Commented by agent, reason: Compute confirmedQty above using unit-normalized sum across order items
+        // BigDecimal confirmedQty = order.getItems().stream()
+        //         .map(item -> item.getQuantity())
+        //         .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
+        // End commented by agent
 
         shipment.setDeliveredQuantity(request.deliveredQuantity());
         shipment.setQuantityDiscrepancy(confirmedQty.subtract(request.deliveredQuantity()));
@@ -535,10 +560,12 @@ public class FarmerOrderFulfilmentService {
         shipment.setReceiverConfirmedAt(now);
         shipmentRepository.save(shipment);
 
-        if (order.getStatus() == OrderStatus.IN_TRANSIT) {
-            order = transitionService.transition(order, OrderStatus.DELIVERED, buyerUser, UserRole.BUYER,
-                    "Delivered per buyer confirmation");
-        }
+        // Commented by agent, reason: Only DELIVERED orders may transition to COMPLETED upon buyer confirmation
+        // if (order.getStatus() == OrderStatus.IN_TRANSIT) {
+        //     order = transitionService.transition(order, OrderStatus.DELIVERED, buyerUser, UserRole.BUYER,
+        //             "Delivered per buyer confirmation");
+        // }
+        // End commented by agent
         order = transitionService.transition(order, OrderStatus.COMPLETED, buyerUser, UserRole.BUYER,
                 "Buyer confirmed receipt of " + request.deliveredQuantity() + " " + order.getItems().get(0).getUnit());
 
@@ -558,11 +585,14 @@ public class FarmerOrderFulfilmentService {
         User actor = userRepository.findById(principal.userId()).orElseThrow();
         order = transitionService.transition(order, request.nextStatus(), actor, role, request.note());
         if (request.nextStatus() == OrderStatus.CANCELLED) {
-            shipmentRepository.findByOrderId(orderId).forEach(shipment -> {
-                shipment.setShipmentStatus(ShipmentStatus.CANCELLED);
-                shipment.setPickupStatus(PickupStatus.CANCELLED);
-                shipmentRepository.save(shipment);
-            });
+            cancelOrderShipments(orderId);
+            // Commented by agent, reason: Reuse cancelOrderShipments helper across cancellation endpoints
+            // shipmentRepository.findByOrderId(orderId).forEach(shipment -> {
+            //     shipment.setShipmentStatus(ShipmentStatus.CANCELLED);
+            //     shipment.setPickupStatus(PickupStatus.CANCELLED);
+            //     shipmentRepository.save(shipment);
+            // });
+            // End commented by agent
         }
         return toOrderDetailDto(order, role == UserRole.BUYER);
     }
@@ -680,7 +710,10 @@ public class FarmerOrderFulfilmentService {
         if (shipment.getDeliveryProofStorageKey() == null) {
             throw new NoSuchElementException("Delivery proof not found");
         }
-        String ext = "application/pdf".equalsIgnoreCase(shipment.getDeliveryProofContentType()) ? ".pdf" : ".bin";
+        String ext = resolveExtensionForContentType(shipment.getDeliveryProofContentType());
+        // Commented by agent, reason: Resolve standard image and PDF extensions instead of falling back to .bin for images
+        // String ext = "application/pdf".equalsIgnoreCase(shipment.getDeliveryProofContentType()) ? ".pdf" : ".bin";
+        // End commented by agent
         return new PrivateStorageService.StoredHashedFileResult(
                 shipment.getDeliveryProofStorageKey(),
                 "delivery-proof-" + order.getId() + ext,
@@ -702,7 +735,10 @@ public class FarmerOrderFulfilmentService {
         if (issue.getEvidenceStorageKey() == null) {
             throw new NoSuchElementException("Order issue evidence not found");
         }
-        String ext = "application/pdf".equalsIgnoreCase(issue.getEvidenceContentType()) ? ".pdf" : ".bin";
+        String ext = resolveExtensionForContentType(issue.getEvidenceContentType());
+        // Commented by agent, reason: Resolve standard image and PDF extensions instead of falling back to .bin for images
+        // String ext = "application/pdf".equalsIgnoreCase(issue.getEvidenceContentType()) ? ".pdf" : ".bin";
+        // End commented by agent
         return new PrivateStorageService.StoredHashedFileResult(
                 issue.getEvidenceStorageKey(),
                 "issue-evidence-" + issue.getId() + ext,
@@ -930,10 +966,45 @@ public class FarmerOrderFulfilmentService {
         throw new AccessDeniedException("Order access denied");
     }
 
+    private void cancelOrderShipments(Long orderId) {
+        shipmentRepository.findByOrderId(orderId).forEach(shipment -> {
+            shipment.setShipmentStatus(ShipmentStatus.CANCELLED);
+            shipment.setPickupStatus(PickupStatus.CANCELLED);
+            shipmentRepository.save(shipment);
+        });
+    }
+
+    private String resolveExtensionForContentType(String contentType) {
+        if (contentType == null) {
+            return ".bin";
+        }
+        String normalized = contentType.trim().toLowerCase(Locale.ROOT);
+        int semiIdx = normalized.indexOf(';');
+        if (semiIdx >= 0) {
+            normalized = normalized.substring(0, semiIdx).trim();
+        }
+        return switch (normalized) {
+            case "application/pdf" -> ".pdf";
+            case "image/jpeg", "image/jpg" -> ".jpg";
+            case "image/png" -> ".png";
+            case "image/webp" -> ".webp";
+            default -> ".bin";
+        };
+    }
+
     private void notifyCounterparty(Order order, UserRole actorRole, String type, String title, String body) {
         User recipient = actorRole == UserRole.BUYER
-                ? order.getItems().stream().findFirst().map(i -> i.getSupplyListing().getFarmer().getRoleAccount().getUser()).orElse(null)
+                ? order.getItems().stream()
+                        .filter(i -> i.getSupplyListing() != null)
+                        .findFirst()
+                        .map(i -> i.getSupplyListing().getFarmer().getRoleAccount().getUser())
+                        .orElse(null)
                 : order.getBuyer().getRoleAccount().getUser();
+        // Commented by agent, reason: Guard against null supplyListing when notifying farmer counterparty
+        // User recipient = actorRole == UserRole.BUYER
+        //         ? order.getItems().stream().findFirst().map(i -> i.getSupplyListing().getFarmer().getRoleAccount().getUser()).orElse(null)
+        //         : order.getBuyer().getRoleAccount().getUser();
+        // End commented by agent
         if (recipient == null) return;
         Notification n = new Notification();
         n.setUser(recipient);

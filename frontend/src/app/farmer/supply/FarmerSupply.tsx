@@ -278,13 +278,16 @@ export default function FarmerSupply() {
 
   const summary = overview?.summary;
 
+  // Commented by agent, reason: Fix 404 RSC prefetch by pointing Dashboard breadcrumb to /farmer/dashboard instead of non-existent /farmer
+  // { label: tNav("items.dashboard"), href: "/farmer" },
+  // End commented by agent
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <FarmerPageHeader
         title={t("title")}
         description={t("subtitle")}
         breadcrumbs={[
-          { label: tNav("items.dashboard"), href: "/farmer" },
+          { label: tNav("items.dashboard"), href: "/farmer/dashboard" },
           { label: t("title") },
         ]}
         actions={

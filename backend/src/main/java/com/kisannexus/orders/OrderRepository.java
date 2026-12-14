@@ -46,6 +46,20 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Optional<Order> findByOrderNumber(String orderNumber);
 
+    boolean existsBySourceOfferId(Long sourceOfferId);
+
+    @Query("""
+            SELECT DISTINCT o
+            FROM Order o
+            LEFT JOIN FETCH o.items
+            WHERE o.requirement.id = :requirementId
+              AND o.status <> :excludedStatus
+            """)
+    List<Order> findWithItemsByRequirementIdAndStatusNot(
+            @Param("requirementId") Long requirementId,
+            @Param("excludedStatus") OrderStatus excludedStatus
+    );
+
     @Query("""
             SELECT DISTINCT o
             FROM Order o

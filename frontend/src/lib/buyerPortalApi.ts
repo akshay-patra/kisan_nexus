@@ -1,5 +1,6 @@
 
 import { apiClient } from "@/lib/api/apiClient";
+import { downloadAuthenticatedAttachment } from "@/lib/api/fileDownload";
 import type { NotificationListResponse, NotificationItem } from "@/lib/farmerPortalApi";
 import type * as Stage7Api from "@/lib/farmerStage7Api";
 
@@ -603,6 +604,74 @@ export function cancelBuyerOrder(orderId: number): Promise<Stage7Api.OrderDetail
     method: "POST",
     retryAfterRefresh: true,
   });
+}
+
+export function confirmBuyerDelivery(
+  orderId: number,
+  payload: { deliveredQuantity: number; deliveryRemarks?: string }
+): Promise<Stage7Api.OrderDetailDto> {
+  return apiClient.request<Stage7Api.OrderDetailDto>(
+    `/api/buyer/stage7/orders/${orderId}/confirm-delivery`,
+    {
+      method: "POST",
+      body: payload,
+      retryAfterRefresh: true,
+    }
+  );
+}
+
+export function downloadBuyerDeliveryProof(orderId: number): Promise<string> {
+  return downloadAuthenticatedAttachment(
+    `/api/buyer/stage7/orders/${orderId}/delivery-proof`,
+    `delivery-proof-order-${orderId}`
+  );
+}
+
+export function reportBuyerStage7Issue(
+  orderId: number,
+  payload: { category: Stage7Api.OrderIssueCategory; description: string },
+  evidenceFile?: File | null
+): Promise<Stage7Api.OrderIssueDto> {
+  if (evidenceFile) {
+    const form = new FormData();
+    form.append("category", payload.category);
+    form.append("description", payload.description);
+    form.append("evidenceFile", evidenceFile);
+    return apiClient.request<Stage7Api.OrderIssueDto>(
+      `/api/buyer/stage7/orders/${orderId}/issues`,
+      {
+        method: "POST",
+        body: form,
+        retryAfterRefresh: true,
+      }
+    );
+  }
+  return apiClient.request<Stage7Api.OrderIssueDto>(
+    `/api/buyer/stage7/orders/${orderId}/issues`,
+    {
+      method: "POST",
+      body: payload,
+      retryAfterRefresh: true,
+    }
+  );
+}
+
+export function resolveBuyerStage7Issue(
+  issueId: number,
+  payload: { status: Stage7Api.OrderIssueStatus; resolutionRemarks: string }
+): Promise<Stage7Api.OrderIssueDto> {
+  return apiClient.request<Stage7Api.OrderIssueDto>(`/api/buyer/stage7/issues/${issueId}`, {
+    method: "PATCH",
+    body: payload,
+    retryAfterRefresh: true,
+  });
+}
+
+export function downloadBuyerStage7IssueEvidence(issueId: number): Promise<string> {
+  return downloadAuthenticatedAttachment(
+    `/api/buyer/stage7/issues/${issueId}/evidence`,
+    `issue-evidence-${issueId}`
+  );
 }
 
 export function fetchMarketplaceSupplies(

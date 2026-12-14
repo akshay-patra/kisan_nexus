@@ -9,6 +9,7 @@ import {
   downloadFarmerOrderIssueEvidence,
   getFarmerOrderDetail,
   transitionFarmerOrderStatus,
+  updateOrderIssue,
   type OrderDetailDto,
   type OrderStatus,
 } from "@/lib/farmerStage7Api";
@@ -31,6 +32,8 @@ export default function OrderDetailModule({ orderId }: { orderId: number }) {
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [issueResolutionNotes, setIssueResolutionNotes] = useState<Record<number, string>>({});
+  const [resolvingIssueId, setResolvingIssueId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,6 +96,31 @@ export default function OrderDetailModule({ orderId }: { orderId: number }) {
       setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
     }
   }
+
+  async function handleResolveBuyerIssue(issueId: number, status: "RESOLUTION_PROPOSED" | "RESOLVED") {
+    const remarks = (issueResolutionNotes[issueId] ?? "").trim();
+    if (!remarks) {
+      setError("Please enter resolution remarks before updating the issue.");
+      return;
+    }
+    setResolvingIssueId(issueId);
+    setError(null);
+    try {
+      await updateOrderIssue(issueId, { status, resolutionRemarks: remarks });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("farmer.stage7.common.errorFallback"));
+    } finally {
+      setResolvingIssueId(null);
+    }
+  }
+
+  // Commented by agent, reason: Moved JSX trackingReference fallback outside JSX return per strict React/JSX rule
+  // <h2 ...>{t("farmer.stage7.logistics.trackingTitle")} ({order.shipment.trackingReference})</h2>
+  // End commented by agent
+  const trackingHeaderSuffix = order?.shipment?.trackingReference
+    ? ` (${order.shipment.trackingReference})`
+    : "";
 
   if (loading && !order) {
     return (
@@ -261,7 +289,8 @@ export default function OrderDetailModule({ orderId }: { orderId: number }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-base font-bold text-[#103D30]">
                   <Truck className="h-4 w-4 text-[#087C53]" />
-                  {t("farmer.stage7.logistics.trackingTitle")} ({order.shipment.trackingReference})
+                  {t("farmer.stage7.logistics.trackingTitle")}
+                  {trackingHeaderSuffix}
                 </h2>
                 <span className="rounded-full bg-[#DFF8EA] px-2.5 py-0.5 text-xs font-semibold text-[#087C53]">
                   {order.shipment.shipmentStatus}
@@ -334,6 +363,46 @@ export default function OrderDetailModule({ orderId }: { orderId: number }) {
                         {t("farmer.stage7.logistics.evidenceUpload")}
                       </button>
                     )}
+                    {issue.resolutionRemarks && (
+                      <p className="mt-2 text-xs font-medium text-[#103D30]">
+                        {issue.resolutionRemarks}
+                      </p>
+                    )}
+                    {issue.reportedByRole === "BUYER" &&
+                      !["RESOLVED", "REJECTED", "CLOSED"].includes(issue.status) && (
+                        <div className="mt-3 space-y-2 border-t border-[#E3EFE7] pt-2">
+                          <input
+                            type="text"
+                            value={issueResolutionNotes[issue.id] ?? ""}
+                            onChange={(e) =>
+                              setIssueResolutionNotes((prev) => ({
+                                ...prev,
+                                [issue.id]: e.target.value,
+                              }))
+                            }
+                            placeholder={t("farmer.stage7.logistics.resolutionRemarks")}
+                            className="w-full rounded-lg border border-[#D4E6DA] bg-white px-2.5 py-1.5 text-xs text-[#17251F]"
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={resolvingIssueId === issue.id}
+                              onClick={() => void handleResolveBuyerIssue(issue.id, "RESOLUTION_PROPOSED")}
+                              className="rounded-lg border border-[#D4E6DA] bg-white px-2.5 py-1 text-xs font-semibold text-[#103D30] hover:bg-[#F4F8F5] disabled:opacity-60"
+                            >
+                              {t("farmer.stage7.logistics.proposeResolution")}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={resolvingIssueId === issue.id}
+                              onClick={() => void handleResolveBuyerIssue(issue.id, "RESOLVED")}
+                              className="rounded-lg bg-[#087C53] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#103D30] disabled:opacity-60"
+                            >
+                              {t("farmer.stage7.logistics.markResolved")}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                   </div>
                 ))}
               </div>

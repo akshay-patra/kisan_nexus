@@ -2,12 +2,17 @@ package com.kisannexus.authorization;
 
 import com.kisannexus.buyers.BuyerStage4Service;
 import com.kisannexus.buyers.dto.BuyerStage4Dtos;
+import com.kisannexus.common.enums.SupplyEvidenceStatus;
+import com.kisannexus.common.enums.SupplyStatus;
 import com.kisannexus.orders.OrderService;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import com.kisannexus.supply.SupplyStage5Service;
 import com.kisannexus.supply.dto.SupplyStage5Dtos;
 import jakarta.validation.Valid;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -91,6 +96,34 @@ public class AdminController {
         return ResponseEntity.ok(
                 supplyStage5Service.applyAdminVerificationDecision(principal, listingId, request)
         );
+    }
+
+    @GetMapping("/supply")
+    public ResponseEntity<List<SupplyStage5Dtos.SupplyDetailDto>> listSupplyForVerification(
+            @RequestParam(required = false) SupplyStatus status,
+            @RequestParam(required = false) SupplyEvidenceStatus verificationStatus
+    ) {
+        return ResponseEntity.ok(supplyStage5Service.listSuppliesForAdmin(status, verificationStatus));
+    }
+
+    @GetMapping("/supply/{listingId}")
+    public ResponseEntity<SupplyStage5Dtos.SupplyDetailDto> getSupplyDetailForAdmin(
+            @PathVariable Long listingId
+    ) {
+        return ResponseEntity.ok(supplyStage5Service.getSupplyDetailForAdmin(listingId));
+    }
+
+    @GetMapping("/supply/{listingId}/images/{imageId}")
+    public ResponseEntity<byte[]> getSupplyImageForAdmin(
+            @PathVariable Long listingId,
+            @PathVariable Long imageId
+    ) {
+        SupplyStage5Service.ImageBinaryPayload payload = supplyStage5Service.loadSupplyImageForAdmin(listingId, imageId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(payload.contentType()))
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + payload.filename() + "\"")
+                .body(payload.bytes());
     }
 
     @PatchMapping("/buyers/{buyerId}/verify")

@@ -17,6 +17,8 @@ import com.kisannexus.requirements.RequirementRepository;
 import com.kisannexus.security.AuthenticatedPrincipal;
 import com.kisannexus.supply.SupplyListing;
 import com.kisannexus.supply.SupplyRepository;
+import com.kisannexus.supply.SupplyStatusHistory;
+import com.kisannexus.supply.SupplyStatusHistoryRepository;
 import com.kisannexus.users.RoleAccount;
 import com.kisannexus.users.RoleAccountRepository;
 import com.kisannexus.users.User;
@@ -47,6 +49,7 @@ public class AdminService {
     private final SettlementRepository settlementRepository;
     private final SupportTicketRepository ticketRepository;
     private final FinancialDisputeRepository disputeRepository;
+    private final SupplyStatusHistoryRepository supplyStatusHistoryRepository;
 
     public AdminService(
             UserRepository userRepository,
@@ -63,7 +66,8 @@ public class AdminService {
             PaymentRepository paymentRepository,
             SettlementRepository settlementRepository,
             SupportTicketRepository ticketRepository,
-            FinancialDisputeRepository disputeRepository
+            FinancialDisputeRepository disputeRepository,
+            SupplyStatusHistoryRepository supplyStatusHistoryRepository
     ) {
         this.userRepository = userRepository;
         this.roleAccountRepository = roleAccountRepository;
@@ -80,6 +84,7 @@ public class AdminService {
         this.settlementRepository = settlementRepository;
         this.ticketRepository = ticketRepository;
         this.disputeRepository = disputeRepository;
+        this.supplyStatusHistoryRepository = supplyStatusHistoryRepository;
     }
 
     public record AdminPlatformOverview(
@@ -265,8 +270,34 @@ public class AdminService {
         SupplyListing listing = supplyRepository.findById(listingId)
                 .orElseThrow(() -> new IllegalArgumentException("Supply listing not found"));
         SupplyStatus previous = listing.getStatus();
+        if (request.status() == SupplyStatus.AVAILABLE) {
+            if (listing.getVerificationStatus() != SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+                    || listing.getVerifiedAt() == null) {
+                throw new IllegalStateException("Supply listing cannot be made AVAILABLE without accepted verification");
+            }
+            if (listing.getInspectionStatus() == InspectionStatus.FAILED) {
+                throw new IllegalStateException("Supply listing failed quality inspection and cannot be made AVAILABLE");
+            }
+        } else if (request.status() == SupplyStatus.REJECTED) {
+            if (listing.getQuantityReserved() != null
+                    && listing.getQuantityReserved().compareTo(java.math.BigDecimal.ZERO) > 0) {
+                throw new IllegalStateException("Cannot reject supply listing with active reservations");
+            }
+            listing.setVerifiedAt(null);
+            if (listing.getVerificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED) {
+                listing.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_REJECTED);
+            }
+        }
         listing.setStatus(request.status());
         supplyRepository.save(listing);
+
+        SupplyStatusHistory history = new SupplyStatusHistory();
+        history.setSupplyListing(listing);
+        userRepository.findById(adminPrincipal.userId()).ifPresent(history::setActorUser);
+        history.setFromStatus(previous != null ? previous.name() : null);
+        history.setToStatus(request.status().name());
+        history.setReason("Moderated by admin");
+        supplyStatusHistoryRepository.save(history);
 
         recordAudit(
                 adminPrincipal.userId(),

@@ -51,19 +51,22 @@ public class OrderStateTransitionService {
     private final NotificationRepository notificationRepository;
     private final AuditLogRepository auditLogRepository;
     private final SupplyReservationService supplyReservationService;
+    private final RequirementFulfillmentService requirementFulfillmentService;
 
     public OrderStateTransitionService(
             OrderRepository orderRepository,
             OrderStatusHistoryRepository historyRepository,
             NotificationRepository notificationRepository,
             AuditLogRepository auditLogRepository,
-            SupplyReservationService supplyReservationService
+            SupplyReservationService supplyReservationService,
+            RequirementFulfillmentService requirementFulfillmentService
     ) {
         this.orderRepository = orderRepository;
         this.historyRepository = historyRepository;
         this.notificationRepository = notificationRepository;
         this.auditLogRepository = auditLogRepository;
         this.supplyReservationService = supplyReservationService;
+        this.requirementFulfillmentService = requirementFulfillmentService;
     }
 
     private static Map<OrderStatus, Set<OrderStatus>> buildTransitions() {
@@ -144,8 +147,20 @@ public class OrderStateTransitionService {
 
         // Notify counterparty
         User counterparty = actorRole == UserRole.BUYER
-                ? order.getItems().stream().findFirst().map(i -> i.getSupplyListing().getFarmer().getRoleAccount().getUser()).orElse(null)
+                ? order.getItems().stream()
+                        .filter(i -> i.getSupplyListing() != null)
+                        .findFirst()
+                        .map(i -> i.getSupplyListing().getFarmer().getRoleAccount().getUser())
+                        .orElse(null)
                 : order.getBuyer().getRoleAccount().getUser();
+        // Commented by agent, reason: Guard against null supplyListing on order item when resolving farmer counterparty
+        // User counterparty = actorRole == UserRole.BUYER
+        //         ? order.getItems().stream().findFirst().map(i -> i.getSupplyListing().getFarmer().getRoleAccount().getUser()).orElse(null)
+        //         : order.getBuyer().getRoleAccount().getUser();
+        // End commented by agent
+        if (nextStatus == OrderStatus.CANCELLED && order.getRequirement() != null) {
+            requirementFulfillmentService.syncRequirementFulfillment(order.getRequirement().getId());
+        }
         if (counterparty != null) {
             Notification n = new Notification();
             n.setUser(counterparty);

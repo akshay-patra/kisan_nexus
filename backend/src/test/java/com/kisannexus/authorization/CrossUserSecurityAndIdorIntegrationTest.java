@@ -135,6 +135,7 @@ class CrossUserSecurityAndIdorIntegrationTest {
         listing.setExpectedPricePerUnit(new BigDecimal("25.00"));
         listing.setQuality(QualityGrade.A);
         listing.setAvailableFrom(LocalDate.now());
+        listing.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         listing = supplyRepository.saveAndFlush(listing);
 
         User uBA = createUser("Order Owner Buyer A");

@@ -95,6 +95,7 @@ class FarmerPortalStage3IntegrationTest {
         aTomato.setAvailableFrom(LocalDate.now());
         aTomato.setAvailableUntil(LocalDate.now().plusDays(10));
         aTomato.setStatus(SupplyStatus.AVAILABLE);
+        aTomato.setVerificationStatus(SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         aTomato = supplyRepository.save(aTomato);
 
         SupplyListing aExpiredOnion = new SupplyListing();

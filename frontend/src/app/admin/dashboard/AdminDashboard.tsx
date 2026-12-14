@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { useTranslations } from "@/i18n/I18nProvider";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { apiClient } from "@/lib/api/apiClient";
+import { DEMO_MVP_MODE } from "@/lib/mvpVisibility";
 
 interface AdminPlatformOverview {
   totalUsers: number;
@@ -109,15 +110,19 @@ export default function AdminDashboard() {
       </div>
 
       <div className="flex flex-wrap gap-3 text-sm">
-        <Link href="/admin/users" className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2 font-semibold text-[#174B35] hover:bg-[#EAF7EF]">
-          Manage Users
-        </Link>
+        {!DEMO_MVP_MODE && (
+          <Link href="/admin/users" className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2 font-semibold text-[#174B35] hover:bg-[#EAF7EF]">
+            Manage Users
+          </Link>
+        )}
         <Link href="/admin/listings" className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2 font-semibold text-[#174B35] hover:bg-[#EAF7EF]">
           Supply Verification
         </Link>
-        <Link href="/admin/orders" className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2 font-semibold text-[#174B35] hover:bg-[#EAF7EF]">
-          Monitor Orders
-        </Link>
+        {!DEMO_MVP_MODE && (
+          <Link href="/admin/orders" className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2 font-semibold text-[#174B35] hover:bg-[#EAF7EF]">
+            Monitor Orders
+          </Link>
+        )}
       </div>
     </div>
   );

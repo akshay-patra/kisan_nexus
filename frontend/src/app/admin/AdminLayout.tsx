@@ -1,20 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
+import { DemoModuleUnavailable } from "@/components/DemoModuleUnavailable";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useTranslations } from "@/i18n/I18nProvider";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { getVisibleAdminNavItems, isAdminRouteVisible } from "@/lib/mvpVisibility";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const t = useTranslations("admin.layout");
   const tCommon = useTranslations("common");
+
+  const visibleNavItems = getVisibleAdminNavItems();
+  const routeAllowed = isAdminRouteVisible(pathname);
+
+  // Commented by agent, reason: Replaced static admin nav links with centralized DEMO_MVP_MODE visibility config
+  // <Link href="/admin/users" ...>{t("nav.users")}</Link>
+  // <Link href="/admin/orders" ...>{t("nav.orders")}</Link>
+  // <Link href="/admin/impact" ...>{t("nav.impact")}</Link>
+  // <Link href="/admin/profile" ...>{t("nav.profile")}</Link>
+  // End commented by agent
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -31,24 +44,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div>
             <div className="p-4 bg-gray-900 font-bold text-xl">{t("portalTitle")}</div>
             <nav className="p-4 space-y-2 flex flex-col">
-              <Link href="/admin/dashboard" className="px-4 py-2 hover:bg-gray-700 rounded block">
-                {t("nav.dashboard")}
-              </Link>
-              <Link href="/admin/users" className="px-4 py-2 hover:bg-gray-700 rounded block">
-                {t("nav.users")}
-              </Link>
-              <Link href="/admin/listings" className="px-4 py-2 hover:bg-gray-700 rounded block">
-                {t("nav.listings")}
-              </Link>
-              <Link href="/admin/orders" className="px-4 py-2 hover:bg-gray-700 rounded block">
-                {t("nav.orders")}
-              </Link>
-              <Link href="/admin/impact" className="px-4 py-2 hover:bg-gray-700 rounded block">
-                {t("nav.impact")}
-              </Link>
-              <Link href="/admin/profile" className="px-4 py-2 hover:bg-gray-700 rounded block">
-                {t("nav.profile")}
-              </Link>
+              {visibleNavItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className="px-4 py-2 hover:bg-gray-700 rounded block"
+                >
+                  {t(item.labelKey)}
+                </Link>
+              ))}
             </nav>
           </div>
           <div className="p-4 border-t border-gray-700">
@@ -80,7 +84,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </span>
             </div>
           </header>
-          <main className="flex-1 p-6 overflow-auto">{children}</main>
+          <main className="flex-1 p-6 overflow-auto">
+            {routeAllowed ? (
+              children
+            ) : (
+              <DemoModuleUnavailable
+                portalName="Admin"
+                dashboardHref="/admin/dashboard"
+                requestedPath={pathname}
+              />
+            )}
+          </main>
         </div>
       </div>
     </RequireAuth>

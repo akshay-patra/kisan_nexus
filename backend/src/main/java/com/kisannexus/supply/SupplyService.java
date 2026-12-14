@@ -1,8 +1,10 @@
 package com.kisannexus.supply;
 
 import com.kisannexus.authorization.DomainIdentityResolver;
+import com.kisannexus.common.enums.InspectionStatus;
 import com.kisannexus.common.enums.QualityGrade;
 import com.kisannexus.common.enums.QuantityUnit;
+import com.kisannexus.common.enums.SupplyEvidenceStatus;
 import com.kisannexus.common.enums.SupplyStatus;
 import com.kisannexus.farmers.Farmer;
 import com.kisannexus.products.Product;
@@ -107,9 +109,14 @@ public class SupplyService {
         listing.setExpectedPricePerUnit(request.expectedPricePerUnit());
         listing.setQuality(request.quality());
         listing.setLocation(request.location() != null ? request.location().trim() : farmer.getFarmLocation());
-        listing.setAvailableFrom(request.availableFrom() != null ? request.availableFrom() : LocalDate.now());
+        listing.setAvailableFrom(request.availableFrom() != null ? request.availableFrom() : LocalDate.now(ZoneId.of("Asia/Kolkata")));
         listing.setAvailableUntil(request.availableUntil());
-        listing.setStatus(SupplyStatus.AVAILABLE);
+        // Commented by agent, reason: Close legacy unverified supply bypass so listings always start as PENDING_VERIFICATION until authorized verification
+        // listing.setStatus(SupplyStatus.AVAILABLE);
+        // End commented by agent
+        listing.setStatus(SupplyStatus.PENDING_VERIFICATION);
+        listing.setVerificationStatus(SupplyEvidenceStatus.NOT_SUBMITTED);
+        listing.setInspectionStatus(InspectionStatus.NOT_INSPECTED);
         listing = supplyRepository.save(listing);
         return toFarmerResponse(listing);
     }
@@ -143,13 +150,23 @@ public class SupplyService {
         SupplyListing listing = supplyRepository.findByIdAndFarmerRoleAccountId(listingId, principal.roleAccountId())
                 .orElseThrow(() -> new AccessDeniedException("Supply listing is not accessible"));
 
+        boolean materialChange = false;
         if (request.quantityAvailable() != null) {
             if (request.quantityAvailable().compareTo(listing.getQuantityReserved()) < 0) {
                 throw new IllegalArgumentException("Available quantity cannot be less than reserved quantity");
             }
+            if (listing.getQuantityAvailable().compareTo(request.quantityAvailable()) != 0) {
+                materialChange = true;
+            }
             listing.setQuantityAvailable(request.quantityAvailable());
         }
         if (request.expectedPricePerUnit() != null) {
+            if (listing.getExpectedPricePerUnit().compareTo(request.expectedPricePerUnit()) != 0) {
+                if (listing.getQuantityReserved() != null && listing.getQuantityReserved().compareTo(BigDecimal.ZERO) > 0) {
+                    throw new IllegalStateException("Cannot change price while supply has active reservations");
+                }
+                materialChange = true;
+            }
             listing.setExpectedPricePerUnit(request.expectedPricePerUnit());
         }
         if (request.location() != null) {
@@ -157,6 +174,14 @@ public class SupplyService {
         }
         if (request.availableUntil() != null) {
             listing.setAvailableUntil(request.availableUntil());
+        }
+        if (materialChange && listing.getVerificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED) {
+            listing.setVerificationStatus(SupplyEvidenceStatus.UNDER_REVIEW);
+            listing.setVerifiedAt(null);
+            listing.setEvidenceRemarks("Supply specifications updated; re-verification review pending.");
+            if (listing.getStatus() == SupplyStatus.AVAILABLE || listing.getStatus() == SupplyStatus.PAUSED) {
+                listing.setStatus(SupplyStatus.PENDING_VERIFICATION);
+            }
         }
         return toFarmerResponse(supplyRepository.save(listing));
     }
@@ -200,6 +225,8 @@ public class SupplyService {
         return listing.getStatus() != null
                 && (listing.getStatus() == SupplyStatus.AVAILABLE
                     || listing.getStatus() == SupplyStatus.PARTIALLY_ALLOCATED)
+                && listing.getVerificationStatus() == SupplyEvidenceStatus.EVIDENCE_ACCEPTED
+                && listing.getInspectionStatus() != InspectionStatus.FAILED
                 && listing.getUnreservedQuantity().compareTo(BigDecimal.ZERO) > 0
                 && listing.getAvailableFrom() != null
                 && !listing.getAvailableFrom().isAfter(today)

@@ -29,6 +29,7 @@ import {
   type BuyerDashboardOverviewResponse,
   type SpendRangeOption,
 } from "@/lib/buyerPortalApi";
+import { DEMO_MVP_MODE } from "@/lib/mvpVisibility";
 import {
   BuyerButton,
   BuyerDataTable,
@@ -158,6 +159,13 @@ export default function BuyerDashboard() {
     },
   ];
 
+  // Commented by agent, reason: Fixed BuyerDashboard links and enabled Review Offer action in MVP-2; old JSX moved before return per React rule
+  // <BuyerButton href={`/buyer/requirements?id=${r.id}`} variant="ghost" size="sm">{tStage3("reqsViewDetails")}</BuyerButton>
+  // <BuyerButton variant="secondary" size="sm" disabled title={tStage3("reviewOfferUnavailable")} aria-label={tStage3("reviewOfferUnavailable")}>{tStage3("reviewOffer")}</BuyerButton>
+  // <BuyerButton href={`/buyer/marketplace?listingId=${supply.listingId}`} variant="secondary" size="sm" className="w-full">{tStage3("viewProduct")}</BuyerButton>
+  // <BuyerButton href="/buyer/orders" variant="ghost" size="sm">{tCommon("actions.viewDetails")}</BuyerButton>
+  // <Link key={d.orderId} href={`/buyer/orders?orderId=${d.orderId}`} ...>
+  // End commented by agent
   // Commented by agent, reason: Use canonical Tailwind v4 spacing class max-w-360 instead of max-w-[1440px]
   // <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
   // End commented by agent
@@ -258,16 +266,18 @@ export default function BuyerDashboard() {
           href="#buyer-orders-section"
           loading={loading}
         />
-        <BuyerKpiCard
-          label={tStage2("monthlyProcurement")}
-          value={formatInr(kpis?.monthlyConfirmedOrderValue ?? 0, kpis?.currency)}
-          subtext={tStage3("monthlyDesc", {
-            paid: formatInr(kpis?.monthlyCompletedPaymentsAmount ?? 0, kpis?.currency),
-          })}
-          icon={CreditCard}
-          href="#buyer-finance-section"
-          loading={loading}
-        />
+        {!DEMO_MVP_MODE && (
+          <BuyerKpiCard
+            label={tStage2("monthlyProcurement")}
+            value={formatInr(kpis?.monthlyConfirmedOrderValue ?? 0, kpis?.currency)}
+            subtext={tStage3("monthlyDesc", {
+              paid: formatInr(kpis?.monthlyCompletedPaymentsAmount ?? 0, kpis?.currency),
+            })}
+            icon={CreditCard}
+            href="#buyer-finance-section"
+            loading={loading}
+          />
+        )}
       </section>
 
       {/* 3. Five-Step Visual Procurement Pipeline */}
@@ -400,7 +410,7 @@ export default function BuyerDashboard() {
               header: "",
               align: "right",
               render: (r) => (
-                <BuyerButton href={`/buyer/requirements?id=${r.id}`} variant="ghost" size="sm">
+                <BuyerButton href={`/buyer/requirements/${r.id}`} variant="ghost" size="sm">
                   {tStage3("reqsViewDetails")}
                 </BuyerButton>
               ),
@@ -472,11 +482,9 @@ export default function BuyerDashboard() {
                       </p>
                     </div>
                     <BuyerButton
+                      href={`/buyer/offers/${offer.offerId}`}
                       variant="secondary"
                       size="sm"
-                      disabled
-                      title={tStage3("reviewOfferUnavailable")}
-                      aria-label={tStage3("reviewOfferUnavailable")}
                     >
                       {tStage3("reviewOffer")}
                     </BuyerButton>
@@ -662,7 +670,7 @@ export default function BuyerDashboard() {
                   </div>
                 </div>
 
-                <BuyerButton href={`/buyer/marketplace?listingId=${supply.listingId}`} variant="secondary" size="sm" className="w-full">
+                <BuyerButton href={`/buyer/marketplace/${supply.listingId}`} variant="secondary" size="sm" className="w-full">
                   {tStage3("viewProduct")}
                 </BuyerButton>
               </article>
@@ -753,8 +761,8 @@ export default function BuyerDashboard() {
                 key: "action",
                 header: "",
                 align: "right",
-                render: () => (
-                  <BuyerButton href="/buyer/orders" variant="ghost" size="sm">
+                render: (o) => (
+                  <BuyerButton href={`/buyer/orders/${o.orderId}`} variant="ghost" size="sm">
                     {tCommon("actions.viewDetails")}
                   </BuyerButton>
                 ),
@@ -782,7 +790,7 @@ export default function BuyerDashboard() {
               {overview?.upcomingDeliveries.map((d) => (
                 <Link
                   key={d.orderId}
-                  href={`/buyer/orders?orderId=${d.orderId}`}
+                  href={`/buyer/orders/${d.orderId}`}
                   className="flex items-center justify-between gap-3 rounded-xl border border-[#E5EAE5] bg-[#F6F8F5]/75 p-3.5 transition-colors hover:border-[#168653]/35"
                 >
                   <div className="min-w-0">
@@ -809,6 +817,7 @@ export default function BuyerDashboard() {
       </div>
 
       {/* 9. Procurement Financial Overview & Spend Chart */}
+      {!DEMO_MVP_MODE && (
       <section
         id="buyer-finance-section"
         className="rounded-2xl border border-[#E5EAE5] bg-white p-5 sm:p-6 space-y-5"
@@ -893,6 +902,7 @@ export default function BuyerDashboard() {
           />
         </div>
       </section>
+      )}
 
       {/* 10. Recent Procurement Activity (Paginated) */}
       <section

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -238,7 +239,13 @@ public class RequirementService {
     @Transactional(readOnly = true)
     @PreAuthorize("hasAuthority('marketplace:browse')")
     public List<PublicRequirementSummary> listPublicOpenRequirements() {
-        return requirementRepository.findByStatus(RequirementStatus.OPEN).stream()
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        return requirementRepository.findByStatusIn(List.of(RequirementStatus.OPEN, RequirementStatus.PARTIALLY_FULFILLED)).stream()
+                .filter(r -> (r.getExpiresAt() == null || !r.getExpiresAt().isBefore(today))
+                        && (r.getRequiredBy() == null || !r.getRequiredBy().isBefore(today)))
+                // Commented by agent, reason: Include PARTIALLY_FULFILLED open requirements and exclude expired requirements by Asia/Kolkata date
+                // return requirementRepository.findByStatus(RequirementStatus.OPEN).stream()
+                // End commented by agent
                 .map(r -> new PublicRequirementSummary(
                         r.getId(),
                         r.getProduct().getId(),

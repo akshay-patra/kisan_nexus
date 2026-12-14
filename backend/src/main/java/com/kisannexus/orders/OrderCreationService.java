@@ -13,6 +13,7 @@ import com.kisannexus.notifications.NotificationRepository;
 import com.kisannexus.supply.SupplyListing;
 import com.kisannexus.supply.SupplyReservationService;
 import com.kisannexus.users.User;
+import com.kisannexus.users.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +39,9 @@ public class OrderCreationService {
     private final SupplyReservationService supplyReservationService;
     private final NotificationRepository notificationRepository;
     private final AuditLogRepository auditLogRepository;
+    private final BuyerOfferRepository buyerOfferRepository;
+    private final UserRepository userRepository;
+    private final RequirementFulfillmentService requirementFulfillmentService;
 
     public OrderCreationService(
             OrderRepository orderRepository,
@@ -49,7 +53,10 @@ public class OrderCreationService {
             OfferHistoryRepository offerHistoryRepository,
             SupplyReservationService supplyReservationService,
             NotificationRepository notificationRepository,
-            AuditLogRepository auditLogRepository
+            AuditLogRepository auditLogRepository,
+            BuyerOfferRepository buyerOfferRepository,
+            UserRepository userRepository,
+            RequirementFulfillmentService requirementFulfillmentService
     ) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
@@ -61,6 +68,9 @@ public class OrderCreationService {
         this.supplyReservationService = supplyReservationService;
         this.notificationRepository = notificationRepository;
         this.auditLogRepository = auditLogRepository;
+        this.buyerOfferRepository = buyerOfferRepository;
+        this.userRepository = userRepository;
+        this.requirementFulfillmentService = requirementFulfillmentService;
     }
 
     /**
@@ -69,21 +79,32 @@ public class OrderCreationService {
      */
     @Transactional
     public Order createConfirmedOrderFromOffer(BuyerOffer offer, User actorUser) {
-        if (offer.getCreatedOrderId() != null) {
+        if (offer.getCreatedOrderId() != null || orderRepository.existsBySourceOfferId(offer.getId())) {
             throw new IllegalStateException("Order has already been created for offer #" + offer.getId());
         }
+        // Commented by agent, reason: Guard against duplicate order creation via both createdOrderId and repository existence check
+        // if (offer.getCreatedOrderId() != null) {
+        //     throw new IllegalStateException("Order has already been created for offer #" + offer.getId());
+        // }
+        // End commented by agent
         if (offer.getFarmerAcceptedAt() == null || offer.getBuyerAcceptedAt() == null) {
             throw new IllegalStateException("Both farmer and buyer acceptance are required before order confirmation");
         }
 
+        Long offerId = offer.getId();
+        Long actorUserId = actorUser != null ? actorUser.getId() : null;
         SupplyListing supply = offer.getSupplyListing();
         BigDecimal agreedQty = offer.getCurrentProposedQuantity();
         QuantityUnit agreedUnit = offer.getUnit();
         BigDecimal agreedPrice = offer.getCurrentProposedPrice();
 
-        // Concurrency-safe pessimistic reservation on supply_listings
+        // Concurrency-safe pessimistic reservation on supply_listings (note: @Modifying clears persistence context)
         SupplyListing reservedSupply = supplyReservationService.reserveSupply(
                 supply.getId(), agreedQty, agreedUnit);
+
+        offer = buyerOfferRepository.findByIdWithOrderCreationDetails(offerId)
+                .orElseThrow(() -> new IllegalStateException("Offer not found after supply reservation"));
+        actorUser = actorUserId != null ? userRepository.findById(actorUserId).orElse(actorUser) : null;
 
         BigDecimal lineTotal = agreedQty.multiply(agreedPrice).setScale(2, RoundingMode.HALF_UP);
         Instant now = Instant.now();
@@ -162,6 +183,7 @@ public class OrderCreationService {
                 : (reservedSupply.getLocation() != null ? reservedSupply.getLocation() : "Farmer location"));
         shipment.setDestination(deliveryAddr);
         shipment.setShipmentStatus(ShipmentStatus.PLANNED);
+        shipment.setTrackingReference("TRK-" + order.getOrderNumber());
         shipment = shipmentRepository.save(shipment);
 
         ShipmentEvent shipEvent = new ShipmentEvent();
@@ -174,6 +196,7 @@ public class OrderCreationService {
 
         offer.setCreatedOrderId(order.getId());
         offer.setStatus(OfferStatus.CONVERTED_TO_ORDER);
+        offer = buyerOfferRepository.save(offer);
 
         OfferHistory hist = new OfferHistory();
         hist.setOffer(offer);
@@ -202,6 +225,10 @@ public class OrderCreationService {
         audit.setEntityId(order.getId());
         audit.setMetadataJson("{\"offerId\":" + offer.getId() + ",\"orderNumber\":\"" + order.getOrderNumber() + "\"}");
         auditLogRepository.save(audit);
+
+        if (offer.getRequirement() != null) {
+            requirementFulfillmentService.syncRequirementFulfillment(offer.getRequirement().getId());
+        }
 
         // Touch UnitConverter check for clarity on reserved quantity unit
         UnitConverter.areCompatible(agreedUnit, reservedSupply.getUnit());

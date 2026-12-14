@@ -17,6 +17,7 @@ import {
   saveMarketplaceSupply,
   type MarketplaceSupplyDto,
 } from "@/lib/buyerPortalApi";
+import { isBuyerRouteVisible } from "@/lib/mvpVisibility";
 
 export default function MarketplaceProductDetail({ listingId }: { listingId: string }) {
   const { formatDate, translateCategory, translateProduce, translateQuality } = useI18n();
@@ -66,6 +67,11 @@ export default function MarketplaceProductDetail({ listingId }: { listingId: str
     return <div className="mx-auto max-w-5xl p-6"><BuyerErrorState message={error ?? "Listing unavailable."} retryLabel="Retry" onRetry={() => void load()} /></div>;
   }
 
+  const canMessageSupplier = isBuyerRouteVisible("/buyer/messages");
+  // Commented by agent, reason: Hide contextual Message supplier CTA when /buyer/messages is disabled under DEMO_MVP_MODE
+  // <BuyerButton href={`/buyer/messages?...`} variant="secondary" size="sm" className="mt-2 w-full">Message supplier</BuyerButton>
+  // End commented by agent
+
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6 lg:p-8">
       <Link href="/buyer/marketplace" className="inline-flex items-center gap-2 text-sm font-semibold text-[#168653] hover:underline">
@@ -114,14 +120,16 @@ export default function MarketplaceProductDetail({ listingId }: { listingId: str
             >
               View supplier listings
             </BuyerButton>
-            <BuyerButton
-              href={`/buyer/messages?${new URLSearchParams({ farmerId: String(item.supplierId), listingId: String(item.id) }).toString()}`}
-              variant="secondary"
-              size="sm"
-              className="mt-2 w-full"
-            >
-              Message supplier
-            </BuyerButton>
+            {canMessageSupplier && (
+              <BuyerButton
+                href={`/buyer/messages?${new URLSearchParams({ farmerId: String(item.supplierId), listingId: String(item.id) }).toString()}`}
+                variant="secondary"
+                size="sm"
+                className="mt-2 w-full"
+              >
+                Message supplier
+              </BuyerButton>
+            )}
           </section>
 
           <section className="rounded-2xl border border-[#E5EAE5] bg-white p-5">

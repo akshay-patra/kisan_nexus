@@ -96,6 +96,7 @@ class FarmerStage7IntegrationTest {
         supply.setAvailableFrom(LocalDate.now());
         supply.setAvailableUntil(LocalDate.now().plusDays(15));
         supply.setStatus(SupplyStatus.AVAILABLE);
+        supply.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         supply = supplyRepository.save(supply);
 
         // 1. Buyer submits offer -> Farmer notified
@@ -405,6 +406,7 @@ class FarmerStage7IntegrationTest {
         supply.setAvailableFrom(LocalDate.now());
         supply.setAvailableUntil(LocalDate.now().plusDays(15));
         supply.setStatus(SupplyStatus.AVAILABLE);
+        supply.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         supply = supplyRepository.save(supply);
 
         Order order = createStage7Order(buyer.buyer(), supply, new BigDecimal("5.000"), OrderStatus.CONFIRMED);
@@ -465,6 +467,7 @@ class FarmerStage7IntegrationTest {
         supply.setAvailableFrom(LocalDate.now());
         supply.setAvailableUntil(LocalDate.now().plusDays(15));
         supply.setStatus(SupplyStatus.AVAILABLE);
+        supply.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         supply = supplyRepository.save(supply);
 
         Order order = createStage7Order(buyer.buyer(), supply, new BigDecimal("5.000"), OrderStatus.DELIVERED);
@@ -516,6 +519,7 @@ class FarmerStage7IntegrationTest {
         supply.setAvailableFrom(LocalDate.now());
         supply.setAvailableUntil(LocalDate.now().plusDays(15));
         supply.setStatus(SupplyStatus.AVAILABLE);
+        supply.setVerificationStatus(com.kisannexus.common.enums.SupplyEvidenceStatus.EVIDENCE_ACCEPTED);
         supply = supplyRepository.save(supply);
 
         Order order = createStage7Order(buyer.buyer(), supply, new BigDecimal("5.000"), OrderStatus.IN_TRANSIT);
